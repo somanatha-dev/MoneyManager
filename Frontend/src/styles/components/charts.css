@@ -1,0 +1,237 @@
+.swatch {
+  display: inline-block;
+  flex: none;
+  width: 11px;
+  height: 11px;
+  border-radius: 4px;
+}
+.legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.legend span {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+}
+.axis {
+  position: relative;
+  height: 26px;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.axis span {
+  position: absolute;
+  top: 7px;
+  transform: translateX(-50%);
+  white-space: nowrap;
+}
+.axis .start {
+  transform: none;
+}
+.axis .end {
+  transform: translateX(-100%);
+}
+
+/* Bars against a plan line */
+.bars {
+  position: relative;
+  display: flex;
+  height: var(--chart-height, 190px);
+  border-bottom: 1px solid var(--line);
+}
+.bars button {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  padding: 0;
+  transition: opacity 0.2s;
+}
+.bars[data-picked] button[aria-pressed='false'] {
+  opacity: 0.42;
+}
+.bars i {
+  position: absolute;
+  right: var(--bar-gap, 15%);
+  bottom: 0;
+  left: var(--bar-gap, 15%);
+  border-radius: 5px 5px 0 0;
+  background: var(--bar);
+  transform-origin: 50% 100%;
+  animation: grow-up 0.6s var(--ease) both;
+  transition: height 0.5s var(--ease);
+}
+.bars i.over {
+  background: var(--bar-hi);
+}
+.bars i.square {
+  border-radius: 0;
+}
+.bars i.none {
+  right: auto;
+  bottom: 4px;
+  left: 50%;
+  width: 4px;
+  height: 4px;
+  margin-left: -2px;
+  border-radius: 2px;
+  background: var(--muted);
+}
+.bars b {
+  position: absolute;
+  z-index: 1;
+  left: 50%;
+  font: 600 14px var(--display);
+  white-space: nowrap;
+  transform: translateX(-50%);
+}
+.bars b.end {
+  right: 0;
+  left: auto;
+  transform: none;
+}
+.plan-line {
+  position: absolute;
+  right: 0;
+  left: 0;
+  height: 2px;
+  background: repeating-linear-gradient(90deg, var(--ink) 0 2px, transparent 2px 7px);
+  opacity: 0.75;
+  pointer-events: none;
+}
+
+/* Spending so far against an even pace */
+.pace {
+  position: relative;
+  height: var(--chart-height, 170px);
+  border-bottom: 1px solid var(--line);
+}
+.pace > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+}
+.pace svg path {
+  fill: none;
+  stroke: var(--pl);
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  vector-effect: non-scaling-stroke;
+}
+.pace-area {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(var(--pd) 1.1px, transparent 1.5px) 0 0 / 8px 8px,
+    linear-gradient(180deg, var(--pf), transparent 96%);
+}
+.pace svg .even {
+  stroke: var(--muted);
+  stroke-width: 1.5;
+  stroke-dasharray: 1 6;
+}
+.pace svg .glow {
+  stroke-width: 9;
+  opacity: 0.22;
+}
+.pace svg .line {
+  stroke-width: 3;
+}
+.pace-now,
+.pace-gap {
+  position: absolute;
+  width: 2px;
+  margin-left: -1px;
+}
+.pace-now {
+  bottom: 0;
+  background: linear-gradient(180deg, var(--pl), transparent);
+}
+.pace-gap {
+  background: var(--ink);
+}
+.pace-dot {
+  position: absolute;
+  width: 19px;
+  height: 19px;
+  margin: -9.5px;
+  border: 3.5px solid var(--pl);
+  border-radius: 50%;
+  background: var(--card);
+  box-shadow: 0 0 0 5px var(--pf);
+}
+.pace-even {
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  margin: -4px;
+  border-radius: 50%;
+  background: var(--ink);
+}
+.pace-label {
+  position: absolute;
+  color: var(--muted);
+  font-size: 13.5px;
+  transform: translateY(-70%);
+}
+
+/* A ruler of parts that add up */
+.ruler {
+  display: flex;
+  gap: 4px;
+}
+.ruler > span {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 12px;
+  transition: flex-grow 0.6s var(--ease);
+}
+.ruler > span::before {
+  content: '';
+  height: 22px;
+  background: repeating-linear-gradient(90deg, var(--part) 0 2px, transparent 2px 7px);
+}
+.ruler > span::after {
+  content: '';
+  height: 9px;
+  border-radius: 5px;
+  background: var(--part);
+}
+
+/* One bar split into parts */
+.split-bar {
+  display: flex;
+  gap: 3px;
+  height: 56px;
+}
+.split-bar span {
+  min-width: 8px;
+  border-radius: 5px;
+  transition: flex-grow 0.5s var(--ease);
+}
+.split-bar span:first-child {
+  border-top-left-radius: 16px;
+  border-bottom-left-radius: 16px;
+}
+.split-bar span:last-child {
+  border-top-right-radius: 16px;
+  border-bottom-right-radius: 16px;
+}
+.split-bar.thin {
+  height: 14px;
+}
+.split-bar.thin span:first-child {
+  border-radius: 7px 3px 3px 7px;
+}
+.split-bar.thin span:last-child {
+  border-radius: 3px 7px 7px 3px;
+}
+.split-bar.thin span:only-child {
+  border-radius: 7px;
+}

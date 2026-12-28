@@ -1,9 +1,14 @@
 import { useApp } from '../../app/context.js'
-import { Bar, Empty, Pair } from '../../components/controls.jsx'
-import { Entries } from '../../components/entries.jsx'
+import { levelColors } from '../../components/charts/colors.js'
+import { SplitBar } from '../../components/charts/parts.jsx'
+import { DayStamp } from '../../components/cards.jsx'
+import { Empty, Pair } from '../../components/controls.jsx'
+import { CategoryTile, Entries } from '../../components/entries.jsx'
 import { Icon } from '../../components/icons.jsx'
-import { plannedBy } from '../../domain/chartData.js'
+import { allowance, dayIsOver } from '../../domain/allowance.js'
+import { spentByCategory } from '../../domain/insights.js'
 import {
+  datePart,
   during,
   earlier,
   expenses,
@@ -11,237 +16,250 @@ import {
   label,
   lastDay,
   levels,
-  monthName,
+  ofType,
+  outstanding,
   ratio,
   shift,
   sum,
+  summary,
 } from '../../domain/model.js'
+import { joinNames } from './story.js'
 
-export function BudgetDetail() {
-  const { data, month, fmt, prefs, open } = useApp()
+// The dates a sheet covers: the ones it was opened with, or the month being shown.
+function useRange(modal) {
+  const { month, today } = useApp()
+  return { from: modal.from || month + '-01', to: modal.to || earlier(today, lastDay(month)) }
+}
+
+// The sum behind "₹X a day", one line for each step.
+export function AllowanceDetail() {
+  const { db, data, month, today, time, fmt, open, close } = useApp()
+  const share = month === datePart(today) ? allowance(db, today, dayIsOver(db, today, time)) : null
+  const monthTitle = label(month + '-01', { month: 'long' })
+  const list = (title, fixed) => () => open('list', { title, type: 'expense', fixed })
+  const minus = (value) => (value > 0 ? '−' + fmt(value) : fmt(0))
+  if (data.budget == null)
+    return (
+      <div className="form">
+        <p>There is no limit for {monthTitle}. Set one to see what you can spend each day.</p>
+        <button type="button" className="btn primary large" onClick={() => open('budget')}>
+          Set a limit
+        </button>
+      </div>
+    )
+  const free = share ? share.free : data.left
+  const kept = share?.bills.filter((item) => item.amount) || []
   return (
     <div className="form">
-      <div className="review-banner">
-        <span className="section-icon">
-          <Icon name="target" />
-        </span>
-        <span>
-          <strong>{data.left < 0 ? 'Over budget' : 'Budget left'}</strong>
-          <small>{monthName(month)}</small>
-        </span>
-        <b className="money">{data.left === null ? 'No limit' : fmt(Math.abs(data.left))}</b>
-      </div>
-      <div className="statement">
-        <p>Budget left is your monthly limit minus recorded expenses.</p>
-        <Pair name="Monthly expense limit" value={data.budget == null ? 'Unset' : fmt(data.budget)} />
-        <Pair
-          name="Expenses"
-          value={fmt(data.expense)}
-          onClick={() => open('list', { title: 'Expenses', type: 'expense' })}
-        />
-        <Pair
-          name="Paid bills"
-          value={fmt(data.fixed)}
-          onClick={() => open('list', { title: 'Paid bills', type: 'expense', fixed: true })}
-        />
-        <Pair
-          name="Everyday spending"
-          value={fmt(data.everyday)}
-          onClick={() => open('list', { title: 'Everyday spending', type: 'expense', fixed: false })}
-        />
-        <Pair name="Fixed bills reserved" value={fmt(data.reserved)} />
-        <Pair
-          name="Everyday allowance"
-          value={data.dailyLimit == null ? 'Unset' : fmt(data.dailyLimit)}
-        />
-        {data.budget > 0 && (
+      <div>
+        <Pair name={`Your ${monthTitle} limit`} value={fmt(data.budget)} onClick={() => open('budget')} />
+        <Pair name="Everyday spending" value={minus(data.everyday)} onClick={list('Everyday spending', false)} />
+        <Pair name="Paid bills" value={minus(data.fixed)} onClick={list('Paid bills', true)} />
+        {share?.kept > 0 && (
+          <Pair name={kept.length === 1 ? 'Kept for ' + kept[0].b.name : 'Kept for bills'} value={minus(share.kept)} />
+        )}
+        <Pair total name={free < 0 ? 'Over your limit' : share ? 'Free to spend' : 'Left at the end'} value={fmt(Math.abs(free))} />
+        {share && (
           <Pair
-            name="Budget used"
-            value={prefs.hidden ? '•••' : ratio(data.expense, data.budget) + '%'}
+            name={
+              share.left === 1
+                ? 'For ' + label(share.last)
+                : `Shared over ${Number(share.from.slice(-2))} to ${label(share.last)}`
+            }
+            value={share.left === 1 ? '1 day' : share.left + ' days'}
           />
         )}
-        {data.fixedUnpaid > 0 && <Pair name="Fixed bills still due" value={fmt(data.fixedUnpaid)} />}
-        {data.fixedOver > 0 && <Pair name="Fixed bills above allowance" value={fmt(data.fixedOver)} />}
       </div>
-      <button type="button" className="btn secondary" onClick={() => open('budget')}>
-        Edit expense budget
-        <Icon name="arrow" size={16} />
+      {share && (
+        <div className="each-day">
+          Each day
+          <strong>{fmt(share.daily)}</strong>
+        </div>
+      )}
+      {share?.pending > 0 && <p>Some bills have no price yet, so they are not taken off here.</p>}
+      {data.fixedUnpaid > 0 && <p>{fmt(data.fixedUnpaid)} set aside for bills is not recorded yet.</p>}
+      {data.fixedOver > 0 && <p>Bills cost {fmt(data.fixedOver)} more than you set aside.</p>}
+      <div className="buttons">
+        <button type="button" className="btn primary" onClick={() => close()}>
+          Got it
+        </button>
+        <button type="button" className="btn" onClick={() => open('budget')}>
+          Change my limit
+        </button>
+      </div>
+    </div>
+  )
+}
+
+export function CashDetail({ modal }) {
+  const { db, fmt, open } = useApp()
+  const { from, to } = useRange(modal)
+  const data = summary(db, from, to)
+  const steps = [
+    ['Salary', data.salary, 'salary'],
+    ['Other income', data.income, 'income'],
+    ['Borrowed', data.borrow, 'borrow'],
+    ['Spent', -data.expense, 'expense'],
+    ['Invested', -data.invest, 'invest'],
+    ['Paid back', -data.repay, 'repay'],
+  ]
+  return (
+    <div className="form">
+      <p>{`From ${label(from)} to ${label(to)}. Borrowed money is in your cash, and still owed.`}</p>
+      <div>
+        <Pair name="You started with" value={fmt(data.opening)} />
+        {steps.map(([title, value, type]) => (
+          <Pair
+            key={type}
+            name={title}
+            value={fmt(value, true)}
+            onClick={value ? () => open('list', { title, type, from, to }) : undefined}
+          />
+        ))}
+        <Pair total name={data.cash < 0 ? 'Short by' : 'Still yours'} value={fmt(Math.abs(data.cash))} />
+        <Pair name="You still owe" value={fmt(data.debt)} onClick={data.debt ? () => open('debt') : undefined} />
+      </div>
+      <button type="button" className="btn" onClick={() => open('opening')}>
+        Change starting cash
       </button>
     </div>
   )
 }
 
-export function CashDetail({ data }) {
-  const { fmt, open } = useApp()
-  const rows = [
-    ['Opening cash', data.opening],
-    ['Salary received', data.salary, 'salary'],
-    ['Other income', data.income, 'income'],
-    ['Borrowed', data.borrow, 'borrow'],
-    ['Expenses', -data.expense, 'expense'],
-    ['Invested', -data.invest, 'invest'],
-    ['Repaid', -data.repay, 'repay'],
-    ['Closing cash', data.cash],
-    ['Debt outstanding', data.debt],
-  ]
+export function DebtDetail() {
+  const { db, month, today, data, fmt, open } = useApp()
+  const cutoff = earlier(today, lastDay(month))
+  const then = { ...db, rows: db.rows.filter((row) => row.date <= cutoff) }
   return (
-    <div className="statement">
-      {rows.map(([name, value, type]) => (
-        <Pair
-          key={name}
-          name={name}
-          value={fmt(value, !!type)}
-          className={name === 'Closing cash' ? 'statement-total' : ''}
-          onClick={type && value ? () => open('list', { title: name, type }) : undefined}
-        />
-      ))}
+    <div className="form">
+      <p>What you borrowed, less what you paid back by {label(cutoff)}.</p>
+      <div>
+        {ofType(then.rows, 'borrow').map((loan) => (
+          <Pair
+            key={loan.id}
+            name={loan.note}
+            value={outstanding(then, loan) ? fmt(outstanding(then, loan)) : 'Paid back'}
+            onClick={() => open('loan', { id: loan.id })}
+          />
+        ))}
+        <Pair total name="You still owe" value={fmt(data.debt)} />
+      </div>
+      <button type="button" className="btn" onClick={() => open('entry', { type: 'borrow' })}>
+        <Icon name="plus" />
+        Record a loan
+      </button>
     </div>
   )
 }
 
-export function Details({ modal }) {
-  const { db, month, today, open, fmt, prefs, data: monthTotals } = useApp()
-  const from = modal.from || month + '-01'
-  const to = modal.to || earlier(today, lastDay(month))
-  const rows = during(db.rows, from, to)
-  if (modal.kind === 'dayList' || modal.kind === 'paceText') {
-    let cumulative = 0
-    const isPace = modal.kind === 'paceText'
-    const days = []
-    for (let day = from; day <= to; day = shift(day, 1)) {
-      const spent = sum(expenses(during(rows, day, day)).filter((row) => !isPace || !row.fixed))
-      cumulative += spent
-      days.push({ day, spent, cumulative })
-    }
-    return days.length ? (
-      <div className="statement">
-        {days.map((item) => (
-          <Pair
-            key={item.day}
-            name={
-              label(item.day, { weekday: 'short', day: 'numeric', month: 'short' }) +
-              (db.reviewed[item.day] ? '' : ' · To review')
-            }
-            value={
-              isPace ? (
-                <>
-                  {fmt(item.spent)} spent
-                  <br />
-                  {fmt(item.cumulative)} so far
-                  {monthTotals.dailyLimit != null && (
-                    <>
-                      <br />
-                      {fmt(plannedBy(monthTotals.dailyLimit, item.day))} planned
-                    </>
-                  )}
-                </>
-              ) : (
-                fmt(item.spent)
-              )
-            }
-            onClick={() => open('review', { date: item.day })}
-          />
-        ))}
-      </div>
-    ) : (
-      <Empty>No entries in this period.</Empty>
-    )
-  }
-  if (modal.kind === 'priority') {
-    const priority = expenses(rows).filter((row) => row.level === modal.level)
-    const total = sum(priority)
-    const ranked = db.cats
-      .map((cat) => ({ ...cat, amount: sum(priority.filter((row) => row.cat === cat.id)) }))
-      .filter((cat) => cat.amount)
-      .sort((a, b) => b.amount - a.amount)
+export function DayList({ modal }) {
+  const { db, fmt, open } = useApp()
+  const { from, to } = useRange(modal)
+  const names = (rows) => joinNames(spentByCategory(db, rows).map((cat) => cat.name))
+  const days = []
+  for (let day = to; day >= from; day = shift(day, -1)) days.push(day)
+  if (!days.length) return <Empty>Nothing here yet.</Empty>
+  return days.map((day) => {
+    const rows = expenses(during(db.rows, day, day))
+    const unchecked = !db.reviewed[day] && day >= db.start
     return (
-      <div className="form">
-        <div className="review-total">
-          <strong className="money">{fmt(total)}</strong>{' '}
-          <span>{modal.title || levels[modal.level]} spending</span>
-        </div>
-        {ranked.length ? (
-          ranked.map((cat) => (
-            <button
-              className="rank"
-              type="button"
-              key={cat.id}
-              onClick={() => open('breakdown', { cat: cat.id, level: modal.level, from, to })}
-            >
-              <span className="between">
-                {cat.name}
-                <strong className="money">
-                  {fmt(cat.amount)}
-                  <Icon name="right" size={16} />
-                </strong>
-              </span>
-              <Bar value={prefs.hidden ? 0 : ratio(cat.amount, total)} />
-            </button>
-          ))
-        ) : (
-          <Empty>No expenses in this priority.</Empty>
-        )}
-      </div>
+      <button type="button" className="row" key={day} onClick={() => open('review', { date: day })}>
+        <DayStamp day={day} warn={unchecked} />
+        <span className="row-text">
+          <strong>{rows.length === 1 ? '1 expense' : (rows.length || 'No') + ' expenses'}</strong>
+          <small>
+            {[unchecked && 'To check', from.slice(0, 7) !== to.slice(0, 7) && label(day), names(rows)]
+              .filter(Boolean)
+              .join(', ')}
+          </small>
+        </span>
+        <span className="row-amount">{fmt(sum(rows))}</span>
+      </button>
     )
-  }
-  const matches = findMatches(
-    modal.fixed != null ? rows.filter((r) => !!r.fixed === modal.fixed) : rows,
-    db,
-    { type: modal.type, cat: modal.cat, level: modal.level },
-    prefs.hidden
-  )
-  const totals = sum(matches)
-  const category = db.cats.find((cat) => cat.id === modal.cat)
-  const priority = modal.level !== undefined && modal.level !== '' ? levels[modal.level] : ''
-  const categoryTotal = sum(expenses(rows).filter((row) => row.cat === modal.cat))
-  const priorityTotal = sum(expenses(rows).filter((row) => row.level === modal.level))
+  })
+}
+
+export function PriorityDetail({ modal }) {
+  const { db, fmt, open, prefs } = useApp()
+  const range = useRange(modal)
+  const rows = expenses(during(db.rows, range.from, range.to)).filter((row) => row.level === modal.level)
+  const total = sum(rows)
   return (
     <div className="form">
-      <div className="between review-total">
-        <strong className="money">{fmt(totals)}</strong>
-        <span>
-          {matches.length} {matches.length === 1 ? 'entry' : 'entries'}
-        </span>
+      <strong className="figure">{fmt(total)}</strong>
+      <div>
+        {spentByCategory(db, rows).map((cat) => (
+          <button
+            type="button"
+            className="row"
+            key={cat.id}
+            onClick={() => open('breakdown', { ...range, cat: cat.id, level: modal.level })}
+          >
+            <CategoryTile cat={cat} />
+            <span className="row-text">
+              <strong>{cat.name}</strong>
+              {!prefs.hidden && <small>{ratio(cat.amount, total)}% of this</small>}
+            </span>
+            <span className="row-amount">{fmt(cat.amount)}</span>
+          </button>
+        ))}
+        {!rows.length && <Empty icon="pie">Nothing here.</Empty>}
       </div>
-      {category && priority && (
-        <p className="report-denominator">
-          {prefs.hidden
-            ? 'Share of category and priority totals hidden.'
-            : fmt(totals) +
-              ' was ' +
-              ratio(totals, priorityTotal) +
-              '% of ' +
-              priority +
-              ' spending (' +
-              fmt(priorityTotal) +
-              ') and ' +
-              ratio(totals, categoryTotal) +
-              '% of ' +
-              category.name +
-              ' (' +
-              fmt(categoryTotal) +
-              ').'}
+    </div>
+  )
+}
+
+export function EntryList({ modal }) {
+  const { db, fmt, open, prefs } = useApp()
+  const range = useRange(modal)
+  const all = during(db.rows, range.from, range.to)
+  const { type, cat, level, fixed, addType } = modal
+  const rows = findMatches(
+    fixed == null ? all : all.filter((row) => !!row.fixed === fixed),
+    db,
+    { type, cat, level },
+    prefs.hidden
+  )
+  const category = db.cats.find((item) => item.id === cat)
+  const own = category ? expenses(all).filter((row) => row.cat === cat) : []
+  const hasLevel = category && level != null && level !== ''
+  return (
+    <div className="form">
+      <div className="between">
+        <strong className="figure">{fmt(sum(rows))}</strong>
+        <span className="sub">{rows.length === 1 ? '1 entry' : rows.length + ' entries'}</span>
+      </div>
+      {category && !hasLevel && rows.length > 0 && (
+        <SplitBar
+          hidden={prefs.hidden}
+          thin
+          parts={levels.map((name, i) => ({
+            key: name,
+            value: sum(own.filter((row) => row.level === i)),
+            color: levelColors[i],
+          }))}
+        />
+      )}
+      {hasLevel && !prefs.hidden && (
+        <p>
+          {`That is ${ratio(sum(rows), sum(own))}% of the ${fmt(sum(own))} you spent on ${category.name}, and ${ratio(
+            sum(rows),
+            sum(expenses(all).filter((row) => row.level === level))
+          )}% of all ${levels[level].toLowerCase()} spending.`}
         </p>
       )}
-      <Entries rows={matches} dated showCategory empty="No matching entries in this period." />
-      {category && priority && (
-        <button
-          type="button"
-          className="btn secondary"
-          onClick={() => open('breakdown', { from, to, cat: category.id, level: '' })}
-        >
-          All {category.name.toLowerCase()} expenses
-          <Icon name="arrow" size={16} />
+      <div>
+        <Entries rows={rows} dated empty="Nothing here yet." />
+      </div>
+      {hasLevel && (
+        <button type="button" className="btn" onClick={() => open('breakdown', { ...range, cat, level: '' })}>
+          Everything in {category.name}
         </button>
       )}
-      {modal.addType && (
-        <button
-          type="button"
-          className="btn primary"
-          onClick={() => open('entry', { type: modal.addType })}
-        >
+      {addType && (
+        <button type="button" className="btn primary large" onClick={() => open('entry', { type: addType })}>
           <Icon name="plus" />
-          Add movement
+          Add
         </button>
       )}
     </div>

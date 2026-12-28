@@ -1,4 +1,4 @@
-import { useId, cloneElement } from 'react'
+import { cloneElement, useId } from 'react'
 import { useApp } from '../app/context.js'
 import { Icon } from './icons.jsx'
 
@@ -24,7 +24,6 @@ export function AmountInput({ value, change, label: title, focus, placeholder = 
         aria-label={title}
         data-focus={focus ? '' : undefined}
         type={prefs.hidden ? 'password' : 'text'}
-        data-long={value?.length > 8 ? '' : undefined}
         inputMode="decimal"
         autoComplete={prefs.hidden ? 'new-password' : 'off'}
         maxLength={15}
@@ -39,27 +38,22 @@ export function AmountInput({ value, change, label: title, focus, placeholder = 
 export function FormError({ children }) {
   return children ? (
     <p className="form-error" role="alert">
-      <Icon name="alert" size={17} />
+      <Icon name="alert" />
       {children}
     </p>
   ) : null
 }
 
 export function Query({ value, change, focus = false }) {
-  const { prefs } = useApp()
   return (
     <div className="search-field">
       <Icon name="search" />
       <input
         type="search"
-        aria-label="Search transactions"
+        aria-label="Search entries"
         data-focus={focus ? '' : undefined}
         value={value}
-        placeholder={
-          prefs.hidden
-            ? 'Search notes or categories'
-            : 'Search transactions'
-        }
+        placeholder="Search notes, amounts or categories"
         autoComplete="off"
         onChange={(event) => change(event.target.value)}
       />

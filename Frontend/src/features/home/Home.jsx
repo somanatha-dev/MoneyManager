@@ -1,100 +1,59 @@
-import { chartModes, useApp } from '../../app/context.js'
-import { Segments } from '../../components/controls.jsx'
-import { Icon } from '../../components/icons.jsx'
-import { earlier, expenses, lastDay } from '../../domain/model.js'
-import { DayPanel } from '../activity/DayPanel.jsx'
-import { BillStrip, ReminderLine } from '../bills/BillStrip.jsx'
-import { HomeInsights } from './HomeInsights.jsx'
-import { MonthlyStatement } from './MonthlyStatement.jsx'
-import { SpendingPace } from './SpendingPace.jsx'
-import { Priority } from '../reports/breakdowns.jsx'
-import { Statement } from '../reports/cashflow.jsx'
+import { useState } from 'react'
+import { useApp } from '../../app/context.js'
+import { allowance, dayIsOver } from '../../domain/allowance.js'
+import { datePart, dayOf, during, expenses } from '../../domain/model.js'
+import { AskCard } from './AskCard.jsx'
+import { Balances, HomeFoot, WelcomeBanner } from './extras.jsx'
+import { DayCard } from './DayCard.jsx'
+import { Hero } from './Hero.jsx'
+import { DayPeek, FirstSteps, MoneyCard, OverLimit } from './money.jsx'
+import { QuickAdd } from './QuickAdd.jsx'
+import { TrendCard } from './TrendCard.jsx'
+import { Upcoming } from './Upcoming.jsx'
+import { WeekCard } from './WeekCard.jsx'
+
+const isEmpty = (db) => !db.rows.length && !db.rates.length && !db.plans.length && !db.opening && !db.bills.length
 
 export function Home() {
-  const { assist, month, today, data, prefs, mode, setMode, showReport, fmt, db, open, demo, rate } =
-    useApp()
-  const from = month + '-01'
-  const to = earlier(today, lastDay(month))
+  const { db, month, today, time, prefs, assist, demo } = useApp()
+  const [picked, pick] = useState(null)
+  const [accepted, accept] = useState(false)
+  const current = month === datePart(today)
+  const share = current ? allowance(db, today, dayIsOver(db, today, time)) : null
+  const first = current && isEmpty(db)
+  const over = share?.free < 0 && !accepted
+  const day = prefs.showDay && <DayCard />
+  const pickedDay = picked == null ? null : dayOf(month, picked + 1)
 
-  const empty = !demo && !db.rows.some((r) => r.type === 'expense')
-  const tabs = ['Spending pace', 'Money flow', 'Priorities']
   return (
     <>
-      {empty && data.budget != null && (
-        <div className="welcome">
-          <button className="btn primary" onClick={() => open('entry', { date: today })}>
-            <Icon name="plus" />
-            Add first expense
-          </button>
-          {!rate.salary && (
-            <button className="text-button" onClick={() => open('salary')}>
-              Set salary
-            </button>
-          )}
-        </div>
-      )}
-      <div className={'overview' + (prefs.dayFirst ? ' day-first' : '')}>
-        <MonthlyStatement />
-        <div className="panel daily">
-          <BillStrip />
-          {prefs.showDay && <DayPanel compact />}
-        </div>
-        <section className="panel chart-card">
-          <div className="chart-toolbar">
-            <Segments
-              label="Home chart"
-              values={tabs}
-              value={tabs[chartModes.indexOf(mode)]}
-              select={(v) => setMode(chartModes[tabs.indexOf(v)])}
-            />
-            <select aria-label="Home chart" value={mode} onChange={(e) => setMode(e.target.value)}>
-              {chartModes.map((m, i) => (
-                <option key={m} value={m}>
-                  {tabs[i]}
-                </option>
-              ))}
-            </select>
-            <button
-              type="button"
-              className="text-button open-report"
-              aria-label="Open report"
-              onClick={() => showReport(mode)}
-            >
-              <span>Open report</span>
-              <Icon name="out" size={17} />
-            </button>
-          </div>
-          <div className="chart-content enter" key={mode + month}>
-            {mode === 'Pace' ? (
-              <SpendingPace />
-            ) : mode === 'Money flow' ? (
-              <>
-                <div className="chart-heading">
-                  <div>
-                    <h2>Money flow</h2>
-                    <p>From opening to closing cash</p>
-                  </div>
-                </div>
-                <Statement data={data} from={from} to={to} />
-              </>
-            ) : (
-              <>
-                <div className="chart-heading">
-                  <div>
-                    <h2>Spending by priority</h2>
-                    <p>{fmt(data.expense)} in expenses</p>
-                  </div>
-                </div>
-                <Priority rows={expenses(data.rows)} from={from} to={to} />
-              </>
-            )}
-          </div>
-          {assist?.home}
-        </section>
-        <div className="attention">
-          <ReminderLine />
-          {prefs.showInsights && <HomeInsights />}
-        </div>
+      <div className="page-column">
+        <Hero {...{ share, current, first, picked, pick }} />
+        {!first && <TrendCard current={current} />}
+      </div>
+      <div className="page-column">
+        {demo && !assist && !prefs.exploring && <WelcomeBanner />}
+        <QuickAdd />
+        {first ? (
+          <FirstSteps />
+        ) : pickedDay ? (
+          <DayPeek day={pickedDay} rows={expenses(during(db.rows, pickedDay, pickedDay))} pick={pick} index={picked} />
+        ) : over ? (
+          <OverLimit share={share} accept={() => accept(true)} />
+        ) : (
+          <MoneyCard share={share} current={current} />
+        )}
+        {!first && (
+          <>
+            <Balances />
+            {prefs.dayFirst && day}
+            <Upcoming current={current} />
+            {!prefs.dayFirst && day}
+            {prefs.showInsights && <WeekCard />}
+            <AskCard />
+          </>
+        )}
+        <HomeFoot />
       </div>
     </>
   )

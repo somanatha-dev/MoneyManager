@@ -1,0 +1,117 @@
+/* The nightly check fills the screen on phones and wears the hero colours. */
+.sheet.review {
+  background: var(--hero);
+  background-color: var(--hero-solid);
+  color: var(--hero-ink);
+}
+.review .sheet-head {
+  justify-content: space-between;
+}
+.review .sheet-head .icon-button {
+  background: var(--hero-chip);
+}
+.review .sheet-body {
+  display: flex;
+  flex-direction: column;
+}
+.review-arc {
+  position: relative;
+  max-width: 420px;
+  width: 100%;
+  margin: 4px auto 18px;
+}
+.day-arc {
+  display: block;
+  width: 100%;
+  overflow: visible;
+}
+.day-arc > path {
+  fill: none;
+  stroke: var(--hero-line);
+  stroke-width: 2;
+  stroke-linecap: round;
+  stroke-dasharray: 1 7;
+}
+.day-arc circle {
+  fill: color-mix(in srgb, var(--spend-3) var(--part), var(--spend-1));
+}
+.day-arc g {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: pop 0.5s var(--spring) both;
+}
+.day-arc .arc-icon {
+  fill: none;
+  stroke: var(--hero-solid);
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.day-arc text {
+  fill: var(--hero-muted);
+  font-size: 14px;
+}
+.review-arc > div {
+  position: absolute;
+  top: 44%;
+  right: 0;
+  left: 0;
+  display: grid;
+  gap: 2px;
+  text-align: center;
+  pointer-events: none;
+}
+.review-arc strong {
+  font: 600 52px/1.05 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.05em;
+}
+.review-arc span,
+.review .lede,
+.review .sub,
+.review .row-text small {
+  color: var(--hero-muted);
+}
+.review .lede {
+  margin: 4px 0 12px;
+}
+.review-list {
+  flex: 1;
+}
+.review-list .row {
+  min-height: 51px;
+}
+.review-list .row + .row {
+  border-color: var(--hero-line);
+}
+.review-list .row:hover .row-text strong {
+  color: inherit;
+}
+.review-list .sub {
+  flex: none;
+  width: 66px;
+}
+.review-actions {
+  display: grid;
+  gap: 10px;
+  margin-top: 20px;
+}
+.review-actions .btn {
+  background: var(--hero-chip);
+  color: var(--hero-ink);
+}
+.review-actions .review-done {
+  background: var(--hero-ink);
+  color: var(--hero-solid);
+}
+.review-actions .text-button {
+  justify-content: center;
+}
+
+@media (max-width: 699px) {
+  .sheet.review {
+    height: 100dvh;
+    max-height: 100dvh;
+    border-radius: 0;
+  }
+}

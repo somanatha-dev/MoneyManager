@@ -1,5 +1,5 @@
 // Browser chrome follows the page canvas. index.html applies the same values before first paint.
-const canvas = { light: '#ffffff', dark: '#030303' }
+const canvas = { light: '#e9eff6', dark: '#0d0b10' }
 let running = null
 
 export function applyTheme(theme) {
@@ -7,15 +7,15 @@ export function applyTheme(theme) {
   document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas[theme])
 }
 
-// Gradients cannot transition between themes, so the browser blends one picture of the page
-// into the next. The DOM is updated in place: nothing remounts, moves or loses focus.
-export function crossfadeTheme(update) {
+// The new theme opens as a circle from the pressed control. The page is updated in place, so
+// nothing remounts, moves or loses focus.
+export function revealTheme(update) {
   const still = matchMedia('(prefers-reduced-motion: reduce)').matches
-  if (still || !document.startViewTransition) {
-    update()
-    return
-  }
+  if (still || !document.startViewTransition) return update()
   const root = document.documentElement
+  const pressed = document.activeElement?.closest('button')?.getBoundingClientRect()
+  root.style.setProperty('--reveal-x', pressed ? pressed.x + pressed.width / 2 + 'px' : '50%')
+  root.style.setProperty('--reveal-y', pressed ? pressed.y + pressed.height / 2 + 'px' : '0px')
   root.dataset.recolouring = ''
   const transition = document.startViewTransition(update)
   running = transition
@@ -27,6 +27,7 @@ export function crossfadeTheme(update) {
   })
 }
 
-export function endCrossfade() {
+// The transition holds a picture of the old screen. Drop it before amounts are masked.
+export function endReveal() {
   running?.skipTransition()
 }

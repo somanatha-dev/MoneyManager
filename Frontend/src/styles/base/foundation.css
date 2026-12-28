@@ -1,0 +1,132 @@
+:root {
+  --display: Display, 'Segoe UI', system-ui, sans-serif;
+  --text: Text, 'Segoe UI', system-ui, sans-serif;
+  --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
+  --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
+  --gutter: 10px;
+  /* Height of the band above the app. Only the AI preview has one. */
+  --band: 0px;
+}
+html {
+  background: var(--canvas);
+  scrollbar-color: var(--raised-2) transparent;
+  -webkit-text-size-adjust: 100%;
+}
+body {
+  margin: 0;
+  background: var(--canvas);
+  color: var(--ink);
+  font: 400 16px/1.4 var(--text);
+  overflow-x: clip;
+}
+button,
+input,
+select,
+textarea {
+  font: inherit;
+  color: inherit;
+}
+button {
+  cursor: pointer;
+  text-align: inherit;
+  -webkit-tap-highlight-color: transparent;
+}
+button:disabled {
+  cursor: default;
+}
+:focus-visible {
+  outline: 2.5px solid var(--accent-text);
+  outline-offset: 2px;
+}
+[hidden] {
+  display: none !important;
+}
+
+/* Type */
+.figure,
+h1,
+h2,
+h3 {
+  font-family: var(--display);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+h1,
+h2,
+h3,
+p {
+  margin: 0;
+}
+/* The main amount on a card */
+.figure {
+  font-size: 40px;
+  letter-spacing: -0.045em;
+  line-height: 1.12;
+}
+.title {
+  font-size: 30px;
+  letter-spacing: -0.034em;
+  line-height: 1.1;
+}
+.headline {
+  font-size: 27px;
+  letter-spacing: -0.034em;
+  line-height: 1.12;
+  text-wrap: balance;
+}
+.heading {
+  font-size: 21px;
+  letter-spacing: -0.022em;
+  line-height: 1.2;
+}
+.heading.small {
+  font-size: 18px;
+}
+.lede {
+  font-size: 15px;
+  line-height: 1.45;
+  color: var(--muted);
+  text-wrap: pretty;
+}
+.sub {
+  font-size: 14.5px;
+  line-height: 1.4;
+  color: var(--muted);
+}
+.sr-only {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+.skip {
+  position: fixed;
+  z-index: 60;
+  top: 8px;
+  left: 8px;
+  padding: 12px 18px;
+  border-radius: 20px;
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 600;
+  transform: translateY(-200%);
+}
+.skip:focus {
+  transform: none;
+}
+
+@media (min-width: 700px) {
+  .headline {
+    font-size: 31px;
+  }
+}
+@media (max-width: 359px) {
+  .title {
+    font-size: 24px;
+  }
+  .figure {
+    font-size: 36px;
+  }
+}

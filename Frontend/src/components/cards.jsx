@@ -1,0 +1,59 @@
+import { label } from '../domain/model.js'
+
+// The one card per screen that stands out from its ground, with the button strip on its edge.
+// "flip" always takes the opposite colours. "paper" stays white beside the navy hero in light mode.
+export function Standout({ ground = 'flip', className = '', children, strip }) {
+  return (
+    <div className={'standout ' + className} data-ground={ground}>
+      <section className="card star">{children}</section>
+      {strip}
+    </div>
+  )
+}
+
+export function Strip({ children, label: name, tall }) {
+  return (
+    <div className={'strip' + (tall ? ' tall' : '')} role="group" aria-label={name}>
+      {children}
+    </div>
+  )
+}
+
+export function CardHead({ title, children }) {
+  return (
+    <div className="card-head">
+      <h2 className="heading">{title}</h2>
+      {children}
+    </div>
+  )
+}
+
+export function DayStamp({ day, warn }) {
+  return (
+    <span className={'day-stamp' + (warn ? ' warn' : '')}>
+      <b>{Number(day.slice(-2))}</b>
+      <span>{label(day, { weekday: 'short' })}</span>
+    </span>
+  )
+}
+
+export function Payday({ day, children, amount }) {
+  return (
+    <div className="payday">
+      <DayStamp day={day} />
+      <span className="row-text">{children}</span>
+      <span className="row-amount">{amount}</span>
+    </div>
+  )
+}
+
+export function Avatar({ name, tint, off, small }) {
+  return (
+    <span
+      className={'avatar ' + (tint ? 'tint-' + tint : 'me') + (off ? ' off' : '') + (small ? ' small' : '')}
+      aria-hidden="true"
+    >
+      {name}
+    </span>
+  )
+}

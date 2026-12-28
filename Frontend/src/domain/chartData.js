@@ -1,4 +1,4 @@
-import { advance, datePart, days, earlier, expenses, lastDay, shift, sum } from './model.js'
+import { advance, datePart, earlier, expenses, lastDay, shift, sum } from './model.js'
 
 // Series use integer paise. Index zero is the origin before any purchases.
 export function everydaySeries(rows, count) {
@@ -11,14 +11,11 @@ export function everydaySeries(rows, count) {
   return totals
 }
 
-export function plannedBy(limit, day) {
-  return limit == null ? null : Math.round((limit * Number(day.slice(-2))) / days(datePart(day)))
-}
-
-// Partial weeks retain calendar positions. Future slots carry no value.
+// One point for each day, or for each month of a year. Long custom ranges are grouped to fit 31 points.
+// Partial weeks keep their calendar positions. Future slots carry no value.
 export function spendingGroups(period, kind, rows, reviewed) {
   const { from, to, length } = period
-  const stride = kind === 'Week' ? 1 : Math.ceil(length / 12)
+  const stride = kind === 'Week' ? 1 : Math.ceil(length / 31)
   const yearly = kind === 'Year'
   const count = yearly ? Number(to.slice(5, 7)) : kind === 'Week' ? 7 : Math.ceil(length / stride)
   const purchases = expenses(rows)

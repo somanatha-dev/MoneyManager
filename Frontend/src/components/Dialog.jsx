@@ -1,55 +1,59 @@
-import { useEffect, useRef, useId } from 'react'
-import { useApp } from '../app/context.js'
+import { useContext, useEffect, useId, useRef } from 'react'
+import { DismissContext, useApp } from '../app/context.js'
 import { IconButton } from './controls.jsx'
-import { Icon } from './icons.jsx'
 
-export function Dialog({ title, eyebrow, children, wide, back }) {
+const matches = (query) => matchMedia(query).matches
+
+// Back when the sheet was opened from another one, close otherwise.
+export function CloseButton({ back, className }) {
+  const dismiss = useContext(DismissContext)
+  return (
+    <IconButton
+      className={className}
+      icon={back ? 'left' : 'close'}
+      label={back ? 'Back' : 'Close'}
+      onClick={dismiss}
+    />
+  )
+}
+
+// A native dialog: focus stays inside, Escape closes it, and focus returns to what opened it.
+// `header` replaces the title row. It needs its own CloseButton.
+export function Dialog({ title, children, wide, back, className = '', header }) {
   const ref = useRef(null)
   const heading = useId()
   const { close } = useApp()
+
   function dismiss() {
     const dialog = ref.current
     if (dialog.dataset.closing) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches || !dialog.animate) {
-      close()
-      return
-    }
+    if (matches('(prefers-reduced-motion: reduce)') || !dialog.animate) return close()
     dialog.dataset.closing = 'true'
-    const transform = matchMedia('(max-width:720px)').matches ? 'translateY(34px)' : 'translateX(28px)'
-    const exit = dialog.animate(
-      [
-        { opacity: 1, transform: 'none' },
-        { opacity: 0, transform },
-      ],
-      { duration: 185, easing: 'ease-in', fill: 'forwards' }
-    )
-    exit.onfinish = () => {
+    const away = matches('(min-width: 700px)') ? 'translateY(16px) scale(.985)' : 'translateY(60%)'
+    dialog.animate([{ transform: 'none', opacity: 1 }, { transform: away, opacity: 0 }], {
+      duration: 190,
+      easing: 'ease-in',
+      fill: 'forwards',
+    }).onfinish = () => {
       if (dialog.open && dialog.isConnected) close()
     }
   }
+
   useEffect(() => {
     const dialog = ref.current
     const previous = document.activeElement
-    const billTrigger = previous?.closest('.bill-row,.rule-row')
-    const list = billTrigger?.closest('.schedule-list,.bill-strip')
     dialog.showModal()
     dialog.querySelector('[data-focus]')?.focus()
     return () => {
       dialog.close()
-      if (previous instanceof HTMLElement && previous.isConnected)
-        previous.focus({ preventScroll: true })
-      else if (billTrigger) {
-        const target =
-          (list?.isConnected && list.querySelector('.bill-row')) ||
-          document.querySelector('.bill-row,.bill-heading .btn,.bills-view .primary')
-        target?.focus({ preventScroll: true })
-      }
+      const target = previous instanceof HTMLElement && previous.isConnected ? previous : null
+      ;(target || document.getElementById('main'))?.focus({ preventScroll: true })
     }
   }, [])
 
   return (
     <dialog
-      className={'sheet' + (wide ? ' wide-sheet' : '')}
+      className={['sheet', wide && 'wide', className].filter(Boolean).join(' ')}
       aria-labelledby={heading}
       ref={ref}
       onCancel={(event) => {
@@ -57,30 +61,31 @@ export function Dialog({ title, eyebrow, children, wide, back }) {
         dismiss()
       }}
       onClick={(event) => {
+        // Only a press on the backdrop lands on the dialog itself, outside its box.
         if (event.target !== event.currentTarget) return
         const box = event.currentTarget.getBoundingClientRect()
-        if (
-          event.clientX < box.left ||
-          event.clientX > box.right ||
-          event.clientY < box.top ||
-          event.clientY > box.bottom
-        )
-          dismiss()
+        const inside =
+          event.clientX >= box.left &&
+          event.clientX <= box.right &&
+          event.clientY >= box.top &&
+          event.clientY <= box.bottom
+        if (!inside) dismiss()
       }}
     >
-      <header className="sheet-head">
-        <div>
-          {back && (
-            <button className="text-button sheet-back" type="button" onClick={dismiss}>
-              <Icon name="left" size={15} />
-              Back
-            </button>
-          )}
-          {eyebrow && <div className="eyebrow">{eyebrow}</div>}
+      {header ? (
+        <DismissContext value={dismiss}>
+          <h2 id={heading} className="sr-only">
+            {title}
+          </h2>
+          {header}
+        </DismissContext>
+      ) : (
+        <header className="sheet-head">
+          {back && <IconButton className="back" label="Back" icon="left" onClick={dismiss} />}
           <h2 id={heading}>{title}</h2>
-        </div>
-        <IconButton label="Close dialog" icon="close" onClick={dismiss} />
-      </header>
+          <IconButton label="Close" icon="close" onClick={dismiss} />
+        </header>
+      )}
       <div className="sheet-body">{children}</div>
     </dialog>
   )

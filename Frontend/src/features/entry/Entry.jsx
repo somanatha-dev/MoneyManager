@@ -1,436 +1,350 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../app/context.js'
-import { Dialog } from '../../components/Dialog.jsx'
+import { CloseButton, Dialog } from '../../components/Dialog.jsx'
 import { Segments } from '../../components/controls.jsx'
-import { CategoryIcon } from '../../components/entries.jsx'
-import { AmountInput, Field, FormError } from '../../components/fields.jsx'
+import { Field, FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
-import {
-  changeEntry,
-  datePart,
-  effective,
-  label,
-  levels,
-  names,
-  newest,
-  ofType,
-  outstanding,
-  parseAmount,
-  toInput,
-  twelve,
-  uid,
-} from '../../domain/model.js'
+import { rankCategories } from '../../domain/categories.js'
+import { label, levels, names, outstanding, twelve } from '../../domain/model.js'
+import { AfterDial, AfterStrip } from './AfterThis.jsx'
+import { CategoryField, TopCategories } from './CategoryField.jsx'
+import { Keypad } from './Keypad.jsx'
+import { useEntry } from './useEntry.js'
+
+const kinds = ['Expense', 'Bill', 'Other']
+const otherTypes = Object.entries(names).filter(([type]) => type !== 'expense')
+
+function AmountField({ value, change, problem }) {
+  const { prefs } = useApp()
+  return (
+    <label className={'big-amount' + (problem ? ' nag' : '')} data-long={value.length > 7 || undefined}>
+      <span aria-hidden="true">₹</span>
+      <input
+        aria-label="Amount"
+        data-focus=""
+        type={prefs.hidden ? 'password' : 'text'}
+        // The keypad below replaces the phone keyboard.
+        inputMode={matchMedia('(max-width: 699px)').matches ? 'none' : 'decimal'}
+        autoComplete={prefs.hidden ? 'new-password' : 'off'}
+        maxLength={13}
+        placeholder="0"
+        value={value}
+        style={{ width: `${Math.max(1, value.length) * 0.62 + 0.15}em` }}
+        onChange={(event) => change(event.target.value.replace(/[,\s₹]/g, ''))}
+      />
+    </label>
+  )
+}
+
+function WhenFields({ form }) {
+  const { today } = useApp()
+  const { draft, change, editing, record, isExpense } = form
+  return (
+    <div className="form">
+      <div className="form-grid">
+        <Field label="Date">
+          <input type="date" value={draft.day} max={today} onChange={(e) => change({ day: e.target.value })} />
+        </Field>
+        <Field label="Time (IST)">
+          <input type="time" value={draft.time} onChange={(e) => change({ time: e.target.value })} />
+        </Field>
+      </div>
+      {isExpense && (
+        <label className="checkbox">
+          <input
+            type="checkbox"
+            disabled={!!(editing && record.bill)}
+            checked={draft.fixed}
+            onChange={(e) => change({ fixed: e.target.checked })}
+          />
+          Count this as a bill, not everyday spending
+        </label>
+      )}
+    </div>
+  )
+}
+
+const typeHelp = {
+  invest: 'Leaves your cash, and stays out of your spending limit.',
+  salary: 'Record what arrived. Your usual salary stays the same.',
+}
+
+function OtherFields({ form }) {
+  const { db, fmt } = useApp()
+  const { draft, change, chooseType, editing, record, loans, problem } = form
+  const { type } = draft
+  return (
+    <>
+      {!editing && (
+        <div className="chips" role="group" aria-label="Entry type">
+          {otherTypes.map(([key, title]) => (
+            <button type="button" className="chip" key={key} aria-pressed={type === key} onClick={() => chooseType(key)}>
+              {title}
+            </button>
+          ))}
+        </div>
+      )}
+      {type === 'repay' && (
+        <Field label="Loan" hint={loans.length ? undefined : 'Record the borrowing first, or choose a later date.'}>
+          <select
+            className={problem.field === 'loan' ? 'nag' : undefined}
+            value={draft.loan}
+            onChange={(e) => change({ loan: e.target.value })}
+          >
+            <option value="">Choose a loan</option>
+            {loans.map((loan) => (
+              <option key={loan.id} value={loan.id}>
+                {loan.note}, {fmt(outstanding(db, loan, editing ? record.id : null))} left
+              </option>
+            ))}
+          </select>
+        </Field>
+      )}
+      <Field label={type === 'borrow' ? 'Borrowed from' : 'Note'} hint={typeHelp[type]}>
+        <input
+          className={problem.field === 'note' ? 'nag' : undefined}
+          value={draft.note}
+          maxLength={100}
+          placeholder={type === 'borrow' ? 'Their name' : 'Add a note'}
+          onChange={(e) => change({ note: e.target.value })}
+        />
+      </Field>
+      {type === 'borrow' && (
+        <Field label="Pay back by (optional)">
+          <input type="date" value={draft.due} min={draft.day} onChange={(e) => change({ due: e.target.value })} />
+        </Field>
+      )}
+    </>
+  )
+}
+
+function EditTools({ form }) {
+  const { db, open } = useApp()
+  const [confirm, setConfirm] = useState(false)
+  const { record } = form
+  if (confirm)
+    return (
+      <>
+        <p>
+          {record.bill
+            ? 'Deleting this payment removes the expense and puts its bill back. Undo restores both.'
+            : 'Delete this entry? You can undo it.'}
+        </p>
+        <div className="buttons">
+          <button type="button" className="btn" onClick={() => setConfirm(false)}>
+            Keep it
+          </button>
+          <button type="button" className="btn danger" onClick={form.remove}>
+            Delete
+          </button>
+        </div>
+      </>
+    )
+  return (
+    <div className="edit-tools">
+      {record.bill && (
+        <button
+          type="button"
+          className="chip"
+          onClick={() => open('bill', { b: db.bills.find((b) => b.id === record.bill.series) })}
+        >
+          <Icon name="calendar" size={18} />
+          {record.bill.name} bill
+        </button>
+      )}
+      {record.type === 'expense' && !record.bill && (
+        <button type="button" className="chip" onClick={() => open('addBill', { row: record })}>
+          <Icon name="repeat" size={18} />
+          Make it a bill
+        </button>
+      )}
+      <button type="button" className="chip" onClick={() => open('entry', { id: record.id, copy: true })}>
+        <Icon name="copy" size={18} />
+        Copy
+      </button>
+      <button type="button" className="chip danger-text" onClick={() => setConfirm(true)}>
+        <Icon name="trash" size={18} />
+        Delete
+      </button>
+    </div>
+  )
+}
+
+function SaveButtons({ form, saveLabel }) {
+  const { editing, isExpense, duplicate, ready, submit } = form
+  return (
+    <div className="entry-buttons">
+      <div className="buttons">
+        <button className="btn primary large" data-ready={ready}>
+          {saveLabel}
+        </button>
+        {!editing && isExpense && !duplicate && (
+          <button type="button" className="btn large" onClick={() => submit(true)}>
+            Save and add another
+          </button>
+        )}
+      </div>
+      <p className="keys">
+        <span>
+          <kbd>Enter</kbd>Save
+        </span>
+        {isExpense && (
+          <span>
+            <kbd>Alt 1 to 5</kbd>Category
+          </span>
+        )}
+        <span>
+          <kbd>Esc</kbd>Close
+        </span>
+      </p>
+    </div>
+  )
+}
+
+// One place under the amount for whatever matters now, so the keypad never covers it.
+function EntryMessage({ problem, duplicate, receipt, children }) {
+  if (problem) return <FormError>{problem}</FormError>
+  if (duplicate)
+    return (
+      <p className="warning-box" role="status">
+        The same amount is already here for this day. Save anyway if you paid twice.
+      </p>
+    )
+  if (receipt)
+    return (
+      <p className="receipt" role="status">
+        <Icon name="check" />
+        {receipt}
+      </p>
+    )
+  return children
+}
 
 export function Entry({ modal, back }) {
-  const { assist, db, date, today, now, demo, fmt, open, close, save, prefs, error } = useApp()
-  const record = db.rows.find((row) => row.id === modal.id)
-  const editing = !!record && !modal.copy
-  const initialType = record?.type || modal.type || 'expense'
-  const initialDate = modal.date || record?.date || today
-  const [type, setType] = useState(initialType)
-  const [day, setDay] = useState(initialDate)
-  const [time, setTime] = useState(record?.time || (demo ? '21:30' : now.slice(11, 16)))
-  const [value, setValue] = useState(
-    toInput(
-      record?.amount ??
-        (initialType === 'salary' ? effective(db.rates, datePart(initialDate)).salary : null)
+  const { assist, db, today, open, error } = useApp()
+  const form = useEntry(modal)
+  const { draft, change, chooseCategory, chooseType, submit, editing, isExpense, problem, duplicate, receipt } = form
+  const [typing, setTyping] = useState(false)
+  const [details, showDetails] = useState(editing)
+  const formRef = useRef(null)
+  const title = editing ? 'Edit entry' : modal.copy ? 'Copy entry' : 'Add an entry'
+
+  // After "Save and next" the cursor is ready for the next amount.
+  useEffect(() => {
+    if (receipt) formRef.current?.querySelector('[data-focus]')?.focus()
+  }, [receipt])
+
+  if (form.missing)
+    return (
+      <Dialog title={title} back={back}>
+        <FormError>This entry is no longer available.</FormError>
+      </Dialog>
     )
-  )
-  const [note, setNote] = useState(record?.note || '')
-  const [cat, setCat] = useState(record?.cat || '')
-  const [priority, setPriority] = useState(record?.level ?? 0)
-  const [fixed, setFixed] = useState(record?.fixed || false)
-  const [due, setDue] = useState(record?.due || '')
-  const [loan, setLoan] = useState(record?.loan || modal.loan || '')
-  const [message, setMessage] = useState('')
-  const [duplicate, setDuplicate] = useState(false)
-  const [confirm, setConfirm] = useState(false)
-  const [receipt, setReceipt] = useState('')
-  const isExpense = type === 'expense'
-  const candidates = db.cats
-    .filter((category) => !category.archived)
-    .sort((a, b) => Number(!!b.pinned) - Number(!!a.pinned))
-  const selected = db.cats.find((category) => category.id === cat)
-  const recent = db.rows
-    .filter((t) => t.type === 'expense')
-    .sort(newest)
-    .map((t) => t.cat)
-  const rank = (c) => (c.pinned ? -1 : recent.includes(c.id) ? recent.indexOf(c.id) : Infinity)
-  const quick = candidates.sort((a, b) => rank(a) - rank(b)).slice(0, 5)
-  if (selected && !quick.includes(selected)) quick.splice(4, 1, selected)
-  const loans = ofType(db.rows, 'borrow').filter(
-    (row) => row.date <= day && outstanding(db, row, editing ? record.id : null) > 0
-  )
-  const amount = parseAmount(value)
 
-  function clearPrompt() {
-    setDuplicate(false)
-    setMessage('')
-    setReceipt('')
-  }
+  const showWhen = details || problem.field === 'details'
+  const when = `${draft.day === today ? 'Today' : draft.day ? label(draft.day, { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date'}, ${draft.time ? twelve(draft.time) : 'no time'}`
+  const saveLabel = duplicate ? 'Save anyway' : 'Save'
+  const row = { ...form.toRow(), cat: draft.category?.id || 'draft' }
+  const nagsVisibly = ['amount', 'category'].includes(problem.field)
 
-  function chooseCategory(category) {
-    setCat(category.id)
-    setPriority(category.level)
-    setFixed(!!category.fixed || !!(editing && record.bill))
-    clearPrompt()
-  }
-
-  function submit(event) {
+  function onKeyDown(event) {
+    const index = event.altKey && isExpense ? Number(event.key) : 0
+    const cat = index >= 1 && index <= 5 && rankCategories(db)[index - 1]
+    if (!cat) return
     event.preventDefault()
-    if (!amount) {
-      setMessage('Enter a positive amount with up to two decimal places.')
-      return
-    }
-    if (!day || day > today || !time || (!demo && day === today && time > now.slice(11, 16))) {
-      setMessage('Choose a valid date and time.')
-      return
-    }
-    if (isExpense && !cat) {
-      setMessage('Choose an expense category.')
-      return
-    }
-    if (type === 'borrow' && !note.trim()) {
-      setMessage('Enter the lender’s name.')
-      return
-    }
-    if (type === 'repay' && !loans.some((item) => item.id === loan)) {
-      setMessage('Choose the loan you are repaying.')
-      return
-    }
-    const row = {
-      id: editing ? record.id : uid(),
-      ...(editing && record.bill ? { bill: record.bill, fixed: true } : {}),
-      date: day,
-      time,
-      type,
-      amount,
-      note: note.trim(),
-      ...(isExpense ? { cat, level: priority, fixed } : {}),
-      ...(type === 'repay' ? { loan } : {}),
-      ...(type === 'borrow' ? { due } : {}),
-    }
-    const match = db.rows.some(
-      (item) =>
-        item.id !== row.id &&
-        item.type === type &&
-        item.date === day &&
-        item.amount === amount &&
-        (isExpense ? item.cat === cat : item.note === row.note && item.loan === row.loan)
-    )
-    if (!duplicate && match && type !== 'salary') {
-      setDuplicate(true)
-      return
-    }
-    try {
-      const next = changeEntry(db, row)
-      const saved =
-        (editing ? 'Updated ' : 'Saved ') +
-        fmt(amount) +
-        (isExpense && selected ? ' to ' + selected.name : '') +
-        '.'
-      if (!save(next, saved)) return
-      if (event.nativeEvent.submitter?.value === 'next') {
-        if (assist) {
-          setCat('')
-          setPriority(0)
-          setFixed(false)
-        }
-        setValue('')
-        setNote('')
-        setDuplicate(false)
-        setReceipt(saved)
-        setMessage('')
-        event.currentTarget.querySelector('[data-focus]')?.focus()
-      } else close()
-    } catch (failure) {
-      setMessage(failure.message)
-    }
-  }
-
-  function remove() {
-    try {
-      if (save(changeEntry(db, record, true), 'Entry deleted.')) close()
-    } catch (failure) {
-      setConfirm(false)
-      setMessage(failure.message)
-    }
-  }
-
-  function selectType(next) {
-    setType(next)
-    setValue(
-      toInput(
-        next === 'salary' && !prefs.hidden ? effective(db.rates, datePart(day || date)).salary : null
-      )
-    )
+    chooseCategory(db.cats.find((item) => item.id === cat.id))
   }
 
   return (
-    <Dialog title={editing ? 'Edit entry' : modal.copy ? 'Duplicate entry' : 'Add entry'} back={back}>
-      {modal.id && !record ? (
-        <FormError>This entry is no longer available.</FormError>
-      ) : (
-        <form className="form entry-form" onSubmit={submit} onChange={clearPrompt}>
+    <Dialog
+      className={'entry' + (isExpense ? ' with-dial' : '')}
+      title={title}
+      header={
+        <header className="entry-head">
+          <CloseButton className="filled" back={back} />
+          <button type="button" className="text-button plain" aria-expanded={showWhen} onClick={() => showDetails(!details)}>
+            {when}
+            <Icon name={showWhen ? 'up' : 'down'} size={17} weight={2} />
+          </button>
+        </header>
+      }
+    >
+      <form
+        className="form entry-form"
+        noValidate
+        ref={formRef}
+        data-typing={typing || undefined}
+        onKeyDown={onKeyDown}
+        onAnimationEnd={() => nagsVisibly && form.setProblem({ ...problem, field: '' })}
+        onSubmit={(event) => {
+          event.preventDefault()
+          submit()
+        }}
+      >
+        <div className="entry-pane">
           {!editing && (
             <Segments
-              values={['Expense', 'Bill', 'Other types']}
-              label="Add type"
-              value={isExpense ? 'Expense' : 'Other types'}
-              select={(v) =>
-                v === 'Bill'
-                  ? open('addBill', { fromEntry: true })
-                  : v === 'Expense'
-                    ? !isExpense && selectType('expense')
-                    : isExpense && selectType('income')
-              }
+              label="What are you adding?"
+              values={kinds}
+              value={isExpense ? 'Expense' : 'Other'}
+              select={(kind) => {
+                if (kind === 'Bill') open('addBill', { fromEntry: true })
+                else if ((kind === 'Expense') !== isExpense) chooseType(kind === 'Expense' ? 'expense' : 'income')
+              }}
             />
           )}
-          {!editing && isExpense && assist?.describe}
-          {editing && record.bill && (
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => open('bill', { b: db.bills.find((b) => b.id === record.bill.series) })}
-            >
-              {record.bill.name} · Bill details <Icon name="right" />
-            </button>
-          )}
-          <details
-            className="entry-details"
-            open={editing || type === 'borrow' || type === 'repay' ? true : undefined}
-          >
-            <summary>
-              <b>Amount</b>
-              <Icon name="calendar" size={16} />
-              {day === today ? 'Today' : day ? label(day) : 'Date'}, {time ? twelve(time) : 'Time'}{' '}
-              {fixed ? ' · Bill' : ''}
-              <Icon name="down" size={16} />
-            </summary>
-            <div className="form-grid">
-              <Field label="Date">
-                <input
-                  type="date"
-                  value={day}
-                  max={today}
-                  onChange={(event) => setDay(event.target.value)}
-                />
-              </Field>
-              <Field label="Time (IST)">
-                <input type="time" value={time} onChange={(event) => setTime(event.target.value)} />
-              </Field>
-            </div>
-            {isExpense && (
-              <label className="checkbox">
-                <input
-                  type="checkbox"
-                  disabled={!!(editing && record.bill)}
-                  checked={fixed}
-                  onChange={(event) => setFixed(event.target.checked)}
-                />
-                Fixed bill · excluded from everyday pace
-              </label>
-            )}
-            {type === 'borrow' && (
-              <Field label="Due date (optional)">
-                <input
-                  type="date"
-                  value={due}
-                  min={day}
-                  onChange={(event) => setDue(event.target.value)}
-                />
-              </Field>
-            )}
-          </details>
-          <div className="entry-amount-block">
-            {!isExpense && (
-              <Field label="Entry type">
-                <select
-                  value={type}
-                  disabled={editing}
-                  onChange={(event) => selectType(event.target.value)}
-                >
-                  {Object.entries(names).map(([key, title]) => (
-                    <option key={key} value={key}>
-                      {title}
-                    </option>
-                  ))}
-                </select>
-              </Field>
-            )}
-            <AmountInput
-              data-long={value.length > 8 ? '' : undefined}
-              value={value}
-              change={setValue}
-              label="Amount"
-              focus
-              placeholder="0"
-            />
-          </div>
-          {isExpense && (
+          {showWhen && <WhenFields form={form} />}
+          <AmountField value={draft.value} change={(value) => change({ value })} problem={problem.field === 'amount'} />
+          <p className="sr-only" role="alert">
+            {nagsVisibly ? problem.text : ''}
+          </p>
+          <EntryMessage problem={nagsVisibly ? '' : problem.text || error} {...{ receipt, duplicate }}>
+            {isExpense && <AfterStrip row={row} />}
+          </EntryMessage>
+          {isExpense ? (
             <>
-              <div className="between category-head">
-                <h3>Category</h3>
-                <button
-                  type="button"
-                  className="text-button"
-                  onClick={() => open('pick', { select: chooseCategory })}
-                >
-                  <Icon name="search" size={16} />
-                  Search or create
-                </button>
-              </div>
-              <div className="category-grid">
-                {quick.map((category) => (
-                  <button
-                    type="button"
-                    key={category.id}
-                    aria-pressed={category.id === cat}
-                    onClick={() => chooseCategory(category)}
-                  >
-                    <CategoryIcon cat={category.id} />
-                    <span>{category.name}</span>
-                  </button>
-                ))}
-                <button type="button" onClick={() => open('pick', { select: chooseCategory })}>
-                  <span className="category-icon">
-                    <Icon name="plus" />
-                  </span>
-                  <span>More</span>
-                </button>
-              </div>
-              <div className="priority-field">
-                <h3>How necessary was it?</h3>
-                <Segments
-                  values={levels}
-                  label="Expense priority"
-                  value={levels[priority]}
-                  select={(name) => {
-                    setPriority(levels.indexOf(name))
-                    clearPrompt()
-                  }}
-                />
-              </div>
+              <CategoryField
+                {...{ typing, setTyping }}
+                category={draft.category}
+                note={draft.note}
+                choose={chooseCategory}
+                clear={() => change({ category: null, note: '' })}
+                setNote={(note) => change({ note })}
+                nag={problem.field === 'category'}
+              />
+              {assist?.suggest({ note: draft.note, cat: draft.category?.id || '', select: chooseCategory })}
+              {!typing && (
+                <>
+                  <TopCategories selected={draft.category?.id} choose={chooseCategory} />
+                  <Segments
+                    label="How necessary was it?"
+                    values={levels}
+                    value={levels[draft.level]}
+                    select={(name) => change({ level: levels.indexOf(name), levelChosen: true })}
+                  />
+                  {!editing && assist?.describe}
+                </>
+              )}
+            </>
+          ) : (
+            <OtherFields form={form} />
+          )}
+          {editing && !typing && <EditTools form={form} />}
+          {!typing && (
+            <>
+              <Keypad
+                value={draft.value}
+                change={(value) => change({ value })}
+                ready={form.ready}
+                saveLabel={saveLabel}
+                next={!editing && isExpense && !duplicate ? () => submit(true) : undefined}
+              />
+              <SaveButtons form={form} saveLabel={saveLabel} />
             </>
           )}
-          {type === 'repay' && (
-            <Field
-              label="Loan"
-              hint={!loans.length ? 'Record borrowing first, or choose a later date.' : undefined}
-            >
-              <select value={loan} onChange={(event) => setLoan(event.target.value)}>
-                <option value="">Choose a loan</option>
-                {loans.map((item) => (
-                  <option key={item.id} value={item.id}>
-                    {item.note} · {fmt(outstanding(db, item, editing ? record.id : null))} left
-                  </option>
-                ))}
-              </select>
-            </Field>
-          )}
-          {type === 'invest' && (
-            <p className="form-hint">Reduces cash and stays out of your expense budget.</p>
-          )}
-          {type === 'salary' && (
-            <p className="form-hint">
-              Record the money you received. Your recurring pay stays the same.
-            </p>
-          )}
-          {isExpense && <small>Category is what you bought. Priority is how necessary it felt.</small>}
-          <div className="entry-note">
-            <h3>{type === 'borrow' ? 'Lender' : 'Note'}</h3>
-            <input
-              aria-label={type === 'borrow' ? 'Lender name' : 'Note'}
-              value={note}
-              maxLength={100}
-              onChange={(event) => setNote(event.target.value)}
-              placeholder={type === 'borrow' ? 'Lender’s name' : 'Add a note or purchase name'}
-            />
-          </div>
-          {isExpense && assist?.suggest({ note, cat, select: (category) => {
-            setCat(category.id)
-            setFixed(!!category.fixed || !!record?.bill)
-            clearPrompt()
-          } })}
-          {editing && isExpense && !record.bill && (
-            <button
-              type="button"
-              className="text-button"
-              onClick={() => open('addBill', { row: record })}
-            >
-              Schedule a future bill
-              <Icon name="right" />
-            </button>
-          )}
-          {confirm && record?.bill && (
-            <p>
-              Deleting this payment removes the expense and reopens its dated bill. Undo restores both.
-            </p>
-          )}
-          <FormError>{message || error}</FormError>
-          {receipt && (
-            <div className="inline-receipt" role="status">
-              <Icon name="check" />
-              {receipt}
-            </div>
-          )}
-          {duplicate && (
-            <div className="warning-box" role="status">
-              A matching entry exists on this date. Save anyway if you made both payments.
-            </div>
-          )}
-          {confirm ? (
-            <div className="buttons">
-              <button type="button" className="btn secondary" onClick={() => setConfirm(false)}>
-                Cancel
-              </button>
-              <button type="button" className="btn danger" onClick={remove}>
-                Confirm delete
-              </button>
-            </div>
-          ) : (
-            <div className="buttons entry-buttons">
-              <button type="submit" className="btn primary main-save" value="save">
-                {duplicate
-                  ? 'Save anyway'
-                  : editing
-                    ? 'Save changes'
-                    : type === 'salary'
-                      ? 'Confirm salary'
-                      : amount
-                        ? 'Save ' + fmt(amount)
-                        : 'Save entry'}
-                <Icon name="check" size={17} />
-              </button>
-              {!editing && isExpense && !duplicate && (
-                <button type="submit" className="btn secondary next-save" value="next">
-                  Save + next
-                </button>
-              )}
-              {editing && (
-                <div className="edit-tools">
-                  <button
-                    type="button"
-                    className="icon-button framed"
-                    aria-label="Duplicate entry"
-                    onClick={() => open('entry', { id: record.id, copy: true })}
-                  >
-                    <Icon name="copy" />
-                  </button>
-                  <button
-                    type="button"
-                    className="icon-button framed danger-text"
-                    aria-label="Delete entry"
-                    onClick={() => setConfirm(true)}
-                  >
-                    <Icon name="trash" />
-                  </button>
-                </div>
-              )}
-            </div>
-          )}
-        </form>
-      )}
+        </div>
+        {isExpense && <AfterDial row={row} />}
+      </form>
     </Dialog>
   )
 }

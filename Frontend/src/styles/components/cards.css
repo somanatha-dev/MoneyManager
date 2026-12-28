@@ -1,0 +1,339 @@
+.card {
+  position: relative;
+  min-width: 0;
+  padding: 20px 18px;
+  border-radius: 30px;
+  background: var(--card);
+  color: var(--ink);
+  box-shadow: var(--edge);
+}
+/* The one standout card on a screen. Its bottom edge leaves room for the button strip. */
+.card.star {
+  box-shadow: var(--edge), var(--lift);
+}
+.standout:has(> .strip) > .star {
+  padding-bottom: 54px;
+}
+
+.card-head,
+.between {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.card-head {
+  min-height: 32px;
+  margin-bottom: 6px;
+}
+.card-head .text-button {
+  margin-block: -12px;
+}
+.card-head strong {
+  font: 600 21px/1.2 var(--display);
+  letter-spacing: -0.02em;
+}
+
+/* Rows: icon or date, two lines of text, then an amount or an action */
+.row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  width: 100%;
+  min-height: 66px;
+  padding: 9px 0;
+  text-align: left;
+}
+.row + .row {
+  border-top: 1px solid var(--line);
+}
+.row-text {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+}
+.row-text strong {
+  font-size: 16.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  overflow-wrap: anywhere;
+}
+.row-text small {
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.row-amount {
+  flex: none;
+  font: 600 18px/1.3 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+  text-align: right;
+  white-space: nowrap;
+}
+.row-amount.in {
+  color: var(--good);
+}
+.row-actions {
+  display: flex;
+  flex: none;
+  gap: 4px;
+}
+.row-actions .btn {
+  padding: 0 12px;
+}
+.row > svg:last-child {
+  flex: none;
+  color: var(--muted);
+}
+
+.tile {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 42px;
+  height: 42px;
+  border-radius: 15px;
+  background: var(--raised);
+  color: var(--ink);
+}
+.tile.round {
+  border-radius: 50%;
+}
+.tile.accent {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.tile.bill {
+  background: var(--bill-soft);
+  color: var(--bill);
+}
+.tile.good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.tile.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.tint-dining {
+  background: var(--c-dining-s);
+  color: var(--c-dining);
+}
+.tint-car {
+  background: var(--c-car-s);
+  color: var(--c-car);
+}
+.tint-veg {
+  background: var(--c-veg-s);
+  color: var(--c-veg);
+}
+.tint-fruit {
+  background: var(--c-fruit-s);
+  color: var(--c-fruit);
+}
+.tint-rent {
+  background: var(--c-rent-s);
+  color: var(--c-rent);
+}
+.tint-n1 {
+  background: var(--c-n1-s);
+  color: var(--c-n1);
+}
+.tint-n2 {
+  background: var(--c-n2-s);
+  color: var(--c-n2);
+}
+.tint-n3 {
+  background: var(--c-n3-s);
+  color: var(--c-n3);
+}
+.tint-n4 {
+  background: var(--c-n4-s);
+  color: var(--c-n4);
+}
+
+.day-stamp {
+  flex: none;
+  width: 42px;
+  font-family: var(--display);
+  line-height: 1.1;
+  text-align: center;
+}
+.day-stamp b {
+  display: block;
+  font-size: 22px;
+  font-weight: 600;
+  letter-spacing: -0.03em;
+}
+.day-stamp span {
+  color: var(--muted);
+  font-size: 13px;
+}
+.day-stamp.warn,
+.day-stamp.warn span {
+  color: var(--warn);
+}
+
+/* Payday stands out in any list of dates */
+.payday {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  min-height: 66px;
+  margin-top: 4px;
+  padding: 10px 16px 10px 0;
+  border-radius: 20px;
+  background: var(--good-soft);
+  color: var(--good);
+}
+.payday .day-stamp span,
+.payday small {
+  color: inherit;
+}
+
+.tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 4px 10px;
+  border-radius: 12px;
+  background: var(--raised);
+  color: var(--muted);
+  font-size: 13.5px;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.tag.good {
+  background: var(--good-soft);
+  color: var(--good);
+}
+
+.pair {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 46px;
+  color: var(--muted);
+}
+.pair strong {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  color: var(--ink);
+  font: 600 18px/1.3 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+.pair.total {
+  margin-top: 4px;
+  border-top: 2px solid var(--ink);
+  color: var(--ink);
+  font-weight: 600;
+}
+
+.empty {
+  display: grid;
+  justify-items: center;
+  gap: 10px;
+  padding: 26px 12px;
+  color: var(--muted);
+  text-align: center;
+}
+.note {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.note svg {
+  flex: none;
+}
+
+/* A short observation with one action */
+.insight {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 10px 14px;
+  border-radius: 20px;
+  background: var(--raised);
+  font-size: 15px;
+  line-height: 1.35;
+}
+.insight > svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.insight > span {
+  flex: 1;
+  min-width: 0;
+}
+
+.avatar {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  font-size: 16px;
+  font-weight: 600;
+}
+.avatar.small {
+  width: 34px;
+  height: 34px;
+  font-size: 15px;
+}
+.avatar.off {
+  filter: grayscale(1);
+}
+.keys {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+  align-items: center;
+  padding: 4px 10px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.keys span {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+kbd {
+  display: inline-grid;
+  place-items: center;
+  min-width: 26px;
+  height: 26px;
+  padding: 0 7px;
+  border-radius: 8px;
+  background: var(--raised-2);
+  color: var(--muted);
+  font: 600 13px var(--text);
+}
+@media (hover: hover) {
+  button.row:hover .row-text strong,
+  button.pair:hover {
+    color: var(--accent-text);
+  }
+}
+
+/* Buttons move under the text when there is no room beside it. */
+@media (max-width: 359px) {
+  .row:has(> .row-actions) {
+    flex-wrap: wrap;
+  }
+  .row:has(> .row-actions) .row-text {
+    flex-basis: calc(100% - 60px);
+  }
+  .row-actions {
+    padding: 0 0 6px 54px;
+  }
+}

@@ -1,7 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { demoDate, sample, periods, summary, sum } from '../src/domain/model.js'
-import { everydaySeries, plannedBy, spendingGroups } from '../src/domain/chartData.js'
+import { everydaySeries, spendingGroups } from '../src/domain/chartData.js'
 
 test('weekly points reconcile with the ledger, including unreviewed dates', () => {
   const db = sample()
@@ -26,10 +26,6 @@ test('everyday spending excludes rent, uses integer paise and stops on the curre
   assert.equal(points[27] - points[26], 100000)
   assert.equal(points[27], 1300000)
   assert.equal(points[27] + data.fixed, 2100000)
-  assert.equal(plannedBy(data.dailyLimit, demoDate), 1480645)
-  assert.equal(plannedBy(null, demoDate), null)
-  assert.equal(plannedBy(0, demoDate), 0)
-  assert.equal(plannedBy(999, '2024-02-29'), 999)
 })
 
 test('a reviewed zero is distinct from an unreviewed zero and a future date', () => {

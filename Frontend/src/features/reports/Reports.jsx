@@ -1,59 +1,48 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import { useApp } from '../../app/context.js'
-import {
-  advance,
-  datePart,
-  earlier,
-  expenses,
-  lastDay,
-  periods,
-  shift,
-  summary,
-  unreviewedDates,
-} from '../../domain/model.js'
-import { ReportBoard } from './ReportBoard.jsx'
-import { Comparison, Matrix } from './breakdowns.jsx'
-import { River, Statement } from './cashflow.jsx'
+import { IconButton } from '../../components/controls.jsx'
+import { AskButton, PageHead } from '../../components/PageHead.jsx'
+import { advance, datePart, earlier, lastDay, periods, shift, summary } from '../../domain/model.js'
+import { CategoryCard, CompareCard, FlowCard, NeedsCard } from './cards.jsx'
+import { SpendingCard } from './SpendingCard.jsx'
+
+// Home opens the part of the report that matches the chart it was showing.
+const sections = { Priority: 'report-needs', 'Money flow': 'report-flow' }
 
 export function Reports() {
-  const { db, today, date, reportFromHome } = useApp()
+  const { db, today, date, reportFrom, open } = useApp()
   const [anchor, setAnchor] = useState(date)
-  const [kind, setKind] = useState(!reportFromHome ? 'Week' : 'Month')
+  const [kind, setKind] = useState('Month')
   const [custom, setCustom] = useState([datePart(date) + '-01', date])
   const period = periods(kind, anchor, custom, today)
-  const { from, to, prevFrom, prevTo } = period
+  const { from, to } = period
+  const range = { from, to }
   const data = summary(db, from, to)
-  const previous = summary(db, prevFrom, prevTo)
-  const pending = unreviewedDates(db, from, to)
-  const step = (direction) => {
-    let next
-    if (kind === 'Day' || kind === 'Week') next = shift(from, direction * (kind === 'Week' ? 7 : 1))
-    else next = lastDay(advance(datePart(from), direction * (kind === 'Year' ? 12 : 1)))
+  const previous = summary(db, period.prevFrom, period.prevTo)
+
+  useEffect(() => {
+    if (sections[reportFrom]) document.getElementById(sections[reportFrom])?.scrollIntoView()
+  }, [reportFrom])
+
+  function step(direction) {
+    const next =
+      kind === 'Week'
+        ? shift(from, direction * 7)
+        : lastDay(advance(datePart(from), direction * (kind === 'Year' ? 12 : 1)))
     setAnchor(earlier(today, next))
   }
-  const barSelection = useState(null)
-  const priority = useState(0)
-  const categorySelection = useState(null)
+
   return (
-      <ReportBoard
-        {...{
-          barSelection,
-          priority,
-          categorySelection,
-          data,
-          previous,
-          period,
-          kind,
-          setKind,
-          step,
-          pending,
-          custom,
-          setCustom,
-        }}
-        matrix={<Matrix rows={expenses(data.rows)} from={from} to={to} />}
-        comparison={<Comparison db={db} period={period} current={data} previous={previous} />}
-        statement={<Statement data={data} from={from} to={to} />}
-        flow={<River data={data} from={from} to={to} />}
-      />
-    )
+    <>
+      <PageHead title="Reports">
+        <AskButton />
+        <IconButton className="rail-only" icon="download" label="Backup" onClick={() => open('backup')} />
+      </PageHead>
+      <SpendingCard {...{ data, period, kind, setKind, step, custom, setCustom }} />
+      <NeedsCard data={data} range={range} />
+      <CategoryCard data={data} range={range} />
+      <FlowCard data={data} range={range} />
+      <CompareCard {...{ data, previous, period, kind }} />
+    </>
+  )
 }

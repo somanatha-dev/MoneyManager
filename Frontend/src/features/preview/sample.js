@@ -13,7 +13,6 @@ import {
   sample,
   shift,
   sum,
-  toInput,
   uid,
   weekStart,
 } from '../../domain/model.js'
@@ -312,7 +311,4 @@ export function setupValues(s) {
     if (key) fields[key] = numbers(piece)[0] || ''
   }
   return fields
-}
-export function amountText(v) {
-  return toInput(v ?? 0)
 }

@@ -1,4 +1,4 @@
-import { label, advance, changeEntry, datePart, dayOf, newest, shift, uid } from './model.js'
+import { label, advance, changeEntry, datePart, dayOf, shift, uid } from './model.js'
 
 export const templates = [
   'Electricity',
@@ -70,7 +70,7 @@ export function slot(b, i) {
   const day = dayOf(advance(datePart(b.start), i * b.interval), b.anchor || +b.start.slice(-2))
   return b.end && day > b.end ? null : day
 }
-export function occurrence(b, original) {
+function occurrence(b, original) {
   const delta = b.changes[original] || {}
   return {
     b,
@@ -106,8 +106,7 @@ export function unpaid(db, today) {
   }
   return items.sort((a, b) => a.due.localeCompare(b.due) || a.original.localeCompare(b.original))
 }
-export const paidHistory = (db, b) => db.rows.filter((r) => r.bill?.group === b.group).sort(newest)
-export const replaceBill = (db, b) => ({ ...db, bills: db.bills.map((t) => (t.id === b.id ? b : t)) })
+const replaceBill = (db, b) => ({ ...db, bills: db.bills.map((t) => (t.id === b.id ? b : t)) })
 export function amend(db, item, patch) {
   const { b, original } = item
   return replaceBill(db, {

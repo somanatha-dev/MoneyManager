@@ -1,110 +1,212 @@
-/* Calendar and daily review */
-:root[data-theme] {
-  .calendar-panel {
-    display: flex;
-    flex-direction: column;
-    gap: 16px;
+.month-line {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+}
+.month-line .text-button {
+  font-size: inherit;
+  font-weight: 500;
+}
+.month-line svg {
+  width: 17px;
+}
+.activity-month .between {
+  margin-top: -6px;
+}
+.heat-legend {
+  flex-wrap: nowrap;
+  gap: 6px;
+}
+.calendar {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 5px;
+  margin-top: 12px;
+}
+.weekday {
+  color: var(--muted);
+  font-size: 13.5px;
+  text-align: center;
+}
+.day {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  width: 100%;
+  height: 46px;
+  border-radius: 14px;
+  background: var(--heat-0);
+  color: var(--heat-i0);
+  transition:
+    transform 0.2s var(--spring),
+    box-shadow 0.2s;
+}
+.day:active {
+  transform: scale(0.93);
+}
+.day b {
+  font-size: 15px;
+  font-weight: 600;
+}
+.day small {
+  display: none;
+  overflow: hidden;
+  max-width: 100%;
+  font-size: 13.5px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+.day[data-heat='1'] {
+  background: var(--heat-1);
+  color: var(--heat-i1);
+}
+.day[data-heat='2'] {
+  background: var(--heat-2);
+  color: var(--heat-i2);
+}
+.day[data-heat='3'] {
+  background: var(--heat-3);
+  color: var(--heat-i3);
+}
+.day[data-heat='4'] {
+  background: var(--heat-4);
+  color: var(--heat-i4);
+}
+.day[data-state='future'] {
+  background: transparent;
+  color: var(--muted);
+}
+.day[data-state='future'] b {
+  font-weight: 500;
+}
+.day[data-state='future'] small {
+  display: grid;
+  color: var(--bill);
+}
+.day[data-state='future'] small span {
+  display: none;
+}
+.day[data-state='check'] {
+  background: transparent;
+  color: var(--warn);
+  box-shadow: inset 0 0 0 2px var(--warn);
+}
+.day > i,
+.day[data-state='check']::after {
+  content: '?';
+  position: absolute;
+  top: -5px;
+  right: -4px;
+  display: grid;
+  place-items: center;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--warn);
+  color: var(--sheet);
+  font-size: 12px;
+  font-weight: 700;
+}
+.day > i {
+  top: 5px;
+  right: 5px;
+  width: 7px;
+  height: 7px;
+}
+.day[aria-current] {
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--ink);
+}
+.day[aria-pressed='true'] {
+  box-shadow:
+    0 0 0 2px var(--sheet),
+    0 0 0 4px var(--accent);
+}
+.activity-month .strip span {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+}
+.activity-list {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
+.activity-found {
+  padding: 0 14px;
+}
+.day-group .card-head {
+  align-items: flex-start;
+}
+.day-group .card-head .row-amount {
+  min-height: 44px;
+  margin-top: -8px;
+  font-size: 21px;
+}
+.day-group > .btn {
+  margin-top: 10px;
+}
+
+@media (min-width: 700px) {
+  .activity-list {
+    gap: 14px;
   }
-  .calendar-panel > .search-field {
-    order: -1;
-    margin: 0;
+}
+@media (min-width: 700px) and (max-width: 959px) {
+  .activity-month,
+  .activity-list {
+    grid-column: 1 / -1;
   }
-  .calendar-paper {
-    padding: 20px;
+  .activity-list {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
   }
-  .calendar-paper .month-control {
-    width: 100%;
-    gap: 3px;
+  .filters {
+    grid-column: 1 / -1;
   }
-  .calendar-paper .month-label {
-    order: -1;
-    margin-right: auto;
-    font-size: 1.22rem;
-    font-weight: 700;
-    letter-spacing: -0.035em;
+}
+@media (min-width: 700px) {
+  .day {
+    height: 64px;
+    border-radius: 18px;
   }
-  .calendar-paper .month-label svg {
+  .day small {
+    display: block;
+  }
+  .day[data-state='check']::after {
     display: none;
   }
-  .calendar-paper .calendar {
-    margin-top: 8px;
-    gap: 4px;
+}
+@media (min-width: 960px) {
+  .main.activity {
+    grid-template-columns: minmax(0, 1.55fr) minmax(320px, 1fr);
   }
-  .calendar-paper .calendar-day {
-    align-items: center;
-    justify-content: center;
-    position: relative;
-    min-height: 54px;
-    border: none;
+  .activity-month {
+    position: sticky;
+    top: 16px;
+    align-self: start;
+  }
+}
+@media (min-width: 1200px) {
+  .calendar {
+    gap: 6px;
+  }
+  .day {
+    height: 88px;
     border-radius: 20px;
-    background: none;
-    font-weight: 500;
   }
-  .calendar-day > span {
-    justify-content: center;
-    font-weight: 500;
+  .day[data-state='future'] small {
+    display: block;
+    color: var(--muted);
   }
-  .calendar-day i,
-  .calendar-day svg,
-  .calendar-day small {
+  .day[data-state='future'] small span {
+    display: inline;
+  }
+  .day[data-state='future'] small svg {
     display: none;
-  }
-  .calendar-day:after {
-    content: '';
-    height: 4px;
-    width: 4px;
-    margin-top: 4px;
-    border-radius: 10px;
-  }
-  .calendar-day[data-status='reviewed']:after {
-    background: var(--day-reviewed);
-  }
-  .calendar-day[data-status='none']:after {
-    background: currentColor;
-    width: 10px;
-    height: 2px;
-  }
-  .calendar-day[data-status='pending'] {
-    outline: 1px dashed var(--day-missed-edge);
-    outline-offset: -2px;
-    color: var(--day-missed);
-  }
-  .calendar-day[aria-current='date'] {
-    outline: 2px solid var(--day-today);
-    outline-offset: -3px;
-  }
-  .calendar-day[aria-pressed='true'] {
-    color: var(--on-day-selected);
-    background: var(--day-selected);
-    box-shadow: none;
-  }
-  .calendar-day[aria-pressed='true']:after {
-    background: var(--on-day-selected);
-  }
-  .calendar-day:focus-visible {
-    outline: 3px solid var(--focus);
-    outline-offset: 1px;
-  }
-  .calendar-day:not(:disabled):not([aria-pressed='true']):hover {
-    background: var(--day-hover);
-  }
-  .calendar-day:disabled {
-    opacity: 1;
-    color: var(--day-future);
-  }
-  .calendar-legend {
-    justify-content: space-between;
-    font-size: 0.87rem;
-    gap: 4px;
-  }
-  .calendar-legend span:first-child {
-    color: var(--key-reviewed);
-  }
-  .calendar-legend span:last-child {
-    color: var(--key-missed);
-  }
-  .weekday {
-    font-size: 0.9rem;
-    font-weight: 520;
   }
 }

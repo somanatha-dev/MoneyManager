@@ -1,184 +1,208 @@
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
-import { Empty, Segments } from '../../components/controls.jsx'
+import { DayStamp, Payday } from '../../components/cards.jsx'
+import { Empty, IconButton, Segments, Switch } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
-import { cadence, fullDate } from '../../domain/bills.js'
-import { label, newest, shift, sum } from '../../domain/model.js'
-import { AddBill, BillIcon, BillRow } from './BillStrip.jsx'
+import { nextPayday } from '../../domain/allowance.js'
+import { billCards, billIcon } from '../../domain/billCards.js'
+import { cadence, fullDate, retire } from '../../domain/bills.js'
+import { advance, datePart, effective, label, lastDay, newest, shift, sum } from '../../domain/model.js'
+import { BillStack, StackDots } from './BillStack.jsx'
+import { NextWeeks } from './NextWeeks.jsx'
+import { useBillStack } from './useBillStack.js'
 
-function Manage({ b }) {
-  const { items, open } = useApp()
-  const next = items.find((t) => t.b.id === b.id)
-  const active = b.status === 'active'
-  const refill = b.interval === null
+const tabs = ['Upcoming', 'Paid', 'Schedules']
+const count = (n, one, many = one + 's') => `${n === 1 ? 'One' : n} ${n === 1 ? one : many}`
+
+function summaryLines({ db, items, today, fmt }) {
+  const payday = nextPayday(db, today)
+  const until = payday || lastDay(datePart(today))
+  const late = items.filter((item) => item.due < today)
+  const before = items.filter((item) => item.due >= today && item.due <= until)
+  const when = payday ? 'before payday' : 'this month'
+  const month = advance(datePart(today), 1)
+  const next = items.filter((item) => datePart(item.due) === month)
+  const unknown = next.filter((item) => !item.amount)
+  return {
+    title: late.length
+      ? count(late.length, 'bill') + ' late'
+      : before.length
+        ? `${count(before.length, 'bill')} left ${when}`
+        : `Nothing left ${when}`,
+    text: next.length
+      ? `${label(month, { month: 'long' })} needs about ${fmt(sum(next.filter((item) => item.amount)))}${
+          unknown.length ? `, plus ${unknown.map((item) => item.b.name).join(' and ')}` : ''
+        }.`
+      : 'Nothing is scheduled for next month.',
+  }
+}
+
+function Upcoming({ match, bring }) {
+  const { db, items, today, fmt, open } = useApp()
+  const [all, showAll] = useState(false)
+  const payday = nextPayday(db, today)
+  const salary = payday && effective(db.rates, datePart(payday)).salary
+  const list = items.filter((item) => match(item.b.name))
+  const near = all ? list : list.filter((item) => item.due <= shift(today, 40))
+  const cut = near.findIndex((item) => item.due >= payday)
+  const row = (item) => (
+    <button
+      type="button"
+      className="row"
+      key={item.key}
+      onClick={() => {
+        bring(item.b.group)
+        window.scrollTo({ top: 0, behavior: 'smooth' })
+      }}
+    >
+      <DayStamp day={item.due} warn={item.due < today} />
+      <span className="row-text">
+        <strong>{item.b.name}</strong>
+        <small>
+          {item.due < today ? 'Late, ' : ''}
+          {cadence(item.b.interval)}
+          {!item.amount ? ', no price yet' : item.estimate ? ', estimate' : ''}
+        </small>
+      </span>
+      <span className="row-amount">{item.amount ? fmt(item.amount) : ''}</span>
+    </button>
+  )
+  const at = cut < 0 ? near.length : cut
+  const paused = db.bills.filter((b) => b.status === 'paused' && match(b.name))
   return (
-    <div className="rule-row">
-      <button className="bill-row" onClick={() => open('bill', { b, item: next })}>
-        <BillIcon b={b} />
-        <span>
-          <strong>{b.name}</strong>
-          <small>
-            {cadence(b.interval)} ·{' '}
-            {active
-              ? refill
-                ? 'No due date'
-                : next
-                  ? 'Next ' + fullDate(next.due)
-                  : 'Complete'
-              : b.status}
-          </small>
-        </span>
-        <Icon name="right" />
-      </button>
-      {active && refill && (
-        <button className="btn secondary" onClick={() => open('payment', { b, item: { b } })}>
-          Record refill
+    <>
+      {near.slice(0, at).map(row)}
+      {payday && near.length > 0 && (
+        <Payday day={payday} amount={salary ? fmt(salary, true) : ''}>
+          <strong>Payday</strong>
+          <small>{label(payday, { month: 'long' })} starts here</small>
+        </Payday>
+      )}
+      {near.slice(at).map(row)}
+      {!list.length && <Empty icon="calendar">Nothing is due.</Empty>}
+      {list.length > near.length && (
+        <button type="button" className="text-button" onClick={() => showAll(true)}>
+          Show later dates
         </button>
       )}
-    </div>
+      {paused.length > 0 && <h3 className="heading small">Paused</h3>}
+      {paused.map((b) => (
+        <div className="row" key={b.id}>
+          <span className="tile">
+            <Icon name={billIcon(b)} />
+          </span>
+          <span className="row-text">
+            <strong>{b.name}</strong>
+            <small>{cadence(b.interval)}</small>
+          </span>
+          <button type="button" className="btn soft small" onClick={() => open('resume', { b })}>
+            <Icon name="play" size={16} weight={2.4} />
+            Resume
+          </button>
+        </div>
+      ))}
+    </>
   )
+}
+
+function Paid({ match }) {
+  const { db, fmt, open } = useApp()
+  const rows = db.rows.filter((row) => row.bill && match(row.bill.name)).sort(newest)
+  if (!rows.length) return <Empty icon="check">Paid bills will show here.</Empty>
+  return rows.map((row) => (
+    <button type="button" className="row" key={row.id} onClick={() => open('entry', { id: row.id })}>
+      <DayStamp day={row.date} />
+      <span className="row-text">
+        <strong>{row.bill.name}</strong>
+        <small>{row.bill.due ? 'Was due ' + fullDate(row.bill.due) : 'Refill, ' + fullDate(row.date)}</small>
+      </span>
+      <span className="row-amount">{fmt(row.amount)}</span>
+    </button>
+  ))
+}
+
+function Schedules({ match }) {
+  const { db, items, today, open, save } = useApp()
+  const list = db.bills.filter((b) => b.status !== 'ended' && match(b.name))
+  if (!list.length) return <Empty icon="calendar">No bills yet.</Empty>
+  return list.map((b) => {
+    const active = b.status === 'active'
+    const next = items.find((item) => item.b.id === b.id)
+    return (
+      <div className="row" key={b.id}>
+        <button type="button" className="row-main" onClick={() => open('bill', { b, item: next })}>
+          <span className="tile">
+            <Icon name={billIcon(b)} />
+          </span>
+          <span className="row-text">
+            <strong>{b.name}</strong>
+            <small>
+              {cadence(b.interval)}
+              {!active ? ', paused' : next ? ', next ' + label(next.due) : b.interval === null ? '' : ', finished'}
+            </small>
+          </span>
+        </button>
+        <Switch
+          on={active}
+          label={b.name + ' schedule'}
+          change={() =>
+            active ? save(retire(db, b, today, 'paused'), b.name + ' paused.') : open('resume', { b })
+          }
+        />
+      </div>
+    )
+  })
 }
 
 export function Bills() {
   const { assist, db, items, today, navigate, fmt, open } = useApp()
-  const [tab, setTab] = useState('Upcoming')
+  const [tab, setTab] = useState(tabs[0])
   const [search, setSearch] = useState('')
+  const cards = billCards(db, items)
+  const stack = useBillStack(cards)
+  const { title, text } = summaryLines({ db, items, today, fmt })
   const match = (name) => name.toLowerCase().includes(search.trim().toLowerCase())
-  const end = shift(today, 6)
-  const list = items.filter((t) => match(t.b.name))
-  const soon = list.filter((t) => t.due >= today && t.due <= end)
-  const known = soon.filter((t) => !t.estimate)
-  const estimates = soon.filter((t) => t.estimate && t.amount).length
-  const pending = soon.filter((t) => !t.amount).length
-  const first = soon[0]
-  const history = db.rows.filter((r) => r.bill && match(r.bill.name)).sort(newest)
-  const schedules = db.bills.filter((b) => match(b.name) && b.status !== 'ended')
-  const groups = [
-    ['Overdue', list.filter((t) => t.due < today)],
-    ['Due soon', soon],
-    ['Later', list.filter((t) => t.due > end)],
-  ]
+  const many = db.bills.length > 5 || db.rows.filter((row) => row.bill).length > 5
+  const Tab = { Upcoming, Paid, Schedules }[tab]
   return (
-    <div className="bills-view">
-      <button className="text-button" onClick={() => navigate('Plan')}>
-        <Icon name="left" />
-        Plan
-      </button>
-      <div className="between">
-        <h1>Bills</h1>
-        <AddBill primary />
-      </div>
-      <div className="bills-tools">
-        <Segments
-          values={['Upcoming', 'Paid', 'Schedules']}
-          value={tab}
-          select={setTab}
-          label="Bill views"
-        />
-        <label className="bill-search">
-          <Icon name="search" />
-          <input
-            type="search"
-            aria-label="Search bills"
-            placeholder="Find a bill"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
-        </label>
-      </div>
-      {assist?.bills}
-      {tab === 'Upcoming' ? (
-        <>
-          <div className="graph-stack bills-stack">
-            <div className="paper invoice-paper">
-              <div className="between">
-                <strong>{search ? 'Matching bills · ' : ''}Next 7 days</strong>
-                <span className="count">
-                  {soon.length} {soon.length === 1 ? 'bill' : 'bills'} due
-                </span>
-              </div>
-              <strong
-                className={
-                  'big-total' + (known.length && fmt(sum(known)).length > 9 ? ' long-total' : '')
-                }
-              >
-                {known.length ? fmt(sum(known)) : first ? 'Amount pending' : 'Nothing due'}
-              </strong>
-              <small>
-                {label(today)} – {fullDate(end)}
-                {estimates + pending > 0 ? ' · Estimates excluded' : ''}
-              </small>
-              {(estimates > 0 || pending > 0) && (
-                <p>
-                  {estimates} estimated · {pending} amount pending
-                </p>
-              )}
-              {first && <BillRow item={first} />}
-            </div>
-            {first && (
-              <div className="edge-frame">
-                <button onClick={() => open('bill', { b: first.b, item: first })}>View details</button>
-                <button
-                  className="primary"
-                  aria-label={'Record payment for ' + first.b.name}
-                  onClick={() => open('payment', { item: first, b: first.b })}
-                >
-                  Record payment
-                </button>
-              </div>
-            )}
+    <>
+      <section className="hero bills-hero">
+        <header className="page-head">
+          <span>
+            <IconButton className="back" icon="left" label="Back to Plan" onClick={() => navigate('Plan')} />
+            <h1 className="title">Bills</h1>
+          </span>
+          <IconButton className="hero-button" icon="plus" label="Add a bill" onClick={() => open('addBill')} />
+        </header>
+        <BillStack stack={stack} />
+      </section>
+      <section className="bills-sheet" data-ground="paper">
+        <StackDots cards={cards} stack={stack} />
+        <h2 className="headline">{title}</h2>
+        <p className="lede">{text}</p>
+        <Segments label="Which bills" values={tabs} value={tab} select={setTab} />
+        {many && (
+          <div className="search-field">
+            <Icon name="search" />
+            <input
+              type="search"
+              aria-label="Find a bill"
+              placeholder="Find a bill"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
           </div>
-          {!list.length && (
-            <Empty>
-              {search ? 'No matching bills.' : 'Nothing due. Add a bill or open Schedules for refills.'}
-            </Empty>
-          )}
-          {groups
-            .map(([name, rows]) => [name, name === 'Due soon' ? rows.slice(1) : rows])
-            .map(
-              ([heading, rows]) =>
-                rows.length > 0 && (
-                  <section key={heading} className="panel schedule-list">
-                    <h2>{heading === 'Due soon' ? 'Also due soon' : heading}</h2>
-                    {rows.map((item, index) => (
-                      <div key={item.key} className="rule-row">
-                        <BillRow item={item} />
-                        {(heading !== 'Later' || (!soon.length && index === 0)) && (
-                          <button
-                            className="btn secondary"
-                            onClick={() => open('payment', { item, b: item.b })}
-                          >
-                            Record payment
-                          </button>
-                        )}
-                      </div>
-                    ))}
-                  </section>
-                )
-            )}
-          <p className="caption">
-            Only recorded payments count as expenses. The next three unpaid cycles are shown.
-          </p>
-        </>
-      ) : tab === 'Paid' ? (
-        <section className="panel schedule-list">
-          <h2>Payment history</h2>
-          {history.length ? (
-            history.map((r) => <BillRow key={r.id} paid={r} />)
-          ) : (
-            <Empty>No linked payments yet.</Empty>
-          )}
-        </section>
-      ) : (
-        <section className="panel schedule-list">
-          <h2>Manage schedules</h2>
-          {schedules.length ? (
-            schedules.map((b) => <Manage key={b.id} b={b} />)
-          ) : (
-            <Empty>No matching schedules.</Empty>
-          )}
-        </section>
-      )}
-    </div>
+        )}
+        {assist?.bills}
+        <div className="bill-list" key={tab}>
+          <Tab match={match} bring={stack.bring} />
+        </div>
+        <p className="note">
+          <Icon name="info" size={18} />
+          This only records payments. It never moves money.
+        </p>
+      </section>
+      <NextWeeks />
+    </>
   )
 }

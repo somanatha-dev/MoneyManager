@@ -1,0 +1,114 @@
+@keyframes rise {
+  from {
+    transform: translateY(18px);
+    opacity: 0;
+  }
+}
+@keyframes pop {
+  from {
+    transform: scale(0.55);
+    opacity: 0;
+  }
+}
+@keyframes grow {
+  from {
+    stroke-dasharray: 0 200;
+  }
+}
+@keyframes grow-up {
+  from {
+    transform: scaleY(0);
+  }
+}
+@keyframes grow-wide {
+  from {
+    transform: scaleX(0);
+  }
+}
+@keyframes nag {
+  20%,
+  60% {
+    transform: translateX(-7px);
+  }
+  40%,
+  80% {
+    transform: translateX(7px);
+  }
+}
+@keyframes think {
+  50% {
+    opacity: 0.35;
+    transform: scale(0.86);
+  }
+}
+@keyframes stamp {
+  0% {
+    transform: rotate(-9deg) scale(2.1);
+    opacity: 0;
+  }
+  60% {
+    transform: rotate(-9deg) scale(0.94);
+    opacity: 1;
+  }
+  100% {
+    transform: rotate(-9deg) scale(1);
+  }
+}
+@keyframes sheet-up {
+  from {
+    transform: translateY(100%);
+  }
+}
+@keyframes sheet-in {
+  from {
+    transform: translateY(22px) scale(0.985);
+    opacity: 0;
+  }
+}
+@keyframes shade-in {
+  from {
+    opacity: 0;
+  }
+}
+/* A theme change opens as a circle from the control that was pressed. */
+@keyframes theme-reveal {
+  from {
+    clip-path: circle(0 at var(--reveal-x, 50%) var(--reveal-y, 0));
+  }
+  to {
+    clip-path: circle(150vmax at var(--reveal-x, 50%) var(--reveal-y, 0));
+  }
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+::view-transition-new(root) {
+  animation: theme-reveal 0.62s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+/* Controls must not fade between themes while the circle opens over them. */
+[data-recolouring] * {
+  transition: none !important;
+}
+
+.nag {
+  animation: nag 0.42s ease;
+}
+.pop {
+  animation: pop 0.4s var(--spring);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after,
+  ::view-transition-group(*),
+  ::view-transition-old(*),
+  ::view-transition-new(*) {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

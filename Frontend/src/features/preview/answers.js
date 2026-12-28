@@ -27,7 +27,7 @@ export const examples = [
   '₹850 groceries yesterday and ₹120 auto today',
 ]
 export const dates = (a, b) => (a === b ? fullDate(a) : fullDate(a) + ' – ' + fullDate(b))
-export const metric = (name, value, rows) => ({ name, value, rows })
+const metric = (name, value, rows) => ({ name, value, rows })
 const total = (name, rows) => metric(name, sum(rows), rows)
 const foodIds = ['food', 'fruit', 'veg', 'grocery', 'lunch']
 const delta = (n) => (n > 0 ? 'up ' + money(n) : n < 0 ? 'down ' + money(-n) : 'unchanged')

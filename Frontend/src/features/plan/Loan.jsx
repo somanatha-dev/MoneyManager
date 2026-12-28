@@ -1,44 +1,46 @@
 import { useApp } from '../../app/context.js'
+import { SplitBar } from '../../components/charts/parts.jsx'
 import { Empty, Pair } from '../../components/controls.jsx'
 import { Entries } from '../../components/entries.jsx'
-import { Icon } from '../../components/icons.jsx'
-import { label, newest, outstanding, sum } from '../../domain/model.js'
+import { label, newest, outstanding } from '../../domain/model.js'
 
-export function Loan({ id }) {
-  const { db, today, fmt, open } = useApp()
-  const loan = db.rows.find((row) => row.id === id)
-  if (!loan) return <Empty>This borrowing was removed.</Empty>
+export function Loan({ modal }) {
+  const { db, today, fmt, open, prefs } = useApp()
+  const loan = db.rows.find((row) => row.id === modal.id)
+  if (!loan) return <Empty>This loan was removed.</Empty>
   const rest = outstanding(db, loan)
-  const payments = db.rows.filter((row) => row.loan === id).sort(newest)
+  const payments = db.rows.filter((row) => row.loan === loan.id).sort(newest)
   return (
     <div className="form">
-      <div className="review-banner">
-        <span className="section-icon">
-          <Icon name="wallet" />
-        </span>
-        <span>
-          <strong>{loan.note}</strong>
-          <small>Borrowed {label(loan.date)}</small>
-        </span>
-        <b className="money">{rest ? fmt(rest) + ' left' : 'Paid back'}</b>
+      <div>
+        <strong className="figure">{rest ? fmt(rest) : 'Paid back'}</strong>
+        <p className="sub">
+          {rest ? 'left of' : 'All of'} {fmt(loan.amount)}
+        </p>
       </div>
-      <div className="statement">
-        <Pair name="Original principal" value={fmt(loan.amount)} onClick={() => open('entry', { id })} />
-        <Pair name="Principal repaid" value={fmt(sum(payments))} />
-        <Pair
-          name="Due date"
-          value={loan.due ? label(loan.due) + (rest && loan.due < today ? ' · Overdue' : '') : 'Not set'}
-        />
+      <SplitBar
+        thin
+        hidden={prefs.hidden}
+        parts={[
+          { key: 'paid', value: loan.amount - rest, color: 'var(--good)' },
+          { key: 'rest', value: rest, color: 'var(--raised-2)' },
+        ]}
+      />
+      <div>
+        <Pair name={'Borrowed ' + label(loan.date)} value={fmt(loan.amount)} onClick={() => open('entry', { id: loan.id })} />
+        <Pair name="Pay back by" value={loan.due ? label(loan.due) + (rest && loan.due < today ? ', late' : '') : 'No date'} />
       </div>
-      <Entries rows={payments} dated empty="No repayments yet." />
+      <div>
+        <h3 className="heading small">Repayments</h3>
+        <Entries rows={payments} dated empty="None yet." />
+      </div>
       {rest > 0 && (
         <button
           type="button"
-          className="btn primary"
-          onClick={() => open('entry', { type: 'repay', loan: id })}
+          className="btn primary large"
+          onClick={() => open('entry', { type: 'repay', loan: loan.id })}
         >
-          Record repayment
-          <Icon name="arrow" size={17} />
+          Record a repayment
         </button>
       )}
     </div>

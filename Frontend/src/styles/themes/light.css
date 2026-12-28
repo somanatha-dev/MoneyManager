@@ -1,351 +1,218 @@
-/* Light V2: white canvas, navy-to-ocean financial surfaces, ice-blue support. */
 :root[data-theme='light'] {
   color-scheme: light;
-  --navy: #01184c;
-  --ocean: #1260ac;
-  --sky: #5d9dd5;
-  --ice: #e4f2fe;
-  --cloud: #eff2f6;
-  --on-blue: #fff;
-  --on-blue-muted: #d8eafd;
 
-  --canvas: #fff;
-  --surface: #fff;
-  --raised: var(--cloud);
-  --text: #0b172c;
-  --muted: #536175;
-  --line: #dfe5ed;
-  --edge: #ccd7e4;
-  --accent: var(--ocean);
-  --accent-strong: #074c94;
-  --accent-soft: var(--ice);
-  --on-accent: #fff;
-  --hero-deep: var(--navy);
-  --hero-fill: #a9d6fb;
-  --axis: #5f738c;
-  --blue: #07509a;
-  --plum: #4c89b8;
-  --copper: #80501b;
-  --warning: #80501b;
-  --warning-bg: #fff3e2;
-  --danger: #ab2934;
-  --danger-bg: #fdeeef;
-  --shadow: none;
-  --action: var(--navy);
-  --focus: var(--ocean);
-  --link: #074c94;
-  --good: #096556;
+  /* Ground and text */
+  --canvas: #e9eff6;
+  --sheet: #ffffff;
+  --card: #ffffff;
+  --raised: #f0f4f9;
+  --raised-2: #e2eaf3;
+  --line: #dfe6ee;
+  --ink: #081730;
+  --muted: #51617a;
+  --edge: inset 0 0 0 1px #04285c0d;
+  --lift: 0 24px 44px -30px #04285c80;
+  --shade: 0 18px 36px -24px #04285c73;
 
-  /* Financial surfaces */
-  --summary-fill:
-    radial-gradient(ellipse 72% 62% at 104% 108%, #2f86d247, transparent 72%),
-    linear-gradient(166deg, #01184c 5%, #02265b 42%, #094787 78%, #1260ac 100%);
-  --float-shadow: 0 12px 24px -17px rgb(6 55 104 / 38%);
-  --hairline: inset 0 0 0 1px #d6e1ee;
+  /* Actions and states */
+  --accent: #0b5fb3;
+  --on-accent: #ffffff;
+  --accent-text: #0a56a4;
+  --accent-soft: #e3f0fc;
+  --action: #04285c;
+  --on-action: #ffffff;
+  --select: #04285c;
+  --on-select: #ffffff;
+  --good: #0a6a54;
+  --good-soft: #dff3ec;
+  --warn: #8a5100;
+  --warn-soft: #fff1dc;
+  --danger: #ae2736;
+  --danger-soft: #fdecee;
+  --bill: #0a56a4;
+  --bill-soft: #e3f0fc;
+  --navon: #ffffff;
+  --key: #f0f4f9;
 
-  /* Actions */
-  --action-fill: linear-gradient(162deg, #0a539c, #01184c);
-  --nav-line: var(--ocean);
-  --brand-from: var(--navy);
-  --brand-to: var(--ocean);
+  /* Hero and dial */
+  --hero: radial-gradient(78% 50% at 88% 66%, #2f97e65c 0%, #37a3f000 100%), radial-gradient(80% 50% at 0% 0%, #02103a 0%, #02103a00 100%), linear-gradient(172deg, #011647 0%, #06346f 48%, #0c56a0 100%);
+  --hero-solid: #04285c;
+  --hero-ink: #ffffff;
+  --hero-muted: #cfe3f8;
+  --hero-chip: #ffffff1a;
+  --hero-line: #ffffff3d;
+  --hero-track: #ffffff33;
+  --spend-1: #4f8fdc;
+  --spend-2: #7cbcf5;
+  --spend-3: #a9dcff;
+  --over: #ffffff;
+  --room: #8fe0ff;
 
-  /* Controls */
-  --quiet-link: var(--link);
-  --press-filter: brightness(0.96);
-  --hover-filter: brightness(0.97);
-  --track-control: var(--cloud);
-  --selected: var(--navy);
-  --on-selected: #fff;
-  --banner-fill: #ebf4fd;
-  --banner-action: var(--navy);
-  --on-banner-action: #fff;
-  --notice-card: #edf5fd;
+  /* Joined button strip and dock */
+  --notch: #e9eff6;
+  --nbtn: #04285c;
+  --nbtn-i: #ffffff;
+  --nbtn-m: #cfe3f8;
+  --non: #a9d6ff;
+  --non-i: #04142e;
+  --dock: #ffffff;
+  --dock-line: #d5dfea;
+  --dock-shadow: 0 16px 34px -14px #04285c59;
 
-  /* Budget card and statement */
-  --statement-fill: linear-gradient(165deg, #fff 30%, #f3f8fe);
-  --statement-shadow: var(--hairline), var(--float-shadow);
-  --card-backing-wide: linear-gradient(100deg, #8fc4f0, var(--sky));
-  --card-backing: linear-gradient(140deg, #8fc4f0, var(--sky));
-  --card-shadow: var(--float-shadow), inset 0 0 0 1px #ffffff14, inset 0 1px #ffffff29;
-  --on-card: #fff;
-  --card-fill: var(--summary-fill);
-  --grain-opacity: 0.17;
-  --grain-blend: soft-light;
-  --card-etch: #a9d6fb;
-  --card-etch-opacity: 0.62;
-  --meter-empty: #d3dfec;
-  --meter-fill: linear-gradient(90deg, #01184c, #07458a 45%, #1f74c2 83%);
+  /* Charts */
+  --heat-0: #f0f4f9;
+  --heat-1: #cfe4f8;
+  --heat-2: #86bbec;
+  --heat-3: #4d97de;
+  --heat-4: #062f69;
+  --heat-i0: #51617a;
+  --heat-i1: #081730;
+  --heat-i2: #081730;
+  --heat-i3: #081730;
+  --heat-i4: #ffffff;
+  --p0: #a9cdf0;
+  --p1: #4390db;
+  --p2: #04285c;
+  --bar: #a9cdf0;
+  --bar-hi: #0b4f9c;
+  --pl: #0b5fb3;
+  --pf: #2f8be62e;
+  --pd: #0b5fb380;
+  --f-spent: #0b4f9c;
+  --f-inv: #6fb2ee;
+  --f-rep: #c98420;
+  --f-left: #1a8a6d;
+  --b-ev: #04285c;
+  --b-ev-i: #ffffff;
+  --b-bi: #0f66b4;
+  --b-bi-i: #ffffff;
+  --b-in: #a8d3f8;
+  --b-in-i: #04285c;
 
-  /* Icons */
-  --icon-fill: #e9f1fb;
-  --icon-ink: #0a539c;
-  --tint-food: #80501b;
-  --tint-gas: #80501b;
-  --tint-car: #0a539c;
-  --tint-veg: #096556;
-  --tint-fruit: #096556;
-  --row-icon-fill: var(--ice);
-  --row-icon-ink: #0a539c;
-  --row-tint-power: #80501b;
-  --row-tint-gas: #80501b;
-  --panel-icon-fill: #cfe5fa;
-  --panel-icon-ink: #074c94;
-  --panel-row-icon-fill: #ffffff24;
+  /* Categories */
+  --c-dining: #9a4300;
+  --c-dining-s: #ffeddc;
+  --c-car: #1552a0;
+  --c-car-s: #e3eefc;
+  --c-veg: #17694a;
+  --c-veg-s: #e0f3e9;
+  --c-fruit: #ab2350;
+  --c-fruit-s: #fde9ef;
+  --c-rent: #40506a;
+  --c-rent-s: #eaeff5;
+  --c-n1: #6a34b0;
+  --c-n1-s: #f1e8fd;
+  --c-n2: #0a6663;
+  --c-n2-s: #d9f2ef;
+  --c-n3: #7d5200;
+  --c-n3-s: #fff0c7;
+  --c-n4: #9c2480;
+  --c-n4-s: #fce7f6;
 
-  /* Spending pace */
-  --trace-start: #2b7cc9;
-  --trace-middle: #1260ac;
-  --trace-end: #01184c;
-  --trace-key: linear-gradient(to right, #1260ac, #01184c);
-  --trace-plan: #5f738c;
-  --trace-glow: #8cc4f238;
-  --trace-glow-mask:
-    linear-gradient(to right, transparent, #000 18%, #000 84%, transparent),
-    linear-gradient(transparent, #000 26%, #000 80%, transparent);
-  --trace-halo: drop-shadow(0 2px 3px #1260ac33);
-  --trace-dot: var(--sky);
-  --trace-dot-opacity: 0.42;
-  --trace-grid: #01184c;
-  --trace-hair: #1260ac;
-  --trace-marker: #fff;
-  --trace-marker-edge: #1260ac;
-  --tip-fill: #fff;
-  --field-fill: linear-gradient(168deg, #01184c, #02265b 38%, #094787 76%, #1260ac 104%);
-  --field-shadow: var(--float-shadow);
-  --field-head: #01184c;
-  --field-head-phone: #01184c;
-  --stats-ring: 0 0 0 1px #d6e1ee;
-  --insight-fill: linear-gradient(105deg, #d3e9fd, #eef7ff);
-  --on-insight: #01184c;
-  --on-insight-muted: #2a4f7c;
+  /* Bill cards */
+  --kc1: linear-gradient(150deg, #1c74cd 0%, #0c5bad 48%, #053a80 100%);
+  --kc1-i: #ffffff;
+  --kc1-m: #ffffff;
+  --kc1-c: #04285c80;
+  --kc2: linear-gradient(150deg, #cbe9ff 0%, #9bd0fb 46%, #74b9f3 100%);
+  --kc2-i: #04142e;
+  --kc2-m: #0a2549;
+  --kc2-c: #ffffff8c;
+  --kc3: linear-gradient(150deg, #17866a 0%, #0d6a53 48%, #054636 100%);
+  --kc3-i: #ffffff;
+  --kc3-m: #ffffff;
+  --kc3-c: #03302580;
+  --kp: linear-gradient(150deg, #e9f0f7 0%, #cddae8 100%);
+  --kp-i: #081730;
+  --kp-m: #33445f;
+  --kp-c: #ffffff99;
+}
 
-  /* Reports */
-  --flag-fill: #fff0dc;
-  --on-flag: #80501b;
-  --flag-ring: none;
-  --axis-line: #ffffff4d;
-  --axis-grid: #ffffff1c;
-  --column-edge: #a9d1f5;
-  --column-fill:
-    repeating-linear-gradient(54deg, #ffffff24 0 1px, transparent 1px 4px),
-    linear-gradient(#74a9dc, #4381bf);
-  --column-zero: #d8eafd;
-  --column-future: #b4cde8;
-  --column-active: linear-gradient(#fff, #cbe6ff);
-  --column-active-edge: #fff;
-  --column-cap: #fff;
-  --column-active-ink: #fff;
-  --column-hover: 0 0 0 2px #ffffffb0;
-  --frame-fill: #fff;
-  --frame-shadow: 0 7px 18px -9px rgb(6 55 104 / 45%);
-  --frame-button: #e9f0f9;
-  --on-frame-button: #0b172c;
-  --frame-selected: var(--navy);
-  --on-frame-selected: #fff;
-  --frame-selected-ring: none;
-  --rank-track: #e6edf5;
-  --panel-track: #ffffff2e;
-  --rank-1: #01184c;
-  --rank-2: #07509a;
-  --rank-3: #2577bd;
-  --rank-4: #4c89b8;
-  --rank-5: #6a7f99;
-  --level-1: #01184c;
-  --level-2: #1260ac;
-  --level-3: #4c89b8;
-  --flow-expense: #1260ac;
-  --flow-invest: #01184c;
-  --flow-debt: #4c89b8;
-  --cash-in: #fff;
-  --cash-out: repeating-linear-gradient(50deg, #5d9dd5 0 3px, #b9dcf9 3px 4px);
-  --total-fill: var(--cloud);
-  --tab-ink: #536175;
-  --tab-line: var(--navy);
+/* A standout card is the opposite of its ground: navy on the pale canvas.
+   Cards beside the navy hero stay white, so they use data-ground='paper'. */
+:root[data-theme='light'] [data-ground='flip'] {
+  color-scheme: dark;
 
-  /* Bills and plan */
-  --count-fill: #ffffff1f;
-  --on-count: #fff;
-  --search-fill: var(--cloud);
-  --row-action: var(--cloud);
-  --row-card: #ebf4fd;
-  --row-card-ring: inset 0 0 0 1px #cfdff0;
-  --on-badge: #fff;
-  --badge-fill: #ffffff1f;
+  /* Ground and text */
+  --canvas: #052c63;
+  --sheet: #052c63;
+  --card: radial-gradient(90% 90% at 96% 100%, #2f97e658 0%, #37a3f000 100%), linear-gradient(168deg, #021850 0%, #073a7c 100%);
+  --raised: #ffffff1c;
+  --raised-2: #ffffff30;
+  --line: #ffffff2e;
+  --ink: #ffffff;
+  --muted: #cfe3f8;
+  --edge: inset 0 0 0 1px #ffffff14;
+  --lift: 0 26px 46px -28px #04285c;
+  --shade: 0 18px 40px -22px #000;
 
-  /* Calendar */
-  --day-reviewed: #096556;
-  --day-missed-edge: #b05a1c;
-  --day-missed: #80501b;
-  --day-today: #1260ac;
-  --on-day-selected: #fff;
-  --day-selected: var(--navy);
-  --day-hover: #dcecfb;
-  --day-future: #5f6d82;
-  --key-reviewed: #096556;
-  --key-missed: #80501b;
+  /* Actions and states */
+  --accent: #8fe0ff;
+  --on-accent: #1c0701;
+  --accent-text: #b5e2ff;
+  --accent-soft: #ffffff1f;
+  --action: #ffffff;
+  --on-action: #04285c;
+  --select: #ffffff;
+  --on-select: #04285c;
+  --good: #9cf0d2;
+  --good-soft: #ffffff1a;
+  --warn: #ffd595;
+  --warn-soft: #ffffff1a;
+  --danger: #ff9288;
+  --danger-soft: #3c1d1f;
+  --bill: #ffd595;
+  --bill-soft: #ffffff1a;
+  --navon: #ffffff24;
 
-  /* Sheets and forms */
-  --sheet-shadow: 0 25px 80px -20px rgb(1 24 76 / 45%);
-  --scrim: rgb(11 23 44 / 42%);
-  --grabber: #b7c9db;
-  --priority-selected: var(--navy);
-  --on-priority-selected: #fff;
-  --placeholder: #5a687c;
-  --amount-caret: #fff;
-  --amount-ink: #fff;
-  --amount-placeholder: #d8eafd;
-  --tile: var(--cloud);
-  --tile-selected-edge: #1260ac;
-  --tile-selected: var(--ice);
-  --on-tile-selected: #074c94;
-  --toast-fill: linear-gradient(100deg, #01184c, #0a4a8c);
-  --on-toast: #fff;
-  --toast-shadow: 0 12px 28px -12px rgb(1 24 76 / 55%);
+  /* Joined button strip and dock */
+  --nbtn: #ffffff;
+  --nbtn-i: #081730;
+  --nbtn-m: #51617a;
+  --non: #04285c;
+  --non-i: #ffffff;
 
-  /* Phone navigation */
-  --nav-shadow: 0 9px 24px -12px rgb(6 55 104 / 40%);
-  --nav-fill: linear-gradient(#f5f7fa, #e7ecf3);
-  --nav-edge: #d8e0ea;
-  --nav-fade: #fff;
-  --nav-ink: #536175;
-  --nav-ink-active: var(--navy);
-  --add-ink: var(--navy);
-  --on-add: #fff;
-  --add-fill: linear-gradient(#1260ac, #02265b 68%, #01184c);
-  --add-shadow: inset 0 1px #ffffff38, 0 6px 14px -5px #01184c99;
+  /* Charts */
+  --heat-0: #ffffff17;
+  --heat-1: #1f5a9e;
+  --heat-2: #3f86cf;
+  --heat-3: #8cc8fa;
+  --heat-4: #ffffff;
+  --heat-i0: #cfe3f8;
+  --heat-i1: #ffffff;
+  --heat-i2: #04142e;
+  --heat-i3: #04142e;
+  --heat-i4: #04285c;
+  --p0: #4a87c6;
+  --p1: #94cbfa;
+  --p2: #ffffff;
+  --bar: #4a83c2;
+  --bar-hi: #d3edff;
+  --pl: #a9dcff;
+  --pf: #8fd0ff3d;
+  --pd: #d3edffb3;
+  --f-spent: #8fc8fb;
+  --f-inv: #4d97de;
+  --f-rep: #ffd595;
+  --f-left: #86e8c6;
 
-  /* Canvas text, restored where a panel becomes a plain row on phones */
-  --canvas-ink: #0b172c;
-  --canvas-ink-muted: #536175;
-  --canvas-danger: #ab2934;
-  --canvas-focus: #1260ac;
-
-  /* Statements stay pale; only a screen's main figure sits on navy. */
-  .paper {
-    --panel-fill: #f5f9ff;
-    --panel-shadow: var(--hairline), var(--float-shadow);
-  }
-  .budget-paper {
-    --panel-fill: none;
-    --panel-shadow: none;
-  }
-  .metric-grid {
-    --raised: #f5f9ff;
-    --line: #d6e1ee;
-  }
-  .date-preview {
-    --panel-fill: var(--ice);
-    --panel-shadow: none;
-    --text: #01184c;
-    --muted: #2a4f7c;
-  }
-
-  .expense-paper,
-  .invoice-paper,
-  .flow-paper,
-  .payment-focus,
-  .review-focus,
-  .start-paper,
-  .cash-first,
-  .salary-panel,
-  .priority-mobile .paper,
-  .featured-bill,
-  .entry-details,
-  .entry-amount-block,
-  .toast,
-  .sheet .pace-field,
-  .sheet:has(.pace-v2) .sheet-head {
-    color-scheme: dark;
-    --panel-fill: var(--summary-fill);
-    --panel-shadow: var(--float-shadow);
-    --canvas: #02265b;
-    --surface: #02265b;
-    --raised: #ffffff1f;
-    --text: var(--on-blue);
-    --muted: var(--on-blue-muted);
-    --line: #ffffff33;
-    --edge: #ffffff52;
-    --accent: #a9d6fb;
-    --accent-strong: #fff;
-    --accent-soft: #ffffff1f;
-    --on-accent: #01184c;
-    --action: #fff;
-    --action-fill: #fff;
-    --link: #fff;
-    --focus: #fff;
-    --blue: #a9d6fb;
-    --plum: #d8eafd;
-    --good: #c8f5e6;
-    --warning: #ffe0b0;
-    --warning-bg: #ffffff1f;
-    --danger: #ffd5d1;
-    --danger-bg: #ffffff1f;
-    --icon-fill: #ffffff24;
-    --icon-ink: #fff;
-    --panel-icon-fill: #ffffff24;
-    --panel-icon-ink: #fff;
-    --flag-fill: #ffffff1f;
-    --on-flag: #fff;
-    --flag-ring: inset 0 0 0 1px #ffffff45;
-    --rank-1: #8cc4f2;
-    --rank-2: #fff;
-    --rank-3: #bfe0fb;
-    --rank-4: #78b4e8;
-    --rank-5: #d8eafd;
-    --trace-start: #8fcdfb;
-    --trace-middle: #c5e6ff;
-    --trace-end: #fff;
-    --trace-key: linear-gradient(to right, #8fcdfb, #fff);
-    --trace-plan: #c4dcf3;
-    --trace-glow: #5d9dd54d;
-    --trace-halo: drop-shadow(0 0 4px #a9d6fb4d);
-    --trace-dot: #8cc4f2;
-    --trace-grid: #fff;
-    --trace-hair: #fff;
-    --trace-marker: #0a3d78;
-    --trace-marker-edge: #fff;
-    --tip-fill: #02265b;
-  }
-
-  /* The amount card is two boxes. One flat edge colour hides the join. */
-  .entry-details {
-    --panel-fill: #01184c;
-    --panel-shadow: none;
-  }
-  .entry-amount-block {
-    --panel-fill:
-      radial-gradient(ellipse 72% 78% at 104% 112%, #2f86d247, transparent 72%),
-      linear-gradient(#01184c 14%, #02285e 52%, #0d549b 112%);
-  }
-
-  /* Category tints pair a pale disc with a dark glyph. */
-  .tint-0,
-  .tint-2,
-  .tone-food {
-    --icon-fill: #fff0dc;
-    --row-icon-fill: #fff0dc;
-  }
-  .tone-veg,
-  .tone-fruit {
-    --icon-fill: #e3f3ee;
-  }
-  .review-dot.checked {
-    --row-icon-fill: #e3f3ee;
-    --row-icon-ink: #096556;
-  }
-  .review-dot.check-needed {
-    --row-icon-fill: #fff0dc;
-    --row-icon-ink: #80501b;
-  }
-
-  @media (max-width: 720px) {
-    .budget-paper {
-      --panel-fill: linear-gradient(#fff 24%, #f3f8fe);
-      --panel-shadow: var(--hairline), var(--float-shadow);
-    }
-    .daily .bill-heading .btn.secondary {
-      --raised: var(--ice);
-      --text: #074c94;
-    }
-  }
+  /* Categories */
+  --c-dining: #ffb27a;
+  --c-dining-s: #38261b;
+  --c-car: #a9b8ff;
+  --c-car-s: #252843;
+  --c-veg: #a6e07c;
+  --c-veg-s: #22301c;
+  --c-fruit: #ff9db0;
+  --c-fruit-s: #3b1f28;
+  --c-rent: #d9cfe0;
+  --c-rent-s: #2a2630;
+  --c-n1: #d3b5ff;
+  --c-n1-s: #31254a;
+  --c-n2: #7fe3d2;
+  --c-n2-s: #15332f;
+  --c-n3: #ffd76a;
+  --c-n3-s: #362d13;
+  --c-n4: #ff9fe2;
+  --c-n4-s: #3d1e36;
 }

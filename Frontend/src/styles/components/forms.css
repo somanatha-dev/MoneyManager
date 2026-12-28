@@ -1,0 +1,209 @@
+.form {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 16px;
+}
+.form > p {
+  color: var(--muted);
+  line-height: 1.45;
+}
+.form-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 10px;
+}
+.field {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.field label,
+.field-name {
+  color: var(--muted);
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.field small {
+  color: var(--muted);
+  font-size: 14px;
+}
+.form input:not([type='checkbox'], [type='radio']),
+.form select,
+.form textarea,
+.search-field {
+  width: 100%;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--raised);
+  color: var(--ink);
+  font-size: 16px;
+}
+.form textarea {
+  padding-block: 14px;
+  line-height: 1.45;
+  resize: vertical;
+}
+.form select {
+  padding-right: 34px;
+  appearance: none;
+  background-image: linear-gradient(45deg, transparent 50%, var(--muted) 50%),
+    linear-gradient(135deg, var(--muted) 50%, transparent 50%);
+  background-position:
+    calc(100% - 21px) 50%,
+    calc(100% - 16px) 50%;
+  background-repeat: no-repeat;
+  background-size: 5.5px 5.5px;
+}
+.form select option {
+  background: var(--card);
+  color: var(--ink);
+}
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.form :is(input, select, textarea):focus-visible,
+.search-field:focus-within,
+.amount-input:focus-within {
+  outline: 0;
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+}
+
+.amount-input {
+  display: flex;
+  align-items: center;
+  min-height: 52px;
+  padding-left: 16px;
+  border-radius: 18px;
+  background: var(--raised);
+  font-size: 18px;
+  font-weight: 600;
+}
+.form .amount-input input {
+  padding: 0 12px 0 4px;
+  background: transparent;
+  box-shadow: none;
+  font: 600 18px var(--display);
+}
+
+.search-field {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 26px;
+}
+.search-field input,
+.form .search-field input {
+  flex: 1;
+  min-width: 0;
+  min-height: 52px;
+  padding: 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  box-shadow: none;
+  font-size: 16px;
+}
+.search-field svg {
+  flex: none;
+}
+
+.checkbox {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
+  line-height: 1.35;
+}
+.checkbox input {
+  flex: none;
+  width: 22px;
+  height: 22px;
+  accent-color: var(--accent);
+}
+
+/* A full-width choice inside a sheet */
+.choice {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 14px;
+  width: 100%;
+  min-height: 58px;
+  padding: 8px 0;
+  font-weight: 600;
+  text-align: left;
+}
+.choice + .choice {
+  border-top: 1px solid var(--line);
+}
+.choice > span:not(.tile) {
+  flex: 1;
+  min-width: 0;
+}
+.choice small {
+  display: block;
+  color: var(--muted);
+  font-size: 14.5px;
+  font-weight: 400;
+}
+.choice > svg {
+  flex: none;
+  color: var(--muted);
+}
+.choice:disabled {
+  color: var(--muted);
+}
+
+.form-error,
+.warning-box,
+.receipt {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 13px 16px;
+  border-radius: 18px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: 15px;
+  font-weight: 500;
+  line-height: 1.4;
+}
+.form-error svg,
+.receipt svg {
+  flex: none;
+}
+.warning-box {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
+.receipt {
+  background: var(--good-soft);
+  color: var(--good);
+}
+details.options {
+  border-top: 1px solid var(--line);
+}
+details.options summary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 56px;
+  font-weight: 600;
+  list-style: none;
+  cursor: pointer;
+}
+details.options[open] {
+  padding-bottom: 14px;
+}
+details.options[open] summary svg {
+  transform: rotate(45deg);
+}
+@media (hover: hover) {
+  .choice:hover:not(:disabled) {
+    color: var(--accent-text);
+  }
+}

@@ -1,240 +1,292 @@
 import { useApp } from '../../app/context.js'
-import { Empty, Pair } from '../../components/controls.jsx'
+import { CardHead } from '../../components/cards.jsx'
+import { SplitBar } from '../../components/charts/parts.jsx'
+import { Empty, IconButton } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
-import {
-  changeEntry,
-  clock,
-  earlier,
-  effective,
-  label,
-  lastDay,
-  ofType,
-  outstanding,
-  twelve,
-  uid,
-} from '../../domain/model.js'
-import { BillStrip } from '../bills/BillStrip.jsx'
+import { AskButton, MonthButton, PageHead } from '../../components/PageHead.jsx'
+import { billCards } from '../../domain/billCards.js'
+import { openLoans } from '../../domain/insights.js'
+import { changeEntry, datePart, earlier, label, lastDay, newest, ofType, uid } from '../../domain/model.js'
+import { BillDue } from '../bills/BillDue.jsx'
+import { LimitCard } from './LimitCard.jsx'
 
-function PlanAction({ icon, title, subtitle, action }) {
+function Block({ tone, name, value, text, size, onClick }) {
   return (
-    <button className="plan-action" type="button" onClick={action}>
-      <span className="section-icon">
-        <Icon name={icon} />
-      </span>
+    <button type="button" className={'block ' + tone} style={{ '--size': size }} onClick={onClick}>
+      <span>{name}</span>
       <span>
-        <strong>{title}</strong>
-        <small>{subtitle}</small>
+        <strong>{value}</strong>
+        {text && <small>{text}</small>}
       </span>
-      <Icon name="right" size={17} />
     </button>
   )
 }
 
-export function Plan() {
-  const { assist, db, data, month, today, demo, rate, payDate, salaryDue, prefs, fmt, open, save } = useApp()
-  const cutoff = earlier(today, lastDay(month))
-  const salary = ofType(data.rows, 'salary')[0]
-  const plan = effective(db.plans, month)
-  const loans = ofType(db.rows, 'borrow').filter((loan) => loan.date <= cutoff)
-  const activeCategories = db.cats.filter((cat) => !cat.archived)
-  function confirmSalary() {
-    if (prefs.hidden) {
-      open('entry', { type: 'salary', date: cutoff })
-      return
-    }
-    const row = {
-      id: uid(),
-      type: 'salary',
-      amount: rate.salary,
-      note: 'Monthly salary',
-      date: cutoff,
-      time: demo ? '21:30' : clock().slice(11, 16),
-    }
-    try {
-      save(changeEntry(db, row), 'Salary received · ' + fmt(row.amount))
-    } catch {
-      open('entry', { type: 'salary', date: cutoff })
-    }
-  }
+// The salary as four blocks. Their sizes follow the amounts.
+function Blocks() {
+  const { data, rate, month, today, fmt, open, prefs } = useApp()
+  const salary = rate.salary || 0
+  const head = (title, text) => (
+    <div className="between plan-title">
+      <div>
+        <h2 className="headline">{title}</h2>
+        <p className="lede">{text}</p>
+      </div>
+      {month !== datePart(today) && <MonthButton />}
+    </div>
+  )
+  if (!salary || data.budget == null)
+    return (
+      <section>
+        {head('Make a plan for the month', 'Two numbers are enough to start.')}
+        <div className="blocks">
+          <div>
+            <Block
+              tone="everyday"
+              name="Salary"
+              value={salary ? fmt(salary) : 'Set it'}
+              size={1}
+              onClick={() => open('salary')}
+            />
+          </div>
+          <div>
+            <Block
+              tone="bills"
+              name="Spending limit"
+              value={data.budget == null ? 'Set it' : fmt(data.budget)}
+              size={1}
+              onClick={() => open('budget')}
+            />
+          </div>
+        </div>
+      </section>
+    )
+  const reserve = Math.min(data.reserved, data.budget)
+  const everyday = data.budget - reserve
+  const rest = salary - data.budget - data.invest
+  const size = (value) => (prefs.hidden ? 1 : (Math.max(0, value) / salary) * 100)
   return (
-    <div className="plan-grid">
-      <div className="plan-column">
-        <section className="panel salary-panel paper">
-          <div className="between">
-            <div className="day-title">
-              <span className="section-icon">
-                <Icon name="bank" />
-              </span>
-              <h2>Monthly salary</h2>
-            </div>
-            <IconButtonForSalary open={open} />
-          </div>
-          {salary && (
-            <button className="salary-status" onClick={() => open('entry', { id: salary.id })}>
-              <Icon name="check" size={14} /> Received
-            </button>
+    <section>
+      {head(`Where ${fmt(salary)} goes`, 'Tap a block to change it.')}
+      <div className="blocks">
+        <div style={{ '--size': size(data.budget) }}>
+          <Block
+            tone="everyday"
+            name="Everyday"
+            value={fmt(everyday)}
+            text={fmt(data.everyday) + ' used'}
+            size={size(everyday)}
+            onClick={() => open('budget')}
+          />
+          {reserve > 0 && (
+            <Block
+              tone="bills"
+              name="Rent and bills"
+              value={fmt(reserve)}
+              size={size(reserve)}
+              onClick={() => open('budget')}
+            />
           )}
-          <strong className="salary-amount money">
-            {rate.salary ? fmt(rate.salary) : 'Set your salary'}
-          </strong>
-          <p>
-            {salary
-              ? 'Received ' + fmt(salary.amount) + ' on ' + label(salary.date)
-              : db.included === month
-                ? 'Included in opening cash'
-                : salaryDue
-                  ? 'Awaiting receipt · due ' + label(payDate)
-                  : rate.salary
-                    ? 'Expected on ' + label(payDate)
-                    : 'Set your recurring pay and usual payday.'}
-          </p>
-          <div className="buttons">
-            {salary ? (
-              <button
-                className="btn secondary"
-                type="button"
-                onClick={() => open('entry', { id: salary.id })}
-              >
-                View salary entry
-                <Icon name="arrow" size={16} />
-              </button>
-            ) : salaryDue ? (
-              <>
-                <button className="btn primary" type="button" onClick={confirmSalary}>
-                  Confirm receipt
-                  <Icon name="check" size={16} />
-                </button>
-                <button
-                  className="text-button"
-                  type="button"
-                  onClick={() => open('entry', { type: 'salary', date: cutoff })}
-                >
-                  Change amount or date
-                </button>
-              </>
-            ) : (
-              <button className="btn secondary" type="button" onClick={() => open('salary')}>
-                {rate.salary ? 'Edit salary schedule' : 'Set salary'}
-                <Icon name="arrow" size={16} />
-              </button>
-            )}
-          </div>
-          <div className="plan-limit">
-            <span>
-              <small>Spending limit</small>
-              <strong>{data.budget == null ? 'Unset' : fmt(data.budget)}</strong>
+        </div>
+        <div style={{ '--size': size(salary - data.budget) }}>
+          {data.invest > 0 && (
+            <Block
+              tone="invested"
+              name="Invested"
+              value={fmt(data.invest)}
+              size={size(data.invest)}
+              onClick={() => open('list', { title: 'Invested', type: 'invest', addType: 'invest' })}
+            />
+          )}
+          <Block
+            tone="open"
+            name={rest < 0 ? 'More than your salary' : 'Not planned yet'}
+            value={fmt(Math.abs(rest))}
+            size={size(rest)}
+            onClick={() => (data.invest ? open('budget') : open('entry', { type: 'invest' }))}
+          />
+        </div>
+      </div>
+    </section>
+  )
+}
+
+function BillsCard() {
+  const { db, items, navigate, open } = useApp()
+  const count = billCards(db, items).length
+  return (
+    <section className="card">
+      <CardHead title="Bills">
+        <button type="button" className="text-button" onClick={() => (count ? navigate('Bills') : open('addBill'))}>
+          {count ? `See all ${count}` : 'Add a bill'}
+        </button>
+      </CardHead>
+      {items.slice(0, 2).map((item) => (
+        <BillDue key={item.key} item={item} />
+      ))}
+      {!items.length && <Empty icon="calendar">{count ? 'Nothing is due.' : 'Rent, Wi-Fi or electricity.'}</Empty>}
+    </section>
+  )
+}
+
+function BorrowingCard() {
+  const { db, today, fmt, open, prefs } = useApp()
+  const loans = openLoans(db)
+  const settled = ofType(db.rows, 'borrow').filter((loan) => !loans.some((item) => item.id === loan.id))
+  return (
+    <section className="card">
+      <CardHead title="Borrowing">
+        <button type="button" className="text-button" onClick={() => open('entry', { type: 'borrow' })}>
+          <Icon name="plus" size={18} />
+          Loan
+        </button>
+      </CardHead>
+      {loans.map((loan) => (
+        <div className="loan" key={loan.id}>
+          <button type="button" onClick={() => open('loan', { id: loan.id })}>
+            <strong className="figure">{fmt(loan.rest)}</strong>
+            <span className="sub">
+              left to pay {loan.note}
+              {loan.due
+                ? ` by ${label(loan.due, { weekday: 'short', day: 'numeric', month: 'short' })}${loan.due < today ? ', late' : ''}`
+                : ''}
             </span>
-            <button className="btn primary" onClick={() => open('budget')}>
-              {data.budget == null ? 'Set budget' : 'Edit budget'}
-            </button>
-          </div>
-        </section>
-        <section className="panel plan-panel">
-          <h2>Monthly bills</h2>
-          <PlanAction
-            icon="home"
-            title="Bill reserve"
-            subtitle={fmt(data.fixed) + ' paid · ' + fmt(plan.fixed || 0) + ' reserved'}
-            action={() => open('budget')}
+          </button>
+          <SplitBar
+            thin
+            hidden={prefs.hidden}
+            parts={[
+              { key: 'paid', value: loan.amount - loan.rest, color: 'var(--good)' },
+              { key: 'rest', value: loan.rest, color: 'var(--raised-2)' },
+            ]}
           />
-        </section>
-        {assist?.plan}
-        <section className="panel plan-bills">
-          <BillStrip />
-          <p className="caption">
-            Schedules track due dates. The reserve is the part of your budget set aside for bills.
+          <p className="between sub">
+            <span>{fmt(loan.amount - loan.rest)} paid back</span>
+            <span>{fmt(loan.amount)} borrowed</span>
           </p>
-        </section>
-        <section className="panel plan-panel movements">
-          <h2>Cash & transfers</h2>
-          <PlanAction
-            icon="wallet"
-            title="Opening cash"
-            subtitle={fmt(db.opening) + ' at the start of tracking'}
-            action={() => open('opening')}
-          />
-          <PlanAction
-            icon="chart"
-            title="Investment transfers"
-            subtitle={fmt(data.invest) + ' transferred this month'}
-            action={() =>
-              open('list', { title: 'Investment transfers', type: 'invest', addType: 'invest' })
-            }
-          />
-          <PlanAction
-            icon="in"
-            title="Other income"
-            subtitle={fmt(data.income) + ' received this month'}
-            action={() => open('list', { title: 'Other income', type: 'income', addType: 'income' })}
-          />
-        </section>
-      </div>
-      <div className="plan-column">
-        <section className="panel plan-panel loan-panel">
-          <div className="between">
-            <h2>Borrowing</h2>
-            <button
-              className="text-button"
-              type="button"
-              onClick={() => open('entry', { type: 'borrow' })}
-            >
-              <Icon name="plus" size={16} />
-              Record loan
-            </button>
-          </div>
-          <strong className="salary-amount money">{fmt(data.debt)}</strong>
-          <p>Outstanding as of {label(cutoff)}</p>
-          {loans.map((loan) => {
-            const balance = outstanding(
-              { ...db, rows: db.rows.filter((row) => row.date <= cutoff) },
-              loan
-            )
-            return (
-              <Pair
-                key={loan.id}
-                name={loan.note + (loan.due && balance ? ' · Due ' + label(loan.due) : '')}
-                value={balance ? fmt(balance) : 'Paid back'}
-                onClick={() => open('loan', { id: loan.id })}
-              />
-            )
-          })}
-          {!loans.length && <Empty>No borrowing recorded.</Empty>}
-        </section>
-        <section className="panel plan-panel">
-          <h2>Preferences</h2>
-          <PlanAction
-            icon="layers"
-            title="Categories"
-            subtitle={activeCategories.length + ' active · Edit, pin or archive'}
-            action={() => open('categories')}
-          />
-          <PlanAction
-            icon="bell"
-            title="Nightly review"
-            subtitle={db.enabled ? twelve(db.reminder) + ' IST · In app' : 'Reminders off'}
-            action={() => open('reminder')}
-          />
-          <PlanAction
-            icon="calendar"
-            title="Review a day"
-            subtitle="Check entries or confirm no spending"
-            action={() => open('review', { date: cutoff })}
-          />
-        </section>
-      </div>
+          <button
+            type="button"
+            className="btn soft full"
+            onClick={() => open('entry', { type: 'repay', loan: loan.id })}
+          >
+            Record a repayment
+          </button>
+        </div>
+      ))}
+      {!loans.length && <Empty icon="user">You don’t owe anyone.</Empty>}
+      {settled.length > 0 && (
+        <button type="button" className="text-button" onClick={() => open('debt')}>
+          {settled.length === 1 ? '1 loan paid back' : settled.length + ' loans paid back'}
+        </button>
+      )}
+    </section>
+  )
+}
+
+function MoneyRow({ icon, name, text, value, onClick, children }) {
+  return (
+    <div className="row">
+      <button type="button" className="row-main" onClick={onClick}>
+        <span className="tile">
+          <Icon name={icon} />
+        </span>
+        <span className="row-text">
+          <strong>{name}</strong>
+          <small>{text}</small>
+        </span>
+      </button>
+      {children || <span className="row-amount">{value}</span>}
     </div>
   )
 }
 
-function IconButtonForSalary({ open }) {
+function OtherMoney() {
+  const { db, data, month, today, time, rate, payDate, salaryDue, prefs, fmt, open, save } = useApp()
+  const cutoff = earlier(today, lastDay(month))
+  const latest = (type) => ofType(data.rows, type).sort(newest)[0]
+  const [salary, invested, income] = ['salary', 'invest', 'income'].map(latest)
+  const describe = (row, empty) => (row ? `${row.note ? row.note + ', ' : ''}${label(row.date)}` : empty)
+
+  function salaryArrived() {
+    const manual = () => open('entry', { type: 'salary', date: cutoff })
+    if (prefs.hidden) return manual()
+    const row = {
+      ...{ id: uid(), type: 'salary', amount: rate.salary },
+      ...{ note: 'Monthly salary', date: cutoff, time },
+    }
+    try {
+      save(changeEntry(db, row), `Salary added, ${fmt(row.amount)}`)
+    } catch {
+      manual()
+    }
+  }
+
+  const salaryText = salary
+    ? 'Arrived ' + label(salary.date)
+    : db.included === month
+      ? 'Counted in your starting cash'
+      : rate.salary
+        ? (salaryDue ? 'Due ' : 'Expected ') + label(payDate)
+        : 'Not set'
   return (
-    <button
-      className="icon-button"
-      type="button"
-      aria-label="Edit salary schedule"
-      onClick={() => open('salary')}
-    >
-      <Icon name="edit" />
-    </button>
+    <section className="card">
+      <CardHead title="Other money" />
+      <MoneyRow
+        icon="bank"
+        name="Salary"
+        text={salaryText}
+        value={fmt(salary?.amount || rate.salary || 0)}
+        onClick={() => (salary ? open('entry', { id: salary.id }) : open('salary'))}
+      >
+        {salaryDue && (
+          <button type="button" className="btn soft small" onClick={salaryArrived}>
+            It arrived
+          </button>
+        )}
+      </MoneyRow>
+      <MoneyRow
+        icon="chart"
+        name="Investments"
+        text={describe(invested, 'Nothing this month')}
+        value={fmt(data.invest)}
+        onClick={() => open('list', { title: 'Invested', type: 'invest', addType: 'invest' })}
+      />
+      <MoneyRow
+        icon="in"
+        name="Other income"
+        text={describe(income, 'Nothing this month')}
+        value={fmt(data.income)}
+        onClick={() => open('list', { title: 'Other income', type: 'income', addType: 'income' })}
+      />
+      <MoneyRow
+        icon="wallet"
+        name="Cash balance"
+        text={`Opened ${label(month + '-01', { month: 'long' })} at ${fmt(data.opening)}`}
+        value={fmt(data.cash)}
+        onClick={() => open('cash')}
+      />
+    </section>
+  )
+}
+
+export function Plan() {
+  const { assist, open } = useApp()
+  return (
+    <>
+      <PageHead title="Plan">
+        <AskButton />
+        <IconButton icon="search" label="Search" onClick={() => open('search')} />
+      </PageHead>
+      <div className="page-column">
+        <Blocks />
+        <LimitCard />
+        {assist?.plan}
+      </div>
+      <div className="page-column">
+        <BillsCard />
+        <BorrowingCard />
+        <OtherMoney />
+      </div>
+    </>
   )
 }

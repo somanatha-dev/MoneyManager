@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { readFileSync } from 'node:fs'
+import { readdirSync, readFileSync } from 'node:fs'
 
 const read = (path) => readFileSync(new URL('../' + path, import.meta.url), 'utf8')
 const styles = read('src/styles/index.css')
@@ -8,10 +8,20 @@ const sheets = [...styles.matchAll(/'\.\/(.*?)'/g)].map(([, path]) => ({
   path,
   css: read('src/styles/' + path),
 }))
+const code = readdirSync(new URL('../src/', import.meta.url), { recursive: true })
+  .filter((path) => /\.jsx?$/.test(path))
+  .map((path) => read('src/' + path.replaceAll('\\', '/')))
+  .join('\n')
 const themeCss = (name) => sheets.find((s) => s.path === `themes/${name}.css`).css
-// Tokens at the top of a theme block, before any surface override.
-const root = (css) => css.slice(css.indexOf('{') + 1, css.search(/\n {2}\.[a-z]/))
-const names = (css) => new Set([...css.matchAll(/^\s*(--[\w-]+):/gm)].map(([, name]) => name))
+const layout = sheets.filter((s) => !s.path.startsWith('themes/'))
+// The page tokens come first. The blocks after them re-colour one kind of surface.
+const blocks = (name) =>
+  [...themeCss(name).matchAll(/:root\[data-theme='\w+'\]([^{]*)\{([^}]*)\}/g)].map(([, on, css]) => ({
+    on: on.trim(),
+    css,
+  }))
+const tokens = (css) => new Map([...css.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]))
+const themes = ['light', 'dark']
 
 function luminance(hex) {
   const full = hex.length === 4 ? hex.replace(/[^#]/g, '$&$&') : hex
@@ -25,33 +35,53 @@ const contrast = (a, b) => {
   return (hi + 0.05) / (lo + 0.05)
 }
 
-test('every token used by the shared layout exists in both themes', () => {
-  const shared = names(themeCss('shared'))
-  const [light, dark] = ['light', 'dark'].map((name) => names(root(themeCss(name))))
-  const layout = sheets.filter((s) => !s.path.startsWith('themes/')).map((s) => s.css)
-  const local = names(layout.join('\n'))
-  const used = new Set([...layout.join('\n').matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name))
-  const missing = [...used].filter(
-    (name) => !shared.has(name) && !local.has(name) && !(light.has(name) && dark.has(name))
-  )
-  // Chart coordinates are set inline by the pace chart. Panel tokens are set on each surface.
-  assert.deepEqual(missing.filter((n) => !['--mx', '--my', '--cell', '--intensity', '--panel-fill', '--panel-shadow'].includes(n)), [])
+test('both themes define the same tokens on the same surfaces', () => {
+  const [light, dark] = themes.map((name) => blocks(name).map(({ on, css }) => [on, [...tokens(css).keys()].sort()]))
+  assert.deepEqual(new Map(light).get(''), new Map(dark).get(''))
+  assert.ok(light.length > 1 && dark.length > 1)
+})
+
+test('every token used by the shared layout is defined', () => {
+  const css = layout.map((s) => s.css).join('\n')
+  const known = new Set([...tokens(css).keys(), ...themes.flatMap((name) => [...tokens(blocks(name)[0].css).keys()])])
+  // These are set on the element by a component, such as a chart height or a position.
+  const inline = new Set([...code.matchAll(/'(--[\w-]+)'/g)].map(([, name]) => name))
+  const missing = [...css.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name)
+  assert.deepEqual([...new Set(missing)].filter((name) => !known.has(name) && !inline.has(name)), [])
 })
 
 test('layout files stay theme-neutral', () => {
-  for (const { path, css } of sheets.filter((s) => !s.path.startsWith('themes/')))
-    assert.doesNotMatch(css, /data-theme='(dark|light)'/, path)
+  for (const { path, css } of layout) assert.doesNotMatch(css, /data-theme='(dark|light)'/, path)
 })
 
-test('light text colours keep readable contrast', () => {
-  const css = root(themeCss('light'))
-  const value = (name) => css.match(new RegExp(`--${name}: (#[0-9a-f]{3,6});`))[1]
-  for (const name of ['text', 'muted', 'link', 'good', 'warning', 'danger', 'accent-strong'])
-    for (const ground of ['#ffffff', value('cloud'), value('ice')])
-      assert.ok(contrast(value(name), ground) >= 4.5, `${name} on ${ground}`)
-  for (const name of ['on-blue', 'on-blue-muted'])
-    for (const ground of [value('navy'), value('ocean')])
-      assert.ok(contrast(value(name), ground) >= 4.5, `${name} on ${ground}`)
+test('text colours keep readable contrast on every surface', () => {
+  const pairs = [
+    ['ink', 'canvas sheet raised raised-2'],
+    ['muted', 'canvas sheet raised'],
+    ['accent-text', 'sheet accent-soft'],
+    ['good', 'sheet good-soft'],
+    ['warn', 'sheet warn-soft'],
+    ['danger', 'sheet danger-soft'],
+    ['on-action', 'action'],
+    ['on-select', 'select'],
+    ...['dining', 'car', 'veg', 'fruit', 'rent', 'n1', 'n2', 'n3', 'n4'].map((c) => ['c-' + c, `c-${c}-s`]),
+    ...[0, 1, 2, 3, 4].map((n) => ['heat-i' + n, 'heat-' + n]),
+  ]
+  for (const theme of themes) {
+    const base = tokens(blocks(theme)[0].css)
+    for (const { on, css } of blocks(theme)) {
+      const all = new Map([...base, ...tokens(css)])
+      for (const [text, grounds] of pairs)
+        for (const ground of grounds.split(' ')) {
+          const [a, b] = [all.get('--' + text), all.get('--' + ground)]
+          // Gradients and see-through colours are checked in the browser journeys.
+          if (![a, b].every((value) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(value))) continue
+          assert.ok(contrast(a, b) >= 4.5, `${theme} ${on} ${text} on ${ground}: ${contrast(a, b).toFixed(2)}`)
+        }
+      // The knob of a switch is a shape, not text.
+      assert.ok(contrast(all.get('--on-accent'), all.get('--accent')) >= 3, `${theme} ${on} switch`)
+    }
+  }
 })
 
 test('the first paint restores the theme from the same preference key as the app', () => {

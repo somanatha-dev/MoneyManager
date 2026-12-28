@@ -33,7 +33,6 @@ export const label = (date, opts = { day: 'numeric', month: 'short' }) =>
     ...opts,
     timeZone: 'UTC',
   })
-export const monthName = (m) => label(m, { month: 'long', year: 'numeric' })
 export function twelve(time) {
   const [h, m] = time.split(':')
   return (+h % 12 || 12) + ':' + m + (h >= 12 ? ' pm' : ' am')
@@ -58,7 +57,7 @@ export const sum = (rows) => rows.reduce((s, t) => s + t.amount, 0)
 export const ofType = (rows, type) => rows.filter((t) => t.type === type)
 export const expenses = (rows) => ofType(rows, 'expense')
 export const inbound = (t) => ['salary', 'income', 'borrow'].includes(t.type)
-export const net = (rows) => rows.reduce((s, t) => s + (inbound(t) ? 1 : -1) * t.amount, 0)
+const net = (rows) => rows.reduce((s, t) => s + (inbound(t) ? 1 : -1) * t.amount, 0)
 export const newest = (a, b) => (b.date + b.time).localeCompare(a.date + a.time)
 export const during = (rows, from, to) => rows.filter((t) => t.date >= from && t.date <= to).sort(newest)
 export const effective = (series, month) =>

@@ -1,11 +1,14 @@
 import { useState, useRef, useEffect } from 'react'
 import { uid } from '../../domain/model.js'
 import { respond } from './answers.js'
-function blank(context = null) {
-  return { id: uid(), title: context?.title || 'New chat', draft: '', messages: [], topic: {}, context }
+
+// `question` is one typed elsewhere. The chat sends it as soon as it opens.
+function blank(context = null, question = '') {
+  return { id: uid(), title: context?.title || 'New chat', draft: '', messages: [], topic: {}, context, question }
 }
-export function useChats(db, active) {
-  const [history, set] = useState(() => [blank()])
+
+export function useChats(db, active, question) {
+  const [history, set] = useState(() => [blank(null, question)])
   const thread = history[0]
   const [busy, run] = useState(null)
   const running = useRef(null)
@@ -56,6 +59,7 @@ export function useChats(db, active) {
     running.current = job
     run(job)
     patch({
+      question: '',
       draft: retry ? thread.draft : '',
       title: thread.messages.length || thread.title !== 'New chat' ? thread.title : input.slice(0, 58),
       messages: retry
@@ -112,9 +116,9 @@ export function useChats(db, active) {
         )
       )
   }
-  function create(context) {
+  function create(context, question) {
     stop()
-    set((all) => [blank(context), ...all.filter((t) => t.messages.length || t.draft || t.context)])
+    set((all) => [blank(context, question), ...all.filter((t) => t.messages.length || t.draft || t.context)])
   }
   function select(id) {
     stop()

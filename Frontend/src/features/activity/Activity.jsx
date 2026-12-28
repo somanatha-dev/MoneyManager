@@ -1,186 +1,164 @@
+import { useState } from 'react'
 import { initialFilters, useApp } from '../../app/context.js'
-import { MonthControl, Segments } from '../../components/controls.jsx'
-import { Groups } from '../../components/entries.jsx'
+import { Standout, Strip } from '../../components/cards.jsx'
+import { IconButton } from '../../components/controls.jsx'
+import { DayGroup, DayGroups } from '../../components/entries.jsx'
 import { Field, Query } from '../../components/fields.jsx'
-import { Icon } from '../../components/icons.jsx'
-import {
-  dayOf,
-  days,
-  during,
-  earlier,
-  expenses,
-  findMatches,
-  label,
-  lastDay,
-  levels,
-  names,
-  sum,
-} from '../../domain/model.js'
-import { DayPanel } from './DayPanel.jsx'
+import { AskButton, MonthButton, PageHead } from '../../components/PageHead.jsx'
+import { spentByCategory } from '../../domain/insights.js'
+import { during, earlier, expenses, findMatches, lastDay, levels, names, sum } from '../../domain/model.js'
+import { Calendar } from './Calendar.jsx'
 
-function Calendar() {
-  const { db, data, month, date, today, prefs, fmt, selectDay, open } = useApp()
-  const offset = (new Date(month + '-01T00:00:00Z').getUTCDay() + 6) % 7
-  const cells = Array.from({ length: days(month) }, (_, index) => {
-    const day = dayOf(month, index + 1)
-    return { day, amount: sum(expenses(during(data.rows, day, day))) }
-  })
-  const high = Math.max(1, ...cells.map((cell) => cell.amount))
-  function pick(day) {
-    selectDay(day)
-    if (window.matchMedia('(max-width: 720px)').matches) {
-      open('review', { date: day })
-    }
-  }
-  return (
-    <>
-      <div className="calendar">
-        {['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'].map((day) => (
-          <span className="weekday" key={day}>
-            {day}
-          </span>
-        ))}
-        {Array.from({ length: offset }, (_, index) => (
-          <span key={index} />
-        ))}
-        {cells.map(({ day, amount }) => {
-          const checked = db.reviewed[day]
-          const pending = !checked && day >= db.start && day <= today
-          const strength = prefs.hidden ? 0 : amount ? Math.round(8 + 19 * Math.sqrt(amount / high)) : 0
-          const status = checked ? (amount ? 'Reviewed' : '') : pending ? 'To review' : ''
-          return (
-            <button
-              className="calendar-day"
-              data-status={checked ? (amount ? 'reviewed' : 'none') : pending ? 'pending' : undefined}
-              type="button"
-              key={day}
-              disabled={day > today}
-              aria-pressed={day === date}
-              aria-current={day === today ? 'date' : undefined}
-              style={{ '--intensity': strength + '%' }}
-              onClick={() => pick(day)}
-            >
-              <span>
-                {+day.slice(-2)}
-                {checked ? <Icon name="check" size={13} /> : pending ? <i /> : null}
-              </span>
-              {checked && !amount && <small>None</small>} {amount > 0 && <small>{fmt(amount)}</small>}
-              <b className="sr-only">
-                {label(day, { weekday: 'long', day: 'numeric', month: 'long' })}{' '}
-                {checked && !amount ? 'No spend' : status}
-              </b>
-            </button>
-          )
-        })}
-      </div>
-      <div className="calendar-legend">
-        <span>● Reviewed</span>
-        <span>– No spend</span>
-        <span>◌ Check</span>
-      </div>
-    </>
-  )
-}
-
-function FilterControls() {
+function Filters({ close }) {
   const { db, today, filters, setFilters } = useApp()
   const set = (name, value) => setFilters({ ...filters, [name]: value })
   const options = [
-    ['type', 'Type', Object.entries(names)],
-    ['cat', 'Category', db.cats.map((category) => [category.id, category.name])],
-    ['bill', 'Bill', [...new Map(db.bills.map((b) => [b.group, b.name]))]],
-    ['level', 'Priority', levels.map((name, index) => [index, name])],
+    ['type', 'Type', 'All types', Object.entries(names)],
+    ['cat', 'Category', 'All categories', db.cats.map((cat) => [cat.id, cat.name])],
+    ['level', 'How necessary', 'Any', levels.map((name, index) => [index, name])],
+    ['bill', 'Bill', 'All bills', [...new Map(db.bills.map((b) => [b.group, b.name]))]],
   ]
   return (
-    <div className="filter-controls">
-      <div className="filters">
-        {options.map(([name, title, list]) => (
-          <Field label={title} key={name}>
-            <select value={filters[name]} onChange={(event) => set(name, event.target.value)}>
-              <option value="">
-                All{' '}
-                {name === 'bill'
-                  ? 'bills'
-                  : name === 'cat'
-                    ? 'categories'
-                    : name === 'level'
-                      ? 'priorities'
-                      : 'types'}
-              </option>
-              {list.map(([id, text]) => (
-                <option value={id} key={id}>
-                  {text}
-                </option>
-              ))}
-            </select>
+    <section className="card filters" aria-label="Filters">
+      <div className="card-head">
+        <h2 className="heading">Find entries</h2>
+        <IconButton icon="close" label="Close filters" onClick={close} />
+      </div>
+      <div className="form">
+        <Query value={filters.q} change={(q) => set('q', q)} />
+        <div className="form-grid">
+          {options.map(([name, title, all, list]) => (
+            <Field label={title} key={name}>
+              <select value={filters[name]} onChange={(event) => set(name, event.target.value)}>
+                <option value="">{all}</option>
+                {list.map(([id, text]) => (
+                  <option value={id} key={id}>
+                    {text}
+                  </option>
+                ))}
+              </select>
+            </Field>
+          ))}
+          <Field label="From">
+            <input
+              type="date"
+              max={filters.to || today}
+              value={filters.from}
+              onChange={(event) => set('from', event.target.value)}
+            />
           </Field>
-        ))}
-        <Field label="From">
-          <input
-            type="date"
-            max={filters.to || today}
-            value={filters.from}
-            onChange={(event) => set('from', event.target.value)}
-          />
-        </Field>
-        <Field label="To">
-          <input
-            type="date"
-            min={filters.from || undefined}
-            max={today}
-            value={filters.to}
-            onChange={(event) => set('to', event.target.value)}
-          />
-        </Field>
-        <button
-          type="button"
-          className="text-button"
-          onClick={() => setFilters({ ...initialFilters, view: 'List' })}
-        >
+          <Field label="To">
+            <input
+              type="date"
+              min={filters.from || undefined}
+              max={today}
+              value={filters.to}
+              onChange={(event) => set('to', event.target.value)}
+            />
+          </Field>
+        </div>
+        <button type="button" className="btn" onClick={() => setFilters(initialFilters)}>
           Clear all
         </button>
       </div>
-    </div>
+    </section>
   )
 }
 
 export function Activity() {
-  const { assist, db, month, today, data, fmt, filters, setFilters, prefs } = useApp()
+  const { assist, db, data, month, today, fmt, filters, setFilters, prefs, open, selectDay, goMonth } = useApp()
+  const [picked, setPicked] = useState(null)
+  const [filtering, showFilters] = useState(false)
+  const { cat, type, level, bill } = filters
+  const filtered = Object.entries(filters).some(([name, value]) => name !== 'cat' && value !== '')
   const from = filters.from || month + '-01'
   const to = filters.to || earlier(today, lastDay(month))
-  const entries = findMatches(during(db.rows, from, to), db, filters, prefs.hidden)
+  const rows = findMatches(during(db.rows, from, to), db, filters, prefs.hidden)
+  const everyday = expenses(data.rows).filter((row) => !row.fixed && (!cat || row.cat === cat))
+  const top = spentByCategory(db, expenses(data.rows).filter((row) => !row.fixed)).slice(0, 2)
+  const perDay = [...new Set(everyday.map((row) => row.date))].map((day) => [day, sum(during(everyday, day, day))])
+  const [highest] = perDay.sort((a, b) => b[1] - a[1])[0] || []
+  // Picking another month makes the picked day stale.
+  const day = picked?.startsWith(month) ? picked : null
+
+  function pick(next) {
+    if (next === day) {
+      setPicked(null)
+      goMonth(month)
+      return
+    }
+    setPicked(next)
+    selectDay(next)
+    if (matchMedia('(max-width: 699px)').matches) open('review', { date: next })
+  }
+  const showCategory = (id) => setFilters({ ...filters, cat: id })
+
   return (
-    <div className="activity-grid">
-      <section className="panel calendar-panel">
-        <div className="activity-toolbar">
-          <Segments
-            label="Activity view"
-            values={['Calendar', 'List']}
-            value={filters.view}
-            select={(view) => setFilters(view === 'Calendar' ? initialFilters : { ...filters, view })}
-            icons={['calendar', 'list']}
-          />
-          <span className="activity-total">
-            <strong>{fmt(data.expense)}</strong> spent this month
-          </span>
+    <>
+      <PageHead title="Activity">
+        <AskButton />
+        <IconButton icon="search" label="Search" onClick={() => open('search')} />
+      </PageHead>
+      <Standout
+        className="activity-month"
+        strip={
+          <Strip label="Show">
+            <button type="button" aria-pressed={!cat && !filtered} onClick={() => setFilters(initialFilters)}>
+              All
+            </button>
+            {top.map(({ id, name }) => (
+              <button type="button" key={id} aria-pressed={cat === id} onClick={() => showCategory(cat === id ? '' : id)}>
+                <span>{name}</span>
+              </button>
+            ))}
+            <button type="button" aria-pressed={filtering || filtered} onClick={() => showFilters(!filtering)}>
+              Filters
+            </button>
+          </Strip>
+        }
+      >
+        <div className="month-line">
+          <span className="sub">{cat ? db.cats.find((item) => item.id === cat)?.name : 'Everyday'} in</span>
+          <MonthButton className="text-button plain sub" />
         </div>
-        <Query value={filters.q} change={(q) => setFilters({ ...filters, q, view: 'List' })} />
-        {assist?.activity(entries, from, to)}
-        {filters.view === 'Calendar' ? (
-          <div className="paper calendar-paper">
-            <MonthControl />
-            <Calendar />
-          </div>
-        ) : (
-          <>
-            <FilterControls />
-            <Groups rows={entries} />
-          </>
+        <div className="between">
+          <strong className="figure">{fmt(sum(everyday))}</strong>
+          {!prefs.hidden && (
+            <span className="legend heat-legend" aria-hidden="true">
+              {[1, 2, 3, 4].map((level) => (
+                <i key={level} className="swatch" style={{ background: `var(--heat-${level})` }} />
+              ))}
+              More
+            </span>
+          )}
+        </div>
+        <Calendar rows={everyday} picked={day} pick={pick} />
+      </Standout>
+      <div className="activity-list">
+        {filtering && <Filters close={() => showFilters(false)} />}
+        {assist?.activity(rows, from, to)}
+        {filtered && (
+          <p className="note activity-found">
+            {rows.length === 1 ? '1 entry' : rows.length + ' entries'}
+            {type || cat || level || bill ? ', ' + fmt(sum(rows)) : ''}
+          </p>
         )}
-      </section>
-      <div className="activity-side">
-        <DayPanel />
+        {day && !filtered ? (
+          <>
+            <DayGroup day={day} rows={rows.filter((row) => row.date === day)} highest={day === highest} />
+            <button type="button" className="btn full" onClick={() => pick(day)}>
+              Show every day
+            </button>
+          </>
+        ) : (
+          <DayGroups
+            key={month + JSON.stringify(filters)}
+            rows={rows}
+            highest={filtered ? null : highest}
+            empty={filtered || cat ? undefined : 'Nothing is recorded this month.'}
+          />
+        )}
       </div>
-    </div>
+    </>
   )
 }

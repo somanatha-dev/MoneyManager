@@ -1,93 +1,203 @@
-/* Salary, limits, borrowing and preferences */
-:root[data-theme] {
-  .plan-grid {
-    gap: 28px var(--gap);
-    grid-template-columns: 1fr 1fr;
-    align-items: start;
+.plan-title {
+  padding: 4px 10px 12px;
+}
+.plan-title .lede {
+  margin-top: 2px;
+}
+.blocks {
+  display: flex;
+  gap: 5px;
+  height: 320px;
+  overflow: hidden;
+  border-radius: 30px;
+}
+.blocks > div {
+  display: flex;
+  flex: var(--size, 1) 1 0;
+  flex-direction: column;
+  gap: 5px;
+  min-width: 41%;
+}
+.block {
+  display: flex;
+  flex: var(--size, 1) 1 0;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 4px;
+  min-height: 86px;
+  padding: 14px 15px;
+  border-radius: 6px;
+  background: var(--card);
+  color: var(--ink);
+  text-align: left;
+  transition:
+    flex-grow 0.6s var(--ease),
+    filter 0.2s;
+}
+.block:hover {
+  filter: brightness(1.05);
+}
+.block span {
+  font-size: 15px;
+  font-weight: 600;
+}
+.block strong {
+  display: block;
+  font: 600 28px/1.15 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.035em;
+  white-space: nowrap;
+}
+.block small {
+  font-size: 14px;
+  font-weight: 500;
+}
+.block.everyday {
+  background: var(--b-ev);
+  color: var(--b-ev-i);
+}
+.block.bills {
+  background: var(--b-bi);
+  color: var(--b-bi-i);
+}
+.block.invested {
+  background: var(--b-in);
+  color: var(--b-in-i);
+}
+.block.open {
+  box-shadow: var(--edge);
+}
+
+.plan-limit .star {
+  min-height: 160px;
+}
+.limit-figures {
+  align-items: flex-start;
+}
+.limit-figures .sub {
+  display: block;
+}
+.limit-figures button {
+  text-align: left;
+}
+.limit-figures > span {
+  text-align: right;
+}
+.limit-figures > span strong {
+  font: 600 22px/1.6 var(--display);
+  letter-spacing: -0.03em;
+}
+.limit-scale {
+  position: relative;
+  height: 104px;
+  margin: 6px 6px 8px;
+}
+.limit-ticks {
+  position: absolute;
+  right: 0;
+  bottom: 26px;
+  left: 0;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  height: 26px;
+}
+.limit-ticks i {
+  width: 2px;
+  height: 15px;
+  border-radius: 1px;
+  background: var(--raised-2);
+  transition: background-color 0.2s;
+}
+.limit-ticks [data-long] {
+  height: 26px;
+}
+.limit-ticks [data-on] {
+  background: var(--bar-hi);
+}
+.limit-labels {
+  position: absolute;
+  right: 0;
+  bottom: 0;
+  left: 0;
+  display: flex;
+  justify-content: space-between;
+  color: var(--muted);
+  font-size: 13.5px;
+}
+.limit-labels span {
+  width: 0;
+  display: flex;
+  justify-content: center;
+}
+.limit-pin {
+  position: absolute;
+  bottom: 24px;
+  left: calc(var(--at) * 100%);
+  width: 6px;
+  height: 40px;
+  margin-left: -3px;
+  border-radius: 3px;
+  background: var(--ink);
+  transition: left 0.25s var(--ease);
+}
+.limit-pin::before {
+  content: '';
+  position: absolute;
+  top: -20px;
+  left: -10px;
+  width: 26px;
+  height: 26px;
+  border: 2.5px solid var(--ink);
+  border-radius: 50%;
+  background: radial-gradient(var(--ink) 0 5px, transparent 5.6px);
+}
+.limit-scale input {
+  position: absolute;
+  inset: 0 -14px 20px;
+  width: calc(100% + 28px);
+  height: 84px;
+  margin: 0;
+  opacity: 0;
+  cursor: grab;
+}
+.limit-scale:has(input:focus-visible) .limit-pin::before {
+  outline: 3px solid var(--accent);
+  outline-offset: 3px;
+}
+
+.loan > button:first-child {
+  display: block;
+  width: 100%;
+  text-align: left;
+}
+.loan > button:first-child .sub {
+  display: block;
+}
+.loan .split-bar {
+  margin: 12px 0 6px;
+}
+.loan .btn {
+  margin-top: 12px;
+}
+.loan + .loan {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid var(--line);
+}
+
+@media (min-width: 700px) {
+  .main.plan .page-column {
+    display: grid;
+    gap: 14px;
+    align-content: start;
   }
-  .plan-grid .salary-panel {
-    grid-column: 1;
-    grid-row: 1;
-    padding: 24px;
-    background: var(--panel-fill);
-    border-radius: 25px;
-    position: relative;
+  .plan-title .headline {
+    font-size: 30px;
   }
-  .salary-panel .section-icon {
-    display: none;
-  }
-  .salary-panel h2 {
-    font-size: 1.1rem;
-  }
-  .salary-panel .salary-amount {
-    font-size: 2.7rem;
-    color: var(--text);
-    margin: 0;
-    letter-spacing: -0.05em;
-  }
-  .salary-panel .day-title {
-    gap: 0;
-  }
-  .salary-status {
-    display: flex;
-    align-items: center;
-    gap: 4px;
-    position: absolute;
-    top: 25px;
-    right: 79px;
-    color: var(--on-badge);
-    background: var(--badge-fill);
-    font-size: 0.87rem;
-    border-radius: 20px;
-    padding: 6px 9px;
-  }
-  .salary-panel p {
-    font-size: 0.93rem;
-    margin: 3px 0;
-  }
-  .salary-panel .btn.secondary {
-    background: var(--raised);
-    min-height: 40px;
-  }
-  .plan-limit {
-    margin-top: 14px;
-    border-top: 1px solid var(--line);
-    padding-top: 16px;
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    gap: 10px;
-  }
-  .plan-limit strong {
-    display: block;
-    font-size: 1.23rem;
-  }
-  .plan-grid .plan-bills {
-    grid-row: 1;
-    grid-column: 2;
-    align-self: start;
-  }
-  .plan-bills .bill-row {
-    background: var(--row-card);
-    box-shadow: var(--row-card-ring);
-    border-radius: 18px;
-    padding: 14px;
-  }
-  .plan-bills .caption {
-    margin-top: 12px;
-  }
-  .plan-column > .plan-panel:has(+ .plan-bills) {
-    order: 2;
-  }
-  .plan-grid .loan-panel {
-    order: 1;
-  }
-  .plan-action,
-  .choice,
-  .pair {
-    min-height: 56px;
-  }
-  .plan-action .section-icon {
-    color: var(--plum);
+}
+@media (min-width: 960px) {
+  .main.plan {
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
   }
 }
