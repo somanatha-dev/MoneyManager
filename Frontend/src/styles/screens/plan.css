@@ -1,0 +1,93 @@
+/* Salary, limits, borrowing and preferences */
+:root[data-theme] {
+  .plan-grid {
+    gap: 28px var(--gap);
+    grid-template-columns: 1fr 1fr;
+    align-items: start;
+  }
+  .plan-grid .salary-panel {
+    grid-column: 1;
+    grid-row: 1;
+    padding: 24px;
+    background: var(--panel-fill);
+    border-radius: 25px;
+    position: relative;
+  }
+  .salary-panel .section-icon {
+    display: none;
+  }
+  .salary-panel h2 {
+    font-size: 1.1rem;
+  }
+  .salary-panel .salary-amount {
+    font-size: 2.7rem;
+    color: var(--text);
+    margin: 0;
+    letter-spacing: -0.05em;
+  }
+  .salary-panel .day-title {
+    gap: 0;
+  }
+  .salary-status {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+    position: absolute;
+    top: 25px;
+    right: 79px;
+    color: var(--on-badge);
+    background: var(--badge-fill);
+    font-size: 0.87rem;
+    border-radius: 20px;
+    padding: 6px 9px;
+  }
+  .salary-panel p {
+    font-size: 0.93rem;
+    margin: 3px 0;
+  }
+  .salary-panel .btn.secondary {
+    background: var(--raised);
+    min-height: 40px;
+  }
+  .plan-limit {
+    margin-top: 14px;
+    border-top: 1px solid var(--line);
+    padding-top: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 10px;
+  }
+  .plan-limit strong {
+    display: block;
+    font-size: 1.23rem;
+  }
+  .plan-grid .plan-bills {
+    grid-row: 1;
+    grid-column: 2;
+    align-self: start;
+  }
+  .plan-bills .bill-row {
+    background: var(--row-card);
+    box-shadow: var(--row-card-ring);
+    border-radius: 18px;
+    padding: 14px;
+  }
+  .plan-bills .caption {
+    margin-top: 12px;
+  }
+  .plan-column > .plan-panel:has(+ .plan-bills) {
+    order: 2;
+  }
+  .plan-grid .loan-panel {
+    order: 1;
+  }
+  .plan-action,
+  .choice,
+  .pair {
+    min-height: 56px;
+  }
+  .plan-action .section-icon {
+    color: var(--plum);
+  }
+}

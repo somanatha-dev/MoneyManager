@@ -1,0 +1,128 @@
+@media (max-width: 1150px) {
+  :root[data-theme] {
+    .top-inner {
+      gap: 18px;
+    }
+    .header-actions {
+      gap: 6px;
+    }
+    .desktop-nav {
+      gap: 18px;
+    }
+    .workspace-icon .desk-copy {
+      display: none;
+    }
+    .folio {
+      --card-width: 43%;
+    }
+    .budget-face {
+      padding: 19px 14px;
+      min-height: 168px;
+    }
+    .budget-paper {
+      padding: 18px;
+    }
+    .cash-lines button {
+      min-height: 48px;
+    }
+    .report-head {
+      gap: 12px;
+    }
+    .report-head .segments button {
+      padding-inline: 9px;
+    }
+    .overview,
+    .analysis-layout,
+    .activity-grid {
+      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+    }
+    .bill-strip .bill-row.featured-bill {
+      padding: 15px;
+    }
+    .featured-bill .money {
+      font-size: 1.56rem;
+    }
+    .chart-toolbar .segments button {
+      padding-inline: 11px;
+    }
+  }
+}
+@media (max-width: 950px) {
+  :root[data-theme] {
+    .overview,
+    .analysis-layout,
+    .activity-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 23px;
+    }
+    .overview > .daily,
+    .chosen-day {
+      grid-column: 1;
+      grid-row: auto;
+    }
+    .overview > .daily {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+      gap: 20px;
+    }
+    .daily .day-ledger {
+      border-top: none;
+      margin: 0;
+      padding: 0;
+    }
+    .daily .daily-list .entries .entry:nth-child(n + 3) {
+      display: none;
+    }
+    .period-control {
+      margin-left: 0;
+    }
+    .header-actions {
+      gap: 4px;
+    }
+    .workspace-icon {
+      padding-inline: 2px;
+    }
+    .brand-icon {
+      width: 28px;
+    }
+    .top-inner {
+      gap: 9px;
+    }
+    .report-head {
+      justify-content: space-between;
+    }
+    .report-head .period-control {
+      margin-inline: auto;
+    }
+    .plan-grid {
+      gap: 20px;
+    }
+    .bill-heading {
+      gap: 12px;
+    }
+    .bill-heading .btn {
+      padding-inline: 12px;
+    }
+    .bill-heading h2 {
+      font-size: 1.22rem;
+    }
+    .chosen-day {
+      padding-top: 0;
+    }
+    .salary-panel .salary-amount {
+      font-size: 2rem;
+    }
+    .analysis-layout .chosen-day {
+      grid-row: 2;
+    }
+    .paper {
+      padding: 20px;
+    }
+    .paper.expense-paper {
+      padding-bottom: 40px;
+    }
+    .paper.invoice-paper {
+      padding-bottom: 32px;
+    }
+  }
+}

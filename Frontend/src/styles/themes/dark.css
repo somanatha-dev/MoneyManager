@@ -1,0 +1,233 @@
+/* Dark V2: black canvas, white reading surfaces, coral budget card, green pace line. */
+:root[data-theme='dark'] {
+  color-scheme: dark;
+  --canvas: #030303;
+  --surface: #0d0d0f;
+  --raised: #212125;
+  --text: #fafafd;
+  --muted: #b8bbc6;
+  --line: #ffffff21;
+  --edge: #ffffff29;
+  --accent: #ff986c;
+  --accent-strong: #ffb28e;
+  --accent-soft: #391f17;
+  --on-accent: #130a07;
+  --hero-deep: #074a41;
+  --hero-fill: #a5f2cc;
+  --axis: #88a899;
+  --blue: #a5c7ff;
+  --plum: #c5acff;
+  --copper: #d9a38e;
+  --warning: #ffce88;
+  --warning-bg: #362514;
+  --danger: #ff998d;
+  --danger-bg: #381415;
+  --shadow: none;
+  --action: #ff5e34;
+  --focus: #c3afff;
+  --link: #d6d3fb;
+  --good: #c5ff82;
+
+  /* Controls */
+  --quiet-link: var(--text);
+  --press-filter: brightness(1.08);
+  --hover-filter: brightness(1.16);
+  --track-control: #1c1c20;
+  --selected: #f8f8fc;
+  --on-selected: #0c0d10;
+  --banner-fill: var(--raised);
+  --banner-action: #fafafa;
+  --on-banner-action: #08090b;
+  --notice-card: #19191c;
+
+  /* Budget card and statement */
+  --statement-fill: #fdfdfc;
+  --statement-shadow: none;
+  --card-backing-wide: linear-gradient(170deg, #a699ff, #5a36ed 48%);
+  --card-backing: linear-gradient(140deg, #aa98ff, #5a36ed);
+  --card-shadow: 0 12px 18px -9px #29160977, 0 3px 9px #44150313, inset 0 1px #fff5;
+  --on-card: #1e0c07;
+  --card-fill: radial-gradient(ellipse at 102% 2%, #ffbe96 0%, transparent 50%), radial-gradient(ellipse at 67% 105%, #ff9d6d, transparent 62%), linear-gradient(140deg, #ff5826, #ff7041 40%, #ff5025);
+  --grain-opacity: 0.31;
+  --grain-blend: multiply;
+  --card-etch: #fff1d8;
+  --card-etch-opacity: 0.9;
+  --meter-empty: #dddde5;
+  --meter-fill: linear-gradient(90deg, #5230ff, #7b39fd 36%, #ff585b 65%, #ff4815 83%);
+
+  /* Icons */
+  --icon-fill: #222225;
+  --icon-ink: #c0baff;
+  --tint-food: #ffb37e;
+  --tint-gas: #ff8159;
+  --tint-car: #b8a6ff;
+  --tint-veg: #a9f687;
+  --tint-fruit: #fa9bca;
+  --row-icon-fill: #212125;
+  --row-icon-ink: #bcb4ff;
+  --row-tint-power: #ffc17b;
+  --row-tint-gas: #ff8b61;
+  --panel-icon-fill: #eeedff;
+  --panel-icon-ink: #402dde;
+  --panel-row-icon-fill: #eceaff;
+
+  /* Spending pace */
+  --trace-start: #17e6df;
+  --trace-middle: #12ff94;
+  --trace-end: #93ff43;
+  --trace-key: linear-gradient(to right, #17e6df, #93ff43);
+  --trace-plan: #dce2f0;
+  --trace-glow: #0ddc593d;
+  --trace-glow-mask: none;
+  --trace-halo: drop-shadow(0 0 5px #0eff794a);
+  --trace-dot: #26fc95;
+  --trace-dot-opacity: 0.38;
+  --trace-grid: #fff;
+  --trace-hair: #bcff65;
+  --trace-marker: #102917;
+  --trace-marker-edge: #b5ff67;
+  --tip-fill: #242429;
+  --field-fill: none;
+  --field-shadow: none;
+  --field-head: var(--surface);
+  --field-head-phone: var(--canvas);
+  --stats-ring: none;
+  --insight-fill: linear-gradient(105deg, #d3f991, #f8ffe8);
+  --on-insight: #19210c;
+  --on-insight-muted: #343b27;
+
+  /* Reports */
+  --flag-fill: #fff1d8;
+  --on-flag: #784304;
+  --flag-ring: none;
+  --axis-line: #d8d8de;
+  --axis-grid: #e6e6ec;
+  --column-edge: #736e87;
+  --column-fill: repeating-linear-gradient(54deg, #ffffff45 0 1px, transparent 1px 4px), linear-gradient(#9e9ab0, #bebcce);
+  --column-zero: #767183;
+  --column-future: #74747c;
+  --column-active: linear-gradient(#ff8857, #ff4a20);
+  --column-active-edge: #bd3b0d;
+  --column-cap: #080808;
+  --column-active-ink: #08090b;
+  --column-hover: 0 0 0 2px #15151577;
+  --frame-fill: #030303;
+  --frame-shadow: none;
+  --frame-button: #fafafa;
+  --on-frame-button: #08090b;
+  --frame-selected: #212124;
+  --on-frame-selected: #fff;
+  --frame-selected-ring: inset 0 0 0 1px #949498;
+  --rank-track: #202023;
+  --panel-track: #eaeaef;
+  --rank-1: #ad98ff;
+  --rank-2: #ff8868;
+  --rank-3: #92dfab;
+  --rank-4: #f9d483;
+  --rank-5: #77cbef;
+  --level-1: var(--accent);
+  --level-2: var(--blue);
+  --level-3: var(--plum);
+  --flow-expense: var(--copper);
+  --flow-invest: var(--plum);
+  --flow-debt: var(--blue);
+  --cash-in: #0a8861;
+  --cash-out: repeating-linear-gradient(50deg, #6846e4 0 3px, #9379ff 3px 4px);
+  --total-fill: #212125;
+  --tab-ink: #b8bbc6;
+  --tab-line: #fff;
+
+  /* Bills and plan */
+  --count-fill: #ebe9ff;
+  --on-count: #4423c8;
+  --search-fill: #1d1d21;
+  --row-action: #232326;
+  --row-card: #1d1d20;
+  --row-card-ring: none;
+  --on-badge: #006446;
+  --badge-fill: #d8f8eb;
+
+  /* Calendar */
+  --day-reviewed: #007550;
+  --day-missed-edge: #ab410d;
+  --day-missed: #87340c;
+  --day-today: #5943b8;
+  --on-day-selected: #fff;
+  --day-selected: #0a0a0b;
+  --day-hover: #e6e4f9;
+  --day-future: #767682;
+  --key-reviewed: #006747;
+  --key-missed: #934010;
+
+  /* Sheets and forms */
+  --sheet-shadow: 0 25px 90px #0009;
+  --scrim: #000a;
+  --grabber: #52525a;
+  --priority-selected: #d4f99e;
+  --on-priority-selected: #131812;
+  --placeholder: color-mix(in oklab, currentcolor 50%, transparent);
+  --amount-caret: #ef4c20;
+  --amount-ink: #09090a;
+  --amount-placeholder: #434345;
+  --tile: #202024;
+  --tile-selected-edge: #ff8858;
+  --tile-selected: #361c14;
+  --on-tile-selected: #ffa17a;
+  --toast-fill: #212125;
+  --on-toast: #fff;
+  --toast-shadow: 0 8px 28px #0006;
+
+  /* Phone navigation */
+  --nav-shadow: 0 9px 28px #000a;
+  --nav-fill: linear-gradient(#414143, #303032);
+  --nav-edge: #ffffff38;
+  --nav-fade: #030303;
+  --nav-ink: #e1e1e5;
+  --nav-ink-active: white;
+  --add-ink: #fff;
+  --on-add: #fff;
+  --add-fill: linear-gradient(#ffc38d 0%, #ff702d 29%, #f3410b 67%, #b71e01 100%);
+  --add-shadow: inset 0 1px 1px #ffdec5, 0 4px 14px #ff55153b;
+
+  /* Canvas text, restored where a panel becomes a plain row on phones */
+  --canvas-ink: #fafafd;
+  --canvas-ink-muted: #b8bbc6;
+  --canvas-danger: #ff998d;
+  --canvas-focus: #c3afff;
+
+  /* Actions */
+  --action-fill: var(--action);
+  --nav-line: var(--action);
+  --brand-from: var(--action);
+  --brand-to: var(--action);
+
+  /* White reading surfaces */
+  .paper,
+  .featured-bill,
+  .entry-details,
+  .entry-amount-block {
+    color-scheme: light;
+    --canvas: #fdfdfc;
+    --surface: #fdfdfc;
+    --raised: #f1f1f4;
+    --text: #08090b;
+    --muted: #555762;
+    --line: #e5e5e8;
+    --edge: #d0d1d8;
+    --focus: #402dde;
+    --link: #402dde;
+    --accent: #402dde;
+    --accent-strong: #402dde;
+    --accent-soft: #ebe9ff;
+    --action: #111113;
+    --on-accent: #fff;
+    --danger: #ac2e0c;
+    --warning: #7e4403;
+    --warning-bg: #fff0d9;
+    --good: #006950;
+    --blue: #402dde;
+    --action-fill: var(--action);
+    --panel-fill: var(--surface);
+    --panel-shadow: none;
+  }
+}

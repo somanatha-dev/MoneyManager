@@ -1,0 +1,987 @@
+@media (max-width: 720px) {
+  :root[data-theme] {
+    /* Compact controls keep their size and gain a full-height touch area. */
+    .incomplete,
+    .pace-stats button,
+    .bill-heading .btn,
+    .salary-panel .icon-button,
+    .calendar-paper .icon-button {
+      position: relative;
+    }
+    .incomplete:after,
+    .pace-stats button:after,
+    .bill-heading .btn:after,
+    .salary-panel .icon-button:after,
+    .calendar-paper .icon-button:after {
+      content: '';
+      position: absolute;
+      inset: -5px -4px;
+    }
+    --gutter: clamp(16px, 5.1vw, 22px);
+    --inset: clamp(5px, 2.05vw, 9px);
+    .shell {
+      width: calc(100% - 2 * var(--gutter));
+    }
+    .desk-copy,
+    .brand,
+    .desktop-nav,
+    .desktop-add,
+    .top[data-page='Bills'],
+    .page-head-home,
+    .page-head-activity,
+    .page-head-plan,
+    .header-theme,
+    .top[data-page='Home'] .header-search,
+    .top:not([data-page='Home']) .header-private {
+      display: none;
+    }
+    .phone-copy {
+      display: inline;
+    }
+    .top {
+      border: 0;
+      position: relative;
+    }
+    .top-inner {
+      display: flex;
+      min-height: 70px;
+      align-items: center;
+      gap: 4px;
+      flex-wrap: wrap;
+    }
+    .header-actions {
+      flex: none;
+      gap: 6px;
+      flex-wrap: wrap;
+    }
+    .workspace-icon {
+      order: -1;
+      gap: 3px;
+      margin: 0;
+      font-size: 0.91rem;
+    }
+    .header-actions .icon-button {
+      width: 41px;
+      height: 41px;
+      min-width: 41px;
+      min-height: 41px;
+    }
+    .small-heading {
+      display: flex;
+      align-items: center;
+      max-width: 100%;
+    }
+    .small-heading .month-control > .icon-button,
+    .small-heading .month-label svg:first-child {
+      display: none;
+    }
+    .small-heading .month-label {
+      font-size: clamp(1.33rem, 6vw, 1.6rem);
+      font-weight: 690;
+      gap: 6px;
+      letter-spacing: -0.052em;
+    }
+    .small-heading h1 {
+      font-size: 1.61rem;
+    }
+    h2,
+    .daily-link strong,
+    .bill-heading h2,
+    .chosen-day h2 {
+      font-size: 1.2rem;
+    }
+    .main {
+      padding-top: 6px;
+      padding-bottom: calc(117px + env(safe-area-inset-bottom));
+    }
+    .overview,
+    .overview.day-first {
+      row-gap: 9px;
+    }
+    .overview > .daily,
+    .overview.day-first > .daily {
+      display: block;
+      padding: 0;
+    }
+    .demo-banner {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 15px 16px 7px;
+      gap: 6px;
+      border-radius: 20px;
+      margin-bottom: 19px;
+      font-size: 0.97rem;
+    }
+    .demo-banner .btn {
+      order: 1;
+      margin: 5px 0 0;
+      min-height: 44px;
+      font-size: 0.95rem;
+    }
+    .demo-banner .text-button {
+      order: 2;
+      min-height: 36px;
+      justify-content: center;
+      color: var(--text);
+      font-weight: 600;
+      font-size: 0.91rem;
+    }
+    .folio {
+      display: flex;
+      flex-direction: column;
+      align-items: stretch;
+      padding: 0;
+      gap: 0;
+    }
+    .folio:before {
+      display: none;
+    }
+    .cover {
+      margin: 0 18px -32px 14px;
+    }
+    .cover:before {
+      inset: 12px -12px 11px 16px;
+      background: var(--card-backing);
+    }
+    .budget-face {
+      min-height: 134px;
+      padding: 17px 20px 20px;
+      gap: 13px;
+      border-radius: 20px;
+    }
+    .budget-face > span {
+      font-size: 0.98rem;
+    }
+    .budget-face .figure {
+      font-size: clamp(2.72rem, 12vw, 3rem);
+    }
+    .wide-number .budget-face .figure {
+      font-size: clamp(1.87rem, 8.4vw, 2.4rem);
+    }
+    .paper.budget-paper {
+      border-radius: 24px;
+      padding: 44px 19px 12px;
+      margin-inline: calc(-1 * var(--inset));
+    }
+    .usage-line {
+      font-size: 0.88rem;
+      gap: 5px;
+    }
+    .ticks {
+      height: 18px;
+      margin: 3px 0 10px;
+    }
+    .cash-lines {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+      padding-top: 9px;
+    }
+    .cash-lines button {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) 15px;
+      gap: 1px 3px;
+      font-size: 0.88rem;
+      padding-right: 10px;
+      align-content: center;
+    }
+    .cash-lines button + button {
+      border-left: 1px solid var(--line);
+      border-top: none;
+      padding: 0 0 0 17px;
+    }
+    .cash-lines strong,
+    .wide-number .cash-lines strong {
+      margin: 0;
+      font-size: 1.29rem;
+    }
+    .cash-lines svg {
+      grid-row: 1/3;
+      grid-column: 2;
+    }
+    .daily .bill-strip,
+    .plan-bills .bill-strip {
+      border: none;
+      padding: 0;
+    }
+    .bill-heading {
+      margin: 0;
+      gap: 13px;
+    }
+    .bill-heading .btn {
+      font-size: 0.87rem;
+      min-height: 39px;
+      border-radius: 20px;
+      padding-inline: 13px;
+    }
+    .bill-heading .text-button {
+      font-size: 0.86rem;
+      color: var(--link);
+    }
+    .bill-row,
+    .bill-strip .bill-row.featured-bill {
+      min-height: 62px;
+      display: flex;
+      padding: 8px 0;
+      gap: 10px;
+      background: none;
+      border: 0;
+      color: var(--text);
+    }
+    .bill-strip .featured-bill {
+      --text: var(--canvas-ink);
+      --muted: var(--canvas-ink-muted);
+      --danger: var(--canvas-danger);
+      --focus: var(--canvas-focus);
+      --panel-shadow: none;
+    }
+    .featured-bill > span:nth-child(2) {
+      padding: 0;
+    }
+    .bill-row .bill-icon,
+    .review-dot {
+      width: 39px;
+      height: 39px;
+      background: var(--row-icon-fill);
+      color: var(--row-icon-ink);
+    }
+    .bill-row .tint-0 {
+      color: var(--row-tint-power);
+    }
+    .bill-row .tint-2 {
+      color: var(--row-tint-gas);
+    }
+    .bill-row strong,
+    .daily-link strong,
+    .entry-text strong {
+      font-size: 0.976rem;
+      letter-spacing: -0.025em;
+    }
+    .bill-row small,
+    .daily-link small,
+    .entry-text small,
+    small,
+    .caption,
+    .form small {
+      font-size: 0.835rem;
+      line-height: 1.35;
+    }
+    .featured-bill .money,
+    .daily-link .figure {
+      font-size: 1.05rem;
+      letter-spacing: -0.03em;
+    }
+    .featured-bill .money {
+      margin-left: auto;
+    }
+    .featured-bill .btn,
+    .daily .bill-strip:not(.historical) .bill-row:nth-of-type(n + 2),
+    .compact .daily-list,
+    .daily-link .desk-copy,
+    .daily-link small.desk-copy {
+      display: none;
+    }
+    .daily .day-ledger {
+      border-block: 1px solid var(--line);
+      margin-top: 1px;
+      padding: 0;
+    }
+    .daily-link {
+      min-height: 65px;
+      padding: 9px 0;
+      gap: 10px;
+    }
+    .daily-link .review-dot,
+    .daily-link > svg {
+      display: flex;
+    }
+    .daily-link .review-dot {
+      align-items: center;
+      justify-content: center;
+    }
+    .daily-link .review-dot.checked {
+      color: var(--good);
+    }
+    .daily-link .review-dot.check-needed {
+      color: var(--warning);
+    }
+    .bill-row > svg,
+    .daily-link > svg {
+      color: var(--muted);
+    }
+    .chart-toolbar {
+      padding: 0;
+    }
+    .chart-card .chart-toolbar .segments {
+      display: none;
+    }
+    .chart-card .chart-toolbar select {
+      color: var(--text);
+      background: var(--canvas);
+      font: 670 1.17rem var(--head);
+      letter-spacing: -0.035em;
+      min-height: 39px;
+    }
+    .chart-content {
+      padding: 0;
+    }
+    .open-report {
+      font-size: 0.86rem;
+      min-height: 40px;
+    }
+    .pace-stats {
+      font-size: 0.915rem;
+      gap: 3px;
+    }
+    .pace-stats button {
+      min-height: 28px;
+    }
+    .chart-card .pace-stats strong {
+      font-weight: 500;
+      font-size: 0.97rem;
+      letter-spacing: -0.02em;
+    }
+    .trace-legend {
+      gap: 10px;
+      font-size: 0.81rem;
+    }
+    .trace-legend span {
+      gap: 4px;
+    }
+    .trace-legend span:before {
+      width: 15px;
+    }
+    .trace {
+      height: 108px;
+      margin: 0;
+    }
+    .trace text {
+      font-size: 0.76rem;
+    }
+    .trace-actions .text-button {
+      font-size: 0.83rem;
+    }
+    .trace-actions small {
+      font-size: 0.82rem;
+    }
+    .trace-actions:last-child {
+      margin-bottom: 8px;
+    }
+    .attention {
+      margin-top: 9px;
+    }
+    .mobile-nav {
+      position: fixed;
+      inset: auto max(16px, env(safe-area-inset-right)) calc(14px + env(safe-area-inset-bottom))
+        max(16px, env(safe-area-inset-left));
+      max-width: 490px;
+      margin: auto;
+      height: 70px;
+      padding: 0 7px;
+      align-items: center;
+      isolation: isolate;
+      z-index: 5;
+      box-shadow: var(--nav-shadow);
+      border-radius: 38px;
+      background: var(--nav-fill);
+      border: 1px solid var(--nav-edge);
+    }
+    .mobile-nav:before {
+      content: '';
+      position: absolute;
+      inset: -28px -20px calc(-14px - env(safe-area-inset-bottom));
+      pointer-events: none;
+      z-index: -2;
+      background: linear-gradient(transparent, var(--nav-fade) 88%);
+      mask-image: linear-gradient(transparent 76%, black);
+    }
+    .mobile-nav .nav-link {
+      min-height: 60px;
+      gap: 4px;
+      color: var(--nav-ink);
+      font: 480 0.78rem var(--support);
+    }
+    .mobile-nav .nav-link[aria-current] {
+      color: var(--nav-ink-active);
+      font-weight: 780;
+    }
+    .nav-link svg {
+      width: 20px;
+      height: 20px;
+    }
+    .mobile-add {
+      position: relative;
+      width: 100%;
+      height: 68px;
+      color: var(--add-ink);
+      font-size: 0.77rem;
+      justify-content: end;
+      gap: 2px;
+      padding-bottom: 8px;
+    }
+    .mobile-add svg {
+      border-radius: 50%;
+      width: 48px;
+      height: 48px;
+      position: absolute;
+      top: -11px;
+      left: 50%;
+      translate: -50% 0;
+      padding: 11px;
+      color: var(--on-add);
+      background: var(--add-fill);
+      box-shadow: var(--add-shadow);
+    }
+    &:has(dialog[open]) .mobile-nav {
+      visibility: hidden;
+    }
+    .toast {
+      bottom: calc(101px + env(safe-area-inset-bottom));
+      left: 12px;
+      right: 12px;
+    }
+    .footer {
+      padding-bottom: 4px;
+    }
+  }
+  :root[data-theme] {
+    .report-head {
+      margin: 0 0 14px;
+      gap: 8px;
+    }
+    .report-head h1 {
+      display: none;
+    }
+    .report-head > .segments {
+      display: flex;
+      justify-content: space-between;
+      gap: 8px;
+      padding: 0;
+      background: none;
+      border-bottom: 1px solid var(--line);
+      width: 100%;
+      border-radius: 0;
+    }
+    .report-head > .segments button {
+      background: none;
+      border-radius: 0;
+      min-height: 45px;
+      font-size: 0.91rem;
+      padding: 0 0 8px;
+      color: var(--tab-ink);
+      white-space: normal;
+    }
+    .report-head > .segments button[aria-pressed='true'] {
+      box-shadow: inset 0 -2px var(--tab-line);
+      color: var(--text);
+    }
+    .period-control {
+      width: 100%;
+      gap: 2px;
+    }
+    .period-control .icon-button {
+      width: 36px;
+      min-width: 36px;
+      min-height: 36px;
+    }
+    .period-control label {
+      font-size: 0.91rem;
+    }
+    .period-control.collapsed-range,
+    .chosen-meta.desk-copy {
+      display: none;
+    }
+    .reviewed-date.phone-copy {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-height: 38px;
+      margin-block: -7px;
+    }
+    .reviewed-date svg {
+      color: var(--good);
+    }
+    .top[data-page='Reports'] .top-inner {
+      min-height: 61px;
+    }
+    .report-head {
+      margin-bottom: 11px;
+    }
+    .chosen-day .entry {
+      min-height: 53px;
+      padding-block: 5px;
+    }
+    .chosen-day .entries {
+      padding-top: 4px;
+    }
+
+    .date-trigger.phone-copy {
+      display: flex;
+      align-items: center;
+      gap: 4px;
+      font: 580 0.82rem var(--support);
+      color: var(--muted);
+      min-height: 42px;
+      margin: -8px 0;
+      letter-spacing: -0.02em;
+    }
+    .date-trigger[aria-expanded='true'] svg {
+      transform: rotate(180deg);
+    }
+    .cash-lines.long-balances {
+      grid-template-columns: 1fr;
+    }
+    .cash-lines.long-balances button {
+      display: flex;
+      padding: 6px 0;
+      min-height: 44px;
+      gap: 6px;
+    }
+    .cash-lines.long-balances strong {
+      margin-left: auto;
+      font-size: 1.05rem;
+    }
+    .cash-lines.long-balances button + button {
+      border-left: none;
+      border-top: 1px solid var(--line);
+    }
+    .big-total.long-total {
+      font-size: min(2.25rem, 9vw);
+    }
+    .bill-row:has(.money.wide-amount),
+    .bill-strip .bill-row.featured-bill:has(.money.wide-amount) {
+      display: grid;
+      grid-template-columns: 39px minmax(0, 1fr) 18px;
+      gap: 4px 10px;
+      & > .bill-icon,
+      & > svg {
+        grid-row: 1/3;
+      }
+      & > svg {
+        grid-column: 3;
+      }
+      & > span:nth-child(2) {
+        grid-column: 2;
+        grid-row: 1;
+      }
+      & > .money {
+        grid-column: 2;
+        grid-row: 2;
+        margin: 0;
+        text-align: left;
+        max-width: none;
+      }
+    }
+    .analysis-layout {
+      gap: 14px;
+    }
+    .paper.expense-paper,
+    .paper.invoice-paper,
+    .paper.calendar-paper {
+      margin-inline: calc(-1 * var(--inset));
+      padding: 17px 18px 34px;
+      border-radius: 24px;
+    }
+    .expense-paper > .between:first-child,
+    .invoice-paper > .between {
+      font-size: 0.94rem;
+    }
+    .big-total {
+      font-size: 2.59rem;
+    }
+    .expense-paper .big-total {
+      margin: 3px 0 2px;
+    }
+    .bar-info {
+      margin-bottom: 9px;
+    }
+    .bar-chart {
+      height: 139px;
+    }
+    .column-name {
+      font-size: 0.82rem;
+      line-height: 1.3;
+    }
+    .column-fill {
+      border-radius: 5px 5px 0 0;
+    }
+    .bar-chart:has(button:nth-child(8)) .column-name {
+      font-size: 0.71rem;
+      overflow-wrap: anywhere;
+    }
+    .edge-frame {
+      width: 99%;
+      margin-top: -27px;
+    }
+    .edge-frame .segments button,
+    .edge-frame button {
+      font-size: 0.875rem;
+      min-height: 46px;
+    }
+    .chosen-day .figure {
+      font-size: 1.24rem;
+    }
+    .chosen-day h2 {
+      font-size: 1.09rem;
+    }
+    .chosen-meta {
+      margin-block: 1px;
+    }
+    .chosen-meta button {
+      font-size: 0.84rem;
+      min-height: 35px;
+    }
+    .chosen-day .entries {
+      margin: 0;
+    }
+    .sheet .pace-v2 .buttons .btn {
+      flex: 1;
+    }
+    .sheet .pace-v2 .buttons {
+      margin-top: 14px;
+    }
+    .entry {
+      padding: 8px 0;
+      min-height: 58px;
+      gap: 12px;
+    }
+    .entry .money {
+      font-size: 0.95rem;
+    }
+    .priority-desktop {
+      display: none;
+    }
+    .priority-mobile {
+      display: grid;
+      gap: 16px;
+      grid-template-columns: minmax(0, 1fr);
+    }
+    .priority-mobile .paper {
+      padding: 19px;
+    }
+    .priority-mobile .ranking-row {
+      grid-template-columns: 1fr auto;
+      gap: 5px;
+      min-height: 65px;
+      align-content: center;
+    }
+    .priority-mobile .ranking-row b {
+      font-size: 0.94rem;
+    }
+    .priority-mobile .ranking-row .track {
+      grid-row: 2;
+      grid-column: 1/3;
+      background: var(--panel-track);
+    }
+    .priority-mobile .ranking-row[aria-pressed='true'] strong {
+      font-weight: 760;
+    }
+    .selection p {
+      margin: 8px 0;
+      font-size: 0.9rem;
+    }
+    .ranking-row {
+      grid-template-columns: 30% 1fr auto;
+      font-size: 0.9rem;
+      gap: 8px;
+    }
+    .flow-paper {
+      padding: 18px;
+    }
+    .flow-paper .big-total {
+      font-size: 2.37rem;
+    }
+    .other-range {
+      gap: 12px;
+    }
+    .other-range .edge-frame {
+      padding: 2px;
+    }
+    .bills-view {
+      gap: 14px;
+    }
+    .bills-tools .segments {
+      max-width: 100%;
+    }
+    .bills-tools .segments button {
+      font-size: 0.89rem;
+      padding-inline: 7px;
+    }
+    .bill-search {
+      min-height: 42px;
+    }
+    .invoice-paper .bill-row {
+      padding-top: 12px;
+      margin-top: 11px;
+    }
+    .invoice-paper .bill-row .bill-icon {
+      background: var(--panel-row-icon-fill);
+      color: var(--link);
+    }
+    .rule-row {
+      padding: 0;
+    }
+    .rule-row .btn {
+      margin-bottom: 9px;
+    }
+    .plan-grid {
+      grid-template-columns: minmax(0, 1fr);
+      gap: 21px;
+    }
+    .plan-grid .plan-bills {
+      grid-column: 1;
+      grid-row: 2;
+    }
+    .plan-grid .salary-panel {
+      padding: 14px 19px 17px;
+    }
+    .salary-panel .salary-amount {
+      font-size: 2.32rem;
+    }
+    .salary-panel .icon-button {
+      min-width: 36px;
+      min-height: 36px;
+    }
+    .salary-status {
+      right: 61px;
+      top: 18px;
+      font-size: 0.79rem;
+    }
+    .plan-bills .bill-row {
+      padding: 10px 12px;
+    }
+    .plan-bills .caption {
+      font-size: 0.82rem;
+    }
+    .plan-panel .salary-amount {
+      font-size: 1.6rem;
+    }
+    .plan-panel h2 {
+      font-size: 1.14rem;
+    }
+    .plan-panel .between {
+      flex-wrap: wrap;
+    }
+    .plan-action .section-icon {
+      width: 37px;
+      height: 37px;
+    }
+    .calendar-panel {
+      gap: 12px;
+    }
+    .calendar-panel .segments {
+      border-radius: 12px;
+    }
+    .calendar-panel .segments svg,
+    .calendar-panel .activity-total {
+      display: none;
+    }
+    .paper.calendar-paper {
+      padding: 5px 15px 14px;
+    }
+    .calendar-paper .calendar {
+      gap: 1px;
+      margin: 3px 0 7px;
+    }
+    .calendar-paper .month-control {
+      margin: 4px 0;
+    }
+    .calendar-paper .month-label {
+      font-size: 1.1rem;
+    }
+    .calendar-paper .month-control .icon-button {
+      min-width: 39px;
+      min-height: 39px;
+      background: transparent;
+    }
+    .calendar-paper .calendar-day {
+      min-height: 40px;
+      font-size: 0.9rem;
+    }
+    .calendar-day > span {
+      font-size: 0.91rem;
+    }
+    .weekday,
+    .calendar-legend {
+      font-size: 0.82rem;
+    }
+    .calendar-legend {
+      margin-top: 9px;
+    }
+    .activity-grid {
+      gap: 10px;
+    }
+    .activity-side .day-ledger .review-dot {
+      display: none;
+    }
+    .sheet,
+    .sheet:has(.bill-form, .templates, .identity) {
+      inset: auto 0 0;
+      margin: 0;
+      width: 100%;
+      max-height: calc(100dvh - 10px);
+      border-radius: 25px 25px 0 0;
+      animation: sheet-rise 0.27s var(--ease);
+    }
+    .sheet:has(.entry-form, .bill-form, .start-form, .review-focus, .pace-v2) {
+      height: calc(100dvh - 12px);
+    }
+    .sheet-head {
+      padding: 22px 18px 6px;
+    }
+    .sheet-head:before {
+      position: absolute;
+      top: 8px;
+      left: calc(50% - 18px);
+      width: 36px;
+      height: 4px;
+      background: var(--grabber);
+      border-radius: 3px;
+      content: '';
+    }
+    .sheet-head h2 {
+      font-size: 1.42rem;
+    }
+    .sheet-head .icon-button {
+      min-width: 40px;
+      min-height: 40px;
+    }
+    .sheet-body {
+      padding: 10px var(--gutter) 16px;
+    }
+    .sheet .form {
+      gap: 14px;
+    }
+    .sheet .entry-form {
+      gap: 11px;
+    }
+    .entry-amount-block {
+      margin-top: -12px;
+    }
+    .sheet .form .segments button {
+      font-size: 0.85rem;
+      padding-inline: 2px;
+      min-height: 42px;
+    }
+    .sheet .form .category-grid button {
+      font-size: 0.84rem;
+    }
+    .sheet .form .btn {
+      font-size: 0.95rem;
+    }
+    .category-grid button {
+      min-height: 63px;
+    }
+    .sheet .start-form,
+    .sheet .entry-form,
+    .sheet .bill-form,
+    .sheet .form:has(.review-focus) {
+      display: flex;
+      flex-direction: column;
+      min-height: calc(100dvh - 120px - env(safe-area-inset-bottom));
+    }
+    .sheet .commit,
+    .entry-buttons,
+    .form:has(.review-focus) > .primary {
+      margin-top: auto;
+    }
+    .sheet .entry-form .category-head {
+      margin: 0;
+    }
+    .sheet .form > .entry-buttons,
+    .sheet .form .commit {
+      padding-block: 7px;
+      bottom: 0;
+    }
+    .sheet .form input:not([type='checkbox']),
+    .sheet select {
+      font-size: 1rem;
+    }
+    .sheet .form .entry-amount-block .amount-input input,
+    .sheet .paper .amount-input input:not([type='checkbox']) {
+      font-size: 2.62rem;
+    }
+    .sheet:has(.pace-v2) {
+      background: var(--canvas);
+    }
+    .sheet:has(.pace-v2) .sheet-head {
+      background: var(--field-head-phone);
+    }
+    .sheet .pace-field:before {
+      inset: -10px calc(var(--gutter) * -1) -8px;
+    }
+    .sheet .pace-stats {
+      margin-block: 4px 12px;
+    }
+    .sheet .point-date {
+      margin-block: 9px;
+    }
+    .sheet .expanded-plot {
+      height: clamp(164px, 25svh, 268px);
+    }
+    .sheet .pace-stats strong {
+      font-size: 2.5rem;
+    }
+    .sheet .pace-v2 .month-label svg:first-child,
+    .sheet .pace-v2 .month-control > .icon-button {
+      display: none;
+    }
+    .sheet .pace-v2 .month-label {
+      font-size: 0.94rem;
+    }
+    .sheet .pace-v2 .month-control {
+      margin-left: auto;
+    }
+    .sheet .pace-v2 .point-date label {
+      font-size: 0.9rem;
+    }
+    .sheet .pace-v2 .point-date select {
+      width: 101px;
+    }
+    .metric-grid small {
+      font-size: 0.79rem;
+    }
+    .metric-grid strong {
+      font-size: 0.91rem;
+    }
+    .metric-grid button {
+      padding: 14px 9px;
+    }
+    .insight-strip {
+      font-size: 0.94rem;
+      padding: 13px;
+    }
+    .sheet .pace-v2 .buttons .btn {
+      padding-inline: 10px;
+    }
+  }
+}
+@media (max-width: 378px) {
+  :root[data-theme] {
+    .metric-grid {
+      grid-template-columns: repeat(auto-fit, minmax(min(100%, 5.75rem), 1fr));
+    }
+    .metric-grid button {
+      padding: 12px 6px;
+    }
+    .sheet .pace-v2 .buttons .btn {
+      padding-inline: 5px;
+    }
+    .header-actions {
+      gap: 4px;
+    }
+    .report-head > .segments button {
+      font-size: 0.84rem;
+    }
+    .bill-heading {
+      gap: 9px;
+    }
+    .usage-line {
+      font-size: 0.82rem;
+    }
+    .sheet .form .segments button {
+      white-space: normal;
+      overflow-wrap: anywhere;
+      font-size: 0.805rem;
+    }
+  }
+}

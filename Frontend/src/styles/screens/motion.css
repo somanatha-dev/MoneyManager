@@ -1,0 +1,43 @@
+/* Shared keyframes */
+@keyframes amount-settle {
+  from {
+    opacity: 0.78;
+    transform: translateY(3px);
+  }
+}
+@keyframes range-in {
+  from {
+    opacity: 0.45;
+    transform: translateY(7px);
+  }
+}
+@keyframes drawer-in {
+  from {
+    opacity: 0.3;
+    transform: translateX(45px);
+  }
+}
+@keyframes sheet-rise {
+  from {
+    opacity: 0.4;
+    transform: translateY(12%);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0.55;
+  }
+}
+
+/* Theme change: one short blend of the whole page. Element transitions pause so nothing lags behind. */
+::view-transition {
+  pointer-events: none;
+}
+::view-transition-old(root),
+::view-transition-new(root) {
+  animation-duration: 190ms;
+  animation-timing-function: ease-out;
+}
+:root[data-recolouring] * {
+  transition: none !important;
+}

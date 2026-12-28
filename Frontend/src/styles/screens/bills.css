@@ -1,0 +1,49 @@
+/* Bill statement and schedules */
+:root[data-theme] {
+  .bills-view {
+    max-width: 980px;
+    gap: 21px;
+  }
+  .bills-view > .between .btn {
+    border-radius: 24px;
+  }
+  .bills-view > .text-button {
+    color: var(--text);
+  }
+  .bills-tools .segments {
+    max-width: 480px;
+  }
+  .invoice-paper {
+    padding-bottom: 40px;
+  }
+  .invoice-paper .bill-row {
+    margin-top: 17px;
+    border-top: 1px solid var(--line);
+    padding-top: 19px;
+  }
+  .invoice-paper .count {
+    background: var(--count-fill);
+    color: var(--on-count);
+    font: 570 0.88rem var(--support);
+    padding: 5px 12px;
+    border-radius: 20px;
+  }
+  .bills-stack .edge-frame {
+    max-width: 480px;
+  }
+  .schedule-list h2 {
+    margin-bottom: 6px;
+  }
+  .bill-search,
+  .calendar-panel > .search-field {
+    background: var(--search-fill);
+    min-height: 48px;
+    border: none;
+  }
+  .rule-row {
+    border-color: var(--line);
+  }
+  .schedule-list .btn.secondary {
+    background: var(--row-action);
+  }
+}

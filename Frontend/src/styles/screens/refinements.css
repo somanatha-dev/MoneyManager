@@ -1,0 +1,48 @@
+/* Final adjustments that intentionally follow every breakpoint */
+:root[data-theme] {
+  .featured-bill:hover strong {
+    color: var(--text);
+  }
+  .entry-text small .text-dot {
+    margin: 0 1px;
+  }
+  .sheet .payment-focus .amount-input > span,
+  .sheet .start-paper .amount-input > span {
+    color: var(--text);
+  }
+  .category-grid .category-icon svg {
+    width: 20px;
+    height: 20px;
+  }
+  .plan-grid .loan-panel {
+    order: 0;
+  }
+  .category-grid .category-icon {
+    min-height: 23px;
+  }
+}
+
+:root[data-theme] {
+  .sheet[data-closing] {
+    pointer-events: none;
+  }
+  .sheet[data-closing]::backdrop {
+    opacity: 0;
+    transition: opacity 0.185s ease;
+  }
+  .invoice-paper .bill-row:hover strong {
+    color: var(--text);
+  }
+  .bar-chart:has(button:nth-child(8)) .column-name {
+    white-space: normal;
+    line-height: 1.2;
+    align-self: start;
+  }
+  .bar-chart:has(button:nth-child(8)) button {
+    grid-template-rows: minmax(0, 1fr) 2em;
+  }
+  .featured-bill {
+    animation: amount-settle 0.28s var(--ease);
+  }
+}
+

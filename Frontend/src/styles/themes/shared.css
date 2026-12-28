@@ -1,0 +1,10 @@
+/* Type, spacing and motion are identical in both themes. */
+:root {
+  --head: LedgerInter, DM, sans-serif;
+  --body: LedgerInter, DM, sans-serif;
+  --support: DM, sans-serif;
+  --ease: cubic-bezier(0.2, 0.75, 0.2, 1);
+  --gap: clamp(30px, 3.1vw, 48px);
+  --radius: 17px;
+  --space: 22px;
+}

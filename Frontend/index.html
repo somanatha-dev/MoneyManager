@@ -1,0 +1,34 @@
+<!doctype html>
+<html lang="en-IN">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="theme-color" content="#ffffff" />
+    <meta name="description" content="MoneyManager is a personal ledger for your salary, spending and cash flow." />
+    <style>
+      html {
+        background: #fff;
+      }
+      html[data-theme='dark'] {
+        background: #030303;
+      }
+    </style>
+    <script>
+      // Restore the saved theme before the first paint. App.jsx keeps it in step afterwards.
+      try {
+        var saved = JSON.parse(localStorage.getItem('moneymanager:salary:1:preferences'))
+        var theme = saved && saved.theme === 'dark' ? 'dark' : 'light'
+      } catch (error) {
+        theme = 'light'
+      }
+      document.documentElement.dataset.theme = theme
+      if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#030303'
+    </script>
+    <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+    <title>MoneyManager · Salary Manager</title>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.jsx"></script>
+  </body>
+</html>

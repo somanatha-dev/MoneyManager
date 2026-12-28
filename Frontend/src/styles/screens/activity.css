@@ -1,0 +1,110 @@
+/* Calendar and daily review */
+:root[data-theme] {
+  .calendar-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 16px;
+  }
+  .calendar-panel > .search-field {
+    order: -1;
+    margin: 0;
+  }
+  .calendar-paper {
+    padding: 20px;
+  }
+  .calendar-paper .month-control {
+    width: 100%;
+    gap: 3px;
+  }
+  .calendar-paper .month-label {
+    order: -1;
+    margin-right: auto;
+    font-size: 1.22rem;
+    font-weight: 700;
+    letter-spacing: -0.035em;
+  }
+  .calendar-paper .month-label svg {
+    display: none;
+  }
+  .calendar-paper .calendar {
+    margin-top: 8px;
+    gap: 4px;
+  }
+  .calendar-paper .calendar-day {
+    align-items: center;
+    justify-content: center;
+    position: relative;
+    min-height: 54px;
+    border: none;
+    border-radius: 20px;
+    background: none;
+    font-weight: 500;
+  }
+  .calendar-day > span {
+    justify-content: center;
+    font-weight: 500;
+  }
+  .calendar-day i,
+  .calendar-day svg,
+  .calendar-day small {
+    display: none;
+  }
+  .calendar-day:after {
+    content: '';
+    height: 4px;
+    width: 4px;
+    margin-top: 4px;
+    border-radius: 10px;
+  }
+  .calendar-day[data-status='reviewed']:after {
+    background: var(--day-reviewed);
+  }
+  .calendar-day[data-status='none']:after {
+    background: currentColor;
+    width: 10px;
+    height: 2px;
+  }
+  .calendar-day[data-status='pending'] {
+    outline: 1px dashed var(--day-missed-edge);
+    outline-offset: -2px;
+    color: var(--day-missed);
+  }
+  .calendar-day[aria-current='date'] {
+    outline: 2px solid var(--day-today);
+    outline-offset: -3px;
+  }
+  .calendar-day[aria-pressed='true'] {
+    color: var(--on-day-selected);
+    background: var(--day-selected);
+    box-shadow: none;
+  }
+  .calendar-day[aria-pressed='true']:after {
+    background: var(--on-day-selected);
+  }
+  .calendar-day:focus-visible {
+    outline: 3px solid var(--focus);
+    outline-offset: 1px;
+  }
+  .calendar-day:not(:disabled):not([aria-pressed='true']):hover {
+    background: var(--day-hover);
+  }
+  .calendar-day:disabled {
+    opacity: 1;
+    color: var(--day-future);
+  }
+  .calendar-legend {
+    justify-content: space-between;
+    font-size: 0.87rem;
+    gap: 4px;
+  }
+  .calendar-legend span:first-child {
+    color: var(--key-reviewed);
+  }
+  .calendar-legend span:last-child {
+    color: var(--key-missed);
+  }
+  .weekday {
+    font-size: 0.9rem;
+    font-weight: 520;
+  }
+}

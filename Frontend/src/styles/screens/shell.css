@@ -1,0 +1,142 @@
+/* Header, page heading, banner and page grids */
+:root[data-theme] {
+  .top {
+    background: var(--canvas);
+  }
+  .top-inner {
+    min-height: 78px;
+    gap: clamp(22px, 4vw, 70px);
+  }
+  .brand-icon,
+  .brand-icon svg {
+    width: 32px;
+    color: var(--action);
+  }
+  .brand {
+    font-size: 1.28rem;
+  }
+  .desktop-nav .nav-link[aria-current],
+  .desktop-nav .nav-link:hover {
+    color: var(--text);
+  }
+  .desktop-nav .nav-link[aria-current]:after {
+    background: var(--nav-line);
+    bottom: -1px;
+  }
+  .desktop-nav .nav-link {
+    font-size: 1rem;
+  }
+  .header-actions {
+    gap: 10px;
+  }
+  .workspace-icon {
+    order: -1;
+    margin: 0;
+    padding-inline: 8px;
+    font-weight: 500;
+  }
+  .desktop-add {
+    border-radius: 24px;
+  }
+  .header-actions .icon-button {
+    background: var(--raised);
+  }
+  .main {
+    padding-top: 26px;
+  }
+  .page-head {
+    margin: 0 0 25px;
+    align-items: center;
+  }
+  .page-head p,
+  .page-head-reports,
+  .page-head-activity > .month-control {
+    display: none;
+  }
+  .page-head-home .month-label {
+    font: inherit;
+    letter-spacing: inherit;
+  }
+  .page-head-home .icon-button,
+  .page-head-home .month-label svg:first-child {
+    display: none;
+  }
+  .month-control {
+    background: none;
+    border: none;
+    width: auto;
+    padding: 0;
+    gap: 8px;
+  }
+  .month-label {
+    color: var(--text);
+    min-width: 0;
+    padding: 0;
+    font-size: 1rem;
+  }
+  .month-label svg,
+  .month-control svg {
+    color: currentColor;
+  }
+  .demo-banner,
+  .welcome {
+    background: var(--banner-fill);
+    box-shadow: var(--row-card-ring);
+    color: var(--text);
+    border-radius: 18px;
+    padding: 10px 14px 10px 22px;
+  }
+  .demo-banner .btn {
+    background: var(--banner-action);
+    color: var(--on-banner-action);
+  }
+  .overview,
+  .analysis-layout,
+  .activity-grid {
+    display: grid;
+    grid-template-columns: minmax(0, 1.52fr) minmax(0, 1fr);
+    gap: 32px var(--gap);
+    align-items: start;
+  }
+  .overview {
+    grid-template-rows: auto 1fr;
+  }
+  .overview > *,
+  .analysis-layout > * {
+    min-width: 0;
+  }
+  .overview > .daily {
+    grid-column: 2;
+    grid-row: 1/3;
+    min-height: 0;
+  }
+  .overview > .attention {
+    grid-column: 1/-1;
+    grid-row: auto;
+    gap: 14px;
+  }
+  .overview.day-first {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .overview.day-first > .daily {
+    grid-column: auto;
+    grid-row: auto;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 30px;
+  }
+  .insight,
+  .reminder-line {
+    background: var(--notice-card);
+    color: var(--text);
+    border: 0;
+    box-shadow: none;
+  }
+  .warning-insight {
+    background: var(--warning-bg);
+    color: var(--warning);
+  }
+  .footer {
+    margin-top: 30px;
+  }
+}
