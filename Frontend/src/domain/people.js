@@ -17,7 +17,8 @@ export const samplePeople = () => [
   { id: 'kabir', name: 'Kabir Das', email: 'kabir@example.com', role: 'Member', on: false, tint: 'veg' },
   { id: 'meera', name: 'Meera Iyer', email: 'meera@example.com', role: 'Member', on: true, tint: 'n1', invited: true },
 ]
-const tints = ['n2', 'n3', 'n4', 'dining', 'car', 'fruit', 'veg', 'n1']
+/** Colours for the initials of new people, one after another. */
+export const tints = ['n2', 'n3', 'n4', 'dining', 'car', 'fruit', 'veg', 'n1']
 
 export const initials = (name) =>
   name.trim().split(/\s+/).slice(0, 2).map((part) => part.charAt(0).toUpperCase()).join('') || '?'

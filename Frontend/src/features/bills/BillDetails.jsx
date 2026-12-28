@@ -1,3 +1,4 @@
+import { billCommand, occurrenceCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { Dialog } from '../../components/Dialog.jsx'
 import { DayStamp } from '../../components/cards.jsx'
@@ -85,7 +86,7 @@ export function BillDetails({ b, item, back }) {
               <button
                 type="button"
                 className="chip"
-                onClick={() => save(retire(db, live, today, 'paused'), b.name + ' paused.') && close()}
+                onClick={async () => await save(retire(db, live, today, 'paused'), b.name + ' paused.', billCommand(live, 'pause')) && close()}
               >
                 <Icon name="pause" size={18} />
                 Pause
@@ -116,7 +117,7 @@ export function BillDetails({ b, item, back }) {
                   type="button"
                   className="text-button"
                   aria-label={'Skip ' + fullDate(other.due)}
-                  onClick={() => save(amend(db, other, { skip: true }), b.name + ' skipped once.')}
+                  onClick={() => save(amend(db, other, { skip: true }), b.name + ' skipped once.', occurrenceCommand(other, { skip: true }))}
                 >
                   Skip
                 </button>

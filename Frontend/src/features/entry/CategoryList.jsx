@@ -1,3 +1,4 @@
+import { addCategoryCommand, editCategoryCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { IconButton, Segments } from '../../components/controls.jsx'
@@ -18,14 +19,17 @@ export function CategoryForm({ modal: { id } }) {
   const [freshId] = useState(uid)
   const shown = icon || guessIcon(name)
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     const title = name.trim()
     if (!title || db.cats.some((cat) => cat.id !== item?.id && cat.name.toLowerCase() === title.toLowerCase()))
       return setMessage('Use a name you don’t have yet, archived ones included.')
     const category = { ...(item || newCategory(db, freshId, title)), name: title, icon: shown, level, fixed }
     const cats = item ? db.cats.map((cat) => (cat.id === item.id ? category : cat)) : [...db.cats, category]
-    if (save({ ...db, cats }, title + (item ? ' updated.' : ' added.'))) close()
+    const command = item
+      ? editCategoryCommand(item.id, { name: title, icon: shown, level, fixed })
+      : addCategoryCommand(category)
+    if (await save({ ...db, cats }, title + (item ? ' updated.' : ' added.'), command)) close()
   }
 
   return (
@@ -82,7 +86,8 @@ export function Categories() {
   const setArchived = (item, value) =>
     save(
       { ...db, cats: db.cats.map((cat) => (cat.id === item.id ? { ...cat, archived: value } : cat)) },
-      `${item.name} ${value ? 'put away' : 'is back'}.`
+      `${item.name} ${value ? 'put away' : 'is back'}.`,
+      editCategoryCommand(item.id, { archived: value }),
     )
   return (
     <div className="form">

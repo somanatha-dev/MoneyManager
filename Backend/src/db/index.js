@@ -1,0 +1,65 @@
+const mongoose = require('mongoose')
+const models = require('../models')
+
+/** Opens the database and gives back every collection, ready to use. Tests pass a prefix of their own. */
+async function connect(uri, { prefix = '', pool = 20 } = {}) {
+  const db = await mongoose
+    .createConnection(uri, {
+      // Connections stay open, because opening one to a hosted database takes several round trips.
+      maxPoolSize: pool,
+      minPoolSize: Math.min(pool, 4),
+      maxIdleTimeMS: 300000,
+      serverSelectionTimeoutMS: 10000,
+      autoIndex: false,
+      autoCreate: false,
+      bufferCommands: false,
+      writeConcern: { w: 'majority' },
+    })
+    .asPromise()
+  try {
+    const { setName, msg, maxWireVersion } = await db.db.admin().command({ hello: 1 })
+    if (!setName && msg !== 'isdbgrid')
+      throw Error('Saving safely needs a replica set. Atlas always has one.')
+    if (maxWireVersion < 25) throw Error('MongoDB 8.0 or newer is needed.')
+    const store = {
+      db,
+      /** Everything inside happens, or none of it. It is tried again if two of them collide. */
+      transaction: (work) => db.transaction(work, { writeConcern: { w: 'majority' } }),
+    }
+    for (const [key, model] of Object.entries(models))
+      store[key] = db.model(model.name, model.schema, prefix + model.collection)
+    await prepare(store)
+    return store
+  } catch (error) {
+    await db.close()
+    throw error
+  }
+}
+
+/** The same checks as the schemas, kept by the database itself, whatever writes to it. */
+const validatorOf = ({ schema, rules }) => ({
+  $jsonSchema: schema.toJSONSchema({ useBsonType: true }),
+  ...rules,
+})
+
+/** Creates what is missing. Running it again changes nothing. */
+async function prepare(store) {
+  const found = new Map((await store.db.db.listCollections().toArray()).map((c) => [c.name, c.options]))
+  await Promise.all(
+    Object.entries(models).map(async ([key, model]) => {
+      const { collection } = store[key]
+      const validator = validatorOf(model)
+      const options = found.get(collection.name)
+      if (!options)
+        await store.db.db.createCollection(collection.name, { validator }).catch((error) => {
+          // Another server that is starting too was first.
+          if (error.codeName !== 'NamespaceExists') throw error
+        })
+      else if (JSON.stringify(options.validator) !== JSON.stringify(validator))
+        await store.db.db.command({ collMod: collection.name, validator })
+      if (model.schema.indexes().length) await store[key].createIndexes()
+    })
+  )
+}
+
+module.exports = { connect }

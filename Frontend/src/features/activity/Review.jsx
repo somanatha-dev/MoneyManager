@@ -1,3 +1,4 @@
+import { reviewCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { CloseButton, Dialog } from '../../components/Dialog.jsx'
 import { FormError } from '../../components/fields.jsx'
@@ -68,10 +69,10 @@ export function Review({ modal, back }) {
       ? 'Tonight'
       : label(day, { weekday: 'short', day: 'numeric', month: 'short' })
 
-  function confirm() {
+  async function confirm() {
     if (modal.preview) return close()
     const next = { ...db, reviewed: { ...db.reviewed, [day]: true } }
-    if (save(next, spending.length ? 'Day checked.' : 'Nothing spent that day.')) close()
+    if (await save(next, spending.length ? 'Day checked.' : 'Nothing spent that day.', reviewCommand(day))) close()
   }
 
   return (

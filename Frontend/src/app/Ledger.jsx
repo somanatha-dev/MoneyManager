@@ -2,6 +2,8 @@ import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 're
 import { flushSync } from 'react-dom'
 import { homeDefaults, initialFilters, pageFrom } from './context.js'
 import { useAccounts, useShortcuts, useToast } from './hooks.js'
+import { useOnline } from './useOnline.js'
+import { startCommand } from '../domain/commands.js'
 import { Shell } from './Shell.jsx'
 import { applyTheme, endReveal, revealTheme } from './theme.js'
 import { demoBills, unpaid } from '../domain/bills.js'
@@ -19,14 +21,7 @@ import {
   sample,
   summary,
 } from '../domain/model.js'
-import {
-  isLedger,
-  isPreferences,
-  migrateLedger,
-  migratePrefs,
-  readLocal,
-  writeLocal,
-} from '../domain/storage.js'
+import { isLedger, isPreferences, migrateLedger, migratePrefs, readLocal, writeLocal } from '../domain/storage.js'
 
 // These change saved figures, so they never open while amounts are hidden.
 const protectedDialogs = ['salary', 'budget', 'opening', 'setup', 'payment', 'editBill', 'resume', 'begin']
@@ -41,8 +36,16 @@ function loadLedger(profile, real) {
 }
 
 // The one place that holds the ledger, preferences, open dialogs and history.
-export function Ledger({ openChat }) {
+export function Ledger({ openChat, remote }) {
+  const hostedDemo = document.documentElement.dataset.server === 'demo'
+  const reminderKey = remote ? 'reminders.' + remote.me.id : 'reminders'
   const [initial] = useState(() => {
+    if (remote)
+      return {
+        profile: 'personal',
+        ledger: { value: remote.db || migrateLedger(fresh(clock(Date.now() + remote.offset).slice(0, 10))) },
+      }
+    if (hostedDemo) return { profile: 'demo', ledger: loadLedger('demo') }
     const workspace = readLocal('workspace', 'demo', (value) => value === 'demo' || value === 'personal')
     return {
       profile: workspace.value,
@@ -54,22 +57,24 @@ export function Ledger({ openChat }) {
   const [profile, setProfile] = useState(initial.profile)
   const [db, setDb] = useState(initial.ledger.value)
   const [blocked, setBlocked] = useState(initial.ledger.error)
-  const [personal, setPersonal] = useState(() => readLocal('personal', null, isLedger))
+  const [personal, setPersonal] = useState(() => (remote || hostedDemo ? {} : readLocal('personal', null, isLedger)))
   const [prefState] = useState(() => readLocal('preferences', {}, isPreferences))
-  const [prefs, setPrefs] = useState(() => migratePrefs({ ...preferenceDefaults, ...prefState.value }))
+  const [prefs, setPrefs] = useState(() =>
+    migratePrefs({ ...preferenceDefaults, ...prefState.value, ...remote?.preferences })
+  )
   const [timestamp, tick] = useState(Date.now)
   const [page, setPage] = useState(() => pageFrom(location.hash.slice(1)))
   const [cursor, setCursor] = useState(null)
   const [reportFrom, setReportFrom] = useState(null)
   const [filters, setFilters] = useState(initialFilters)
-  const [stack, setStack] = useState([])
+  const [stack, setStack] = useState(() => (remote && !remote.db ? [{ kind: 'begin' }] : []))
   const [error, setError] = useState('')
   const [reminderState, setReminderState] = useState(
-    () => readLocal('reminders', {}, (value) => !!value && typeof value === 'object').value
+    () => readLocal(reminderKey, {}, (value) => !!value && typeof value === 'object').value
   )
-  const accounts = useAccounts(true)
+  const sampleAccounts = useAccounts(!remote)
 
-  const now = clock(timestamp)
+  const now = clock(timestamp + (remote?.offset || 0))
   const real = now.slice(0, 10)
   const demo = profile === 'demo'
   const today = demo ? demoDate : real
@@ -82,6 +87,10 @@ export function Ledger({ openChat }) {
   const current = stack.at(-1)
   const [toast, setToast] = useToast(!!current)
 
+  const online = useOnline(remote, setDb, setToast, setError, !!current)
+  const accounts = remote ? online.accounts : sampleAccounts
+  const allowed = (view) => (view === 'People' && accounts.me.role !== 'Admin' ? 'Profile' : view)
+
   function selectDay(day) {
     setCursor(day === today ? null : day)
   }
@@ -91,6 +100,7 @@ export function Ledger({ openChat }) {
   }
 
   function navigate(view, source = null) {
+    view = allowed(view)
     if (view === page) return
     if (view === 'Reports') setReportFrom(source)
     history.pushState({ page: view, depth: 0 }, '', '#' + view)
@@ -100,7 +110,8 @@ export function Ledger({ openChat }) {
 
   // Rapid changes always build on the newest preferences, even while a theme is being revealed.
   const latestPrefs = useRef(prefs)
-  function changePrefs(change) {
+  async function changePrefs(change) {
+    if (remote && 'chart' in change && !(await online.preferences(change))) return false
     const next = { ...latestPrefs.current, ...change }
     const recolour = next.theme !== latestPrefs.current.theme
     latestPrefs.current = next
@@ -112,10 +123,14 @@ export function Ledger({ openChat }) {
     }
     try {
       if (prefState.error) throw Error()
-      writeLocal('preferences', next)
+      if (remote) {
+        const device = readLocal('preferences', {}, isPreferences).value
+        writeLocal('preferences', { ...device, theme: next.theme, hidden: next.hidden })
+      } else writeLocal('preferences', next)
     } catch {
       setError('Preferences will last for this session. Browser storage is unavailable.')
     }
+    return true
   }
   function toggleTheme() {
     changePrefs({ theme: latestPrefs.current.theme === 'dark' ? 'light' : 'dark' })
@@ -124,13 +139,16 @@ export function Ledger({ openChat }) {
   function open(kind, options = {}) {
     setError('')
     const dialog = { kind, ...options }
-    const reveals =
-      protectedDialogs.includes(kind) || (kind === 'entry' && (options.id || options.type === 'salary'))
+    const reveals = protectedDialogs.includes(kind) || (kind === 'entry' && (options.id || options.type === 'salary'))
     history.pushState({ page, depth: stack.length + 1 }, '')
     setStack((items) => [...items, prefs.hidden && reveals ? { kind: 'reveal', next: dialog } : dialog])
   }
 
   function close(count = 1) {
+    if (remote && stack.length === 1 && current?.kind === 'begin' && !online.started) {
+      location.replace('/demo')
+      return
+    }
     const n = Math.min(stack.length, Number.isInteger(count) ? count : 1)
     if (n && history.state?.depth >= n) history.go(-n)
     setStack((list) => list.slice(0, -n))
@@ -146,7 +164,11 @@ export function Ledger({ openChat }) {
     return () => window.removeEventListener('popstate', pop)
   }, [])
 
-  function start(next) {
+  async function start(next) {
+    if (remote) {
+      if (await online.save(startCommand(next))) setStack([])
+      return
+    }
     const stored = readLocal('personal', null, isLedger)
     if (stored.error || stored.value) {
       setPersonal(stored)
@@ -163,6 +185,7 @@ export function Ledger({ openChat }) {
     switchProfile('personal')
   }
   function begin() {
+    if (hostedDemo) return location.assign('/')
     if (personal.value || personal.error) switchProfile('personal')
     else open('begin')
   }
@@ -172,6 +195,7 @@ export function Ledger({ openChat }) {
   }
 
   function switchProfile(next) {
+    if (remote || hostedDemo) return location.assign(next === 'demo' ? '/demo' : '/')
     if (profile === next) return close()
     const ledger = loadLedger(next, real)
     try {
@@ -195,7 +219,9 @@ export function Ledger({ openChat }) {
     window.scrollTo({ top: 0 })
   }
 
-  function save(next, message = '', undoable = true) {
+  function save(next, message = '', intent = true) {
+    if (remote) return online.save(intent, message)
+    const undoable = intent !== false
     if (blocked) {
       setError(blocked)
       return false
@@ -214,9 +240,7 @@ export function Ledger({ openChat }) {
       writeLocal(profile, next)
       latestSaved.current = db
     } catch {
-      setError(
-        'Could not save. Your draft is still here. Enable browser storage or free up space, then retry.'
-      )
+      setError('Could not save. Your draft is still here. Enable browser storage or free up space, then retry.')
       return false
     }
     setDb(next)
@@ -228,7 +252,7 @@ export function Ledger({ openChat }) {
   function storeReminder(next) {
     setReminderState(next)
     try {
-      writeLocal('reminders', next)
+      writeLocal(reminderKey, next)
     } catch {
       setError('The reminder state could not be saved in this browser.')
     }
@@ -247,9 +271,7 @@ export function Ledger({ openChat }) {
     if (current || accounts.signedOut) return
     const snoozed = reminderState.snooze?.workspace === profile ? reminderState.snooze : null
     const again = snoozed && timestamp >= snoozed.until && !db.reviewed[snoozed.date]
-    const day = demo
-      ? again && snoozed.date
-      : dueReview(db, now, { ...reminderState, snooze: snoozed }, timestamp)
+    const day = demo ? again && snoozed.date : dueReview(db, now, { ...reminderState, snooze: snoozed }, timestamp)
     if (!day) return
     open('review', { date: day })
     storeReminder({
@@ -285,7 +307,8 @@ export function Ledger({ openChat }) {
   )
 
   const context = {
-    page,
+    page: allowed(page),
+    online: remote ? online : null,
     db,
     data,
     items: unpaid(db, today),
@@ -306,7 +329,7 @@ export function Ledger({ openChat }) {
     salaryDue,
     accounts,
     toast,
-    hasLedger: !!personal.value || !!personal.error,
+    hasLedger: online.started || !!personal.value || !!personal.error,
     fmt: (value, credit) => formatAmount(value, prefs.hidden, credit),
     // Assistance exists only as a sample preview, so the personal workspace does not offer it.
     ask: demo ? openChat : null,

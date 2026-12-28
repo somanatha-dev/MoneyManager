@@ -1,3 +1,4 @@
+import { planCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { AmountInput, Field, FormError } from '../../components/fields.jsx'
@@ -25,7 +26,7 @@ export function PlanForm({ modal }) {
   const [start, setStart] = useState(db.start)
   const [message, setMessage] = useState('')
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     const salary = pay ? parseAmount(pay) : 0
     const budget = limit ? parseAmount(limit) : null
@@ -53,7 +54,12 @@ export function PlanForm({ modal }) {
       next.included = included ? salaryMonth : null
       next.start = start
     }
-    if (save(next, 'Your plan is saved.')) close()
+    const command = planCommand({
+      opening: asksOpening && next,
+      plan: asksBudget ? next.plans.at(-1) : undefined,
+      rate: asksSalary ? next.rates.at(-1) : undefined,
+    })
+    if (await save(next, 'Your plan is saved.', command)) close()
   }
 
   return (

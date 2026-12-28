@@ -41,8 +41,7 @@ const isAccounts = (value) => typeof value?.me?.name === 'string' && Array.isArr
 // Sample accounts until there is a server. `keep` stores them in this browser.
 export function useAccounts(keep) {
   const [state, setState] = useState(
-    () =>
-      (keep && readLocal('accounts', null, isAccounts).value) || { me: sampleMe, people: samplePeople() }
+    () => (keep && readLocal('accounts', null, isAccounts).value) || { me: sampleMe, people: samplePeople() }
   )
   const [signedOut, setSignedOut] = useState(false)
   function update(change) {

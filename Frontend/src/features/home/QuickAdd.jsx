@@ -1,3 +1,4 @@
+import { entryCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { AskButton } from '../../components/PageHead.jsx'
@@ -19,7 +20,7 @@ export function QuickAdd() {
   const look = category && categoryLook(category)
   const value = parseAmount(amount)
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     if (!value || !category) return setNag(true)
     const note = known && words.toLowerCase() !== known.name.toLowerCase() ? words : ''
@@ -28,7 +29,8 @@ export function QuickAdd() {
       note: note.charAt(0).toUpperCase() + note.slice(1),
       fixed: !!category.fixed,
     }
-    if (!save(changeEntry(withCategory(db, category), row), `${category.name}, ${fmt(value)}`)) return
+    const command = entryCommand(row, { category: known ? null : category, allowDuplicate: true })
+    if (!await save(changeEntry(withCategory(db, category), row), `${category.name}, ${fmt(value)}`, command)) return
     setText('')
     setLevel(null)
     renew(uid())

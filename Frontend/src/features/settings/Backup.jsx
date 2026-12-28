@@ -16,12 +16,21 @@ async function readBackup(file) {
 }
 
 export function Backup() {
-  const { db, today, save, close, error } = useApp()
+  const { db, today, online, save, close, error } = useApp()
   const [found, setFound] = useState(null)
   const [message, setMessage] = useState('')
 
-  function download() {
-    const content = JSON.stringify({ app: 'MoneyManager', saved: today, ledger: db }, null, 2)
+  const [importId, setImportId] = useState(null)
+  async function download() {
+    let backup = { app: 'MoneyManager', saved: today, ledger: db }
+    if (online) {
+      try {
+        backup = await online.download()
+      } catch (e) {
+        return setMessage(e.message)
+      }
+    }
+    const content = JSON.stringify(backup, null, 2)
     const url = URL.createObjectURL(new Blob([content], { type: 'application/json' }))
     const link = document.createElement('a')
     link.href = url
@@ -36,8 +45,11 @@ export function Backup() {
     setMessage('')
     setFound(null)
     try {
-      setFound(await readBackup(file))
-    } catch {
+      const candidate = await readBackup(file)
+      if (online) setImportId(await online.checkImport(candidate))
+      setFound(candidate)
+    } catch (error) {
+      if (error.status) return setMessage(error.message)
       setMessage('That file is not a MoneyManager backup. Nothing was changed.')
     }
   }
@@ -62,7 +74,7 @@ export function Backup() {
           <button
             type="button"
             className="btn danger"
-            onClick={() => save(found, 'Restored from your file.') && close()}
+            onClick={async () => await save(found, 'Restored from your file.', ['/imports/' + importId + '/commit', { confirmed: true }]) && close()}
           >
             Replace
           </button>

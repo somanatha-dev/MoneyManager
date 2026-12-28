@@ -1,15 +1,10 @@
 # MoneyManager
 
-A personal money app for one salary: what you can spend each day, everyday entries, bills, borrowing and reports. Amounts are in rupees and dates use India Standard Time. It opens with a made-up December 2026. Choose **Use my own numbers** to start your own ledger beside it.
+A personal money app for daily spending, bills, borrowing and reports. Amounts are in rupees and dates use India Standard Time.
 
 ## Run it
 
-From this folder in PowerShell:
-
-~~~powershell
-npm.cmd install
-npm.cmd run dev
-~~~
+In Backend start `npx nodemon server.js` or `node server.js`. In another terminal inside Frontend run `npm run dev`. Nothing else may use port 5173. Open [MoneyManager](http://127.0.0.1:5173/) to sign in or [the demo](http://127.0.0.1:5173/demo) for sample data. See the [backend guide](../Backend/README.md) for first-time account setup. On a fresh checkout run `npm ci` in each folder first.
 
 | Command | What it does |
 | --- | --- |
@@ -23,7 +18,7 @@ npm.cmd run dev
 | Folder | Contents |
 | --- | --- |
 | `src/app` | The shell and navigation, shared context, saving, theme switching, which sheet opens |
-| `src/domain` | Money maths, bill schedules, categories, chart numbers and storage. No React here |
+| `src/domain` | Money maths, bill schedules, categories, chart numbers and storage. `commands.js` words each change for the server, `sync.js` applies its answers. The backend and the phone app use these files too. No React here |
 | `src/components` | Parts used on more than one screen: buttons, fields, sheets, rows, icons, charts |
 | `src/features` | One folder for each area: home, entry, activity, plan, bills, reports, profile, settings, preview |
 | `src/styles` | `themes` for colours, `base` for type and movement, `components` for shared parts, `screens` for one screen each |
@@ -37,17 +32,16 @@ The layout changes at 700 px (two columns) and 960 px (the side rail replaces th
 
 ## Data
 
-Everything is saved in the browser, separately for the sample and your own ledger. Clearing site data removes both, so use **Profile → Backup** to keep a copy.
+The connected app uses Axios through Vite to access personal records in MongoDB. The demo stays in this browser. Use **Profile → Backup** to export or restore a ledger. Stop Vite and run `npm run dev:local` on the original host and port to access earlier browser-only data. No previous data is uploaded automatically.
 
-## Sample only, until there is a backend
+## Local features
 
-- **Accounts, sign-in, roles and passwords.** Profile and People show how they will work. Nothing is sent or checked.
 - **The assistant.** `#Preview/Home` runs on its own made-up ledger with written answers. It never reads or changes saved data, and everything in it is lost on reload.
 - **Category icons.** They come from a word list in `src/domain/categories.js`, on the device.
 
 ## Browser checks
 
-These need the app running and Playwright installed. Each check uses a fresh browser profile, so your own ledger is never touched.
+For the browser-local regression suite start `npm run dev:local` and have Playwright installed. For the connected app use `npm run e2e:dev` in Backend. Each check uses a fresh browser profile.
 
 ~~~powershell
 npm.cmd run test:browser

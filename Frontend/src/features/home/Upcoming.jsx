@@ -1,3 +1,4 @@
+import { occurrenceCommand, reviewCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { CardHead, DayStamp, Payday } from '../../components/cards.jsx'
@@ -52,7 +53,7 @@ function EmptyDay({ day }) {
         <button
           type="button"
           className="btn small"
-          onClick={() => save({ ...db, reviewed: { ...db.reviewed, [day]: true } }, 'Nothing spent that day.')}
+          onClick={() => save({ ...db, reviewed: { ...db.reviewed, [day]: true } }, 'Nothing spent that day.', reviewCommand(day))}
         >
           Nothing
         </button>
@@ -116,7 +117,7 @@ export function Upcoming({ current }) {
           <IconButton
             icon="close"
             label="Dismiss bill reminder"
-            onClick={() => save(amend(db, item, { dismissed: true }), 'Reminder dismissed.')}
+            onClick={() => save(amend(db, item, { dismissed: true }), 'Reminder dismissed.', occurrenceCommand(item, { dismissed: true }))}
           />
         </div>
       ))}

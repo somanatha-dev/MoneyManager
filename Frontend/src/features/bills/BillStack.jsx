@@ -1,3 +1,4 @@
+import { billCommand, occurrenceCommand } from '../../domain/commands.js'
 import { useRef } from 'react'
 import { useApp } from '../../app/context.js'
 import { IconButton } from '../../components/controls.jsx'
@@ -97,8 +98,8 @@ export function BillStack({ stack }) {
   const pay = (card) =>
     open('payment', { b: card.b, item: card.item || { b: card.b }, onPaid: () => fly(card, true) })
   const resume = (card) => open('resume', { b: card.live })
-  const skip = () => save(amend(db, item, { skip: true }), b.name + ' skipped once.') && fly(front)
-  const pause = () => save(retire(db, live, today, 'paused'), b.name + ' paused.') && fly(front)
+  const skip = async () => await save(amend(db, item, { skip: true }), b.name + ' skipped once.', occurrenceCommand(item, { skip: true })) && fly(front)
+  const pause = async () => await save(retire(db, live, today, 'paused'), b.name + ' paused.', billCommand(live, 'pause')) && fly(front)
 
   return (
     <div className="bill-stage">

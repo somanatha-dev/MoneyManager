@@ -1,0 +1,184 @@
+const { createHash, randomBytes, randomUUID } = require('node:crypto')
+const { z } = require('zod')
+const digest = (s) => createHash('sha256').update(s).digest()
+const token = () => randomBytes(32).toString('base64url')
+function fail(status, code, message) {
+  throw Object.assign(Error(message), { code, status, public: true })
+}
+function check(ok, message = 'Check the submitted fields.', status = 422, code = 'INVALID') {
+  if (!ok) fail(status, code, message)
+}
+const conflict = () => fail(412, 'STALE', 'This changed on another device. Review your draft and retry.')
+function revision(req) {
+  const v = req.get('if-match')
+  if (!v) fail(428, 'REVISION_REQUIRED', 'Reload before saving.')
+  check(/^"\d{1,12}"$/.test(v), 'Invalid revision.')
+  return Number(v.slice(1, -1))
+}
+function send(req, data, meta = {}, status = 200) {
+  const res = req.res
+  if (meta.revision != null) res.set('ETag', '"' + meta.revision + '"')
+  return res.status(status).json({ data, meta: { ...meta, requestId: req.requestId, asOf: req.now } })
+}
+function errors(err, req, res, next) {
+  if (res.headersSent) return next(err)
+  const validation = err instanceof z.ZodError
+  const duplicate = err.code === 11000
+  const body = err.type === 'entity.parse.failed' || err instanceof URIError
+  const status = err.public
+    ? err.status
+    : validation
+      ? 422
+      : duplicate
+        ? 409
+        : err.status === 413
+          ? 413
+          : body
+            ? 400
+            : err.name?.startsWith('Mongo')
+              ? 503
+              : 500
+  const code = err.public
+    ? err.code
+    : { 400: 'MALFORMED', 409: 'CONFLICT', 413: 'TOO_LARGE', 422: 'INVALID', 503: 'UNAVAILABLE' }[status] ||
+      'INTERNAL'
+  const message = err.public
+    ? err.message
+    : {
+        400: 'Invalid request.',
+        409: 'This record already exists.',
+        413: 'File too large.',
+        422: 'Check the submitted fields.',
+        503: 'Database unavailable. Try again.',
+      }[status] || 'Could not complete the request.'
+  if (status >= 500 && !err.public) console.error(req.requestId, err.name, err.code || '')
+  const fields = validation ? err.issues.slice(0, 12).map((i) => i.path.join('.')) : undefined
+  res
+    .status(status)
+    .json({ error: { code, message, fields, requestId: req.requestId, retryable: status >= 500 } })
+}
+function cookie(req, name) {
+  return req
+    .get('cookie')
+    ?.split(/;\s*/)
+    .find((x) => x.startsWith(name + '='))
+    ?.slice(name.length + 1)
+}
+const minute = 60000,
+  dayLong = 86400000
+/**
+ * How long a session lasts without use, and at most. A browser may be shared. A phone has its own lock and
+ * keeps its key in the system's secure storage, so it stays signed in like other money apps.
+ */
+const lifetimes = {
+  web: { idle: 30 * minute, most: 7 * dayLong },
+  native: { idle: 30 * dayLong, most: 180 * dayLong },
+}
+function policies(store, config) {
+  const opts = {
+    sameSite: 'strict',
+    secure: config.origin.startsWith('https:'),
+    httpOnly: true,
+    path: '/',
+  }
+  function csrf(req, res) {
+    const prior = cookie(req, 'mm_csrf')
+    const nonce = /^[a-zA-Z0-9_-]{43}$/.test(prior || '') ? prior : token()
+    res.cookie('mm_csrf', nonce, opts)
+    send(req, { csrf: nonce })
+  }
+  function guard(req, res, next) {
+    const auth = req.get('authorization')
+    req.native =
+      !req.get('origin') &&
+      !req.get('sec-fetch-site') &&
+      !req.get('cookie') &&
+      (auth?.startsWith('Bearer ') || req.get('x-client') === 'native')
+    if (!['GET', 'HEAD'].includes(req.method) && !req.native) {
+      const nonce = cookie(req, 'mm_csrf')
+      const origin = req.get('origin')
+      const trusted = origin === config.origin || config.devOrigins?.includes(origin)
+      check(
+        trusted && nonce && nonce === req.get('x-csrf-token'),
+        'Refresh this page and try again.',
+        403,
+        'CSRF'
+      )
+      check(
+        req.is('application/json') || !Number(req.get('content-length')),
+        'JSON required.',
+        415,
+        'MEDIA_TYPE'
+      )
+    }
+    next()
+  }
+  /** The session, its owner and the head of their ledger, in one trip to the database. */
+  async function open(raw, channel) {
+    const now = Date.now()
+    const [session] = await store.sessions.aggregate([
+      {
+        $match: {
+          _id: digest(raw),
+          channel,
+          expires: { $gt: new Date(now) },
+          created: { $gt: new Date(now - lifetimes[channel].most) },
+        },
+      },
+      {
+        $lookup: {
+          from: store.users.collection.name,
+          localField: 'user',
+          foreignField: '_id',
+          pipeline: [{ $project: { password: 0 } }],
+          as: 'owner',
+        },
+      },
+      {
+        $lookup: {
+          from: store.ledgers.collection.name,
+          localField: 'user',
+          foreignField: 'owner',
+          pipeline: [{ $match: { state: 'active' } }],
+          as: 'ledger',
+        },
+      },
+    ])
+    const me = session?.owner[0]
+    return me?.on && !me.invited && me.epoch === session.epoch
+      ? { session, me, ledger: session.ledger[0] }
+      : {}
+  }
+  async function authenticated(req, res, next) {
+    const channel = req.native ? 'native' : 'web'
+    const raw = req.native ? req.get('authorization')?.slice(7) : cookie(req, 'mm_sid')
+    const { session, me, ledger } = raw ? await open(raw, channel) : {}
+    if (!me || (req.get('x-account') && req.get('x-account') !== String(me._id)))
+      fail(401, 'AUTH_REQUIRED', 'Please sign in again.')
+    // A browser asks for news by itself, so that alone does not keep it signed in.
+    const { idle } = lifetimes[channel]
+    const left = session.expires.getTime() - Date.now()
+    if (left < idle / 2 && (req.native || req.path !== '/ledger/changes'))
+      await store.sessions.updateOne({ _id: session._id }, { $set: { expires: new Date(Date.now() + idle) } })
+    Object.assign(req, { me, session, ledger })
+    next()
+  }
+  function admin(req, res, next) {
+    if (req.me.role !== 'Admin') fail(403, 'ADMIN_ONLY', 'Administrator access required.')
+    next()
+  }
+  return { opts, guard, csrf, authenticated, admin }
+}
+module.exports = {
+  randomUUID,
+  token,
+  digest,
+  fail,
+  check,
+  conflict,
+  revision,
+  send,
+  errors,
+  lifetimes,
+  policies,
+}

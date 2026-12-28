@@ -68,7 +68,7 @@ const keys = [
   ['T', 'Theme'],
 ]
 export function HomeFoot() {
-  const { open, assist } = useApp()
+  const { open, assist, online } = useApp()
   return (
     <footer className="home-foot">
       <div className="keys">
@@ -81,7 +81,7 @@ export function HomeFoot() {
       </div>
       <span className="note">
         <Icon name="lock" size={15} />
-        {assist ? 'Sample only. Clears when you reload.' : 'Saved on this device.'}
+        {assist ? 'Sample only. Clears when you reload.' : online ? 'Saved to your account.' : 'Saved on this device.'}
       </span>
       <button type="button" className="text-button" onClick={() => open('custom')}>
         <Icon name="sliders" size={18} />

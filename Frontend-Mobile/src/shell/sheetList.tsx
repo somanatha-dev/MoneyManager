@@ -1,0 +1,78 @@
+import type { ReactNode } from 'react'
+import { ChoiceSheet } from '@/components/pickers/ChoiceSheet'
+import { DateSheet } from '@/components/pickers/DateSheet'
+import { MonthSheet } from '@/components/pickers/MonthSheet'
+import { TimeSheet } from '@/components/pickers/TimeSheet'
+import { Filters } from '@/features/activity/Filters'
+import { Review } from '@/features/activity/Review'
+import { Search } from '@/features/activity/Search'
+import { AddBill } from '@/features/bills/AddBill'
+import { BillSheet } from '@/features/bills/BillSheet'
+import { Categories, CategoryForm } from '@/features/entry/Categories'
+import { CategorySheet } from '@/features/entry/CategorySheet'
+import { Entry } from '@/features/entry/Entry'
+import { Loan } from '@/features/plan/Borrowing'
+import { PlanForm } from '@/features/plan/PlanForm'
+import { ConfirmMe } from '@/features/profile/ConfirmMe'
+import { CreateAccount } from '@/features/profile/CreateAccount'
+import { EditMe } from '@/features/profile/EditMe'
+import { PasswordForm } from '@/features/profile/PasswordForm'
+import { PersonSheet } from '@/features/profile/PersonSheet'
+import { SignOut } from '@/features/profile/SignOut'
+import { AllowanceDetail, CashDetail, DayList, DebtDetail, EntryList, PriorityDetail } from '@/features/reports/details'
+import { Backup } from '@/features/settings/Backup'
+import { HomeLayout } from '@/features/settings/HomeLayout'
+import { Reminder } from '@/features/settings/Reminder'
+import { ShowAmounts } from '@/features/settings/ShowAmounts'
+import { Start } from '@/features/settings/Start'
+import type { AppState } from '@/state/app'
+import type { AnySheet, SheetKind, SheetOf } from '@/state/sheets'
+
+/** What each kind of sheet shows. */
+const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNode } = {
+  addBill: (options) => <AddBill {...options} />,
+  backup: () => <Backup />,
+  begin: () => <Start />,
+  bill: (sheet) => <BillSheet sheet={sheet} />,
+  breakdown: ({ kind, ...options }) => <EntryList {...options} />,
+  budget: (options) => <PlanForm {...options} />,
+  budgetDetail: () => <AllowanceDetail />,
+  cash: (options) => <CashDetail {...options} />,
+  categories: () => <Categories />,
+  category: (options) => <CategoryForm {...options} />,
+  chooseCategory: (options) => <CategorySheet {...options} />,
+  choice: (options) => <ChoiceSheet {...options} />,
+  confirm: (options) => <ConfirmMe {...options} />,
+  custom: () => <HomeLayout />,
+  date: (options) => <DateSheet {...options} />,
+  dayList: (options) => <DayList {...options} />,
+  debt: () => <DebtDetail />,
+  editBill: (sheet) => <BillSheet sheet={sheet} />,
+  entry: (options) => <Entry {...options} />,
+  filters: () => <Filters />,
+  invite: () => <CreateAccount />,
+  list: ({ kind, ...options }) => <EntryList {...options} />,
+  loan: (options) => <Loan {...options} />,
+  me: () => <EditMe />,
+  month: (options) => <MonthSheet {...options} />,
+  opening: (options) => <PlanForm {...options} />,
+  password: () => <PasswordForm />,
+  payment: (sheet) => <BillSheet sheet={sheet} />,
+  person: (options) => <PersonSheet {...options} />,
+  preview: (options, { assist }) => assist?.sheet(options),
+  priority: (options) => <PriorityDetail {...options} />,
+  reminder: () => <Reminder />,
+  resume: (sheet) => <BillSheet sheet={sheet} />,
+  reveal: (options) => <ShowAmounts {...options} />,
+  review: (options) => <Review {...options} />,
+  salary: (options) => <PlanForm {...options} />,
+  search: () => <Search />,
+  setup: (options) => <PlanForm {...options} />,
+  signOut: () => <SignOut />,
+  time: (options) => <TimeSheet {...options} />,
+}
+
+export function renderSheet(sheet: AnySheet, app: AppState) {
+  const show = sheets[sheet.kind] as (sheet: AnySheet, app: AppState) => ReactNode
+  return show(sheet, app)
+}

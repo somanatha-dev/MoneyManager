@@ -1,3 +1,4 @@
+import { entryCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { CardHead } from '../../components/cards.jsx'
 import { SplitBar } from '../../components/charts/parts.jsx'
@@ -215,7 +216,7 @@ function OtherMoney() {
       ...{ note: 'Monthly salary', date: cutoff, time },
     }
     try {
-      save(changeEntry(db, row), `Salary added, ${fmt(row.amount)}`)
+      save(changeEntry(db, row), `Salary added, ${fmt(row.amount)}`, entryCommand(row))
     } catch {
       manual()
     }

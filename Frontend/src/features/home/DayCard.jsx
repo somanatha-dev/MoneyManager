@@ -1,3 +1,4 @@
+import { reviewCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { CardHead } from '../../components/cards.jsx'
 import { Entries } from '../../components/entries.jsx'
@@ -39,7 +40,8 @@ export function DayCard({ limit = 5 }) {
           onClick={() =>
             save(
               { ...db, reviewed: { ...db.reviewed, [date]: true } },
-              rows.length ? 'Day checked.' : 'Nothing spent that day.'
+              rows.length ? 'Day checked.' : 'Nothing spent that day.',
+              reviewCommand(date),
             )
           }
         >

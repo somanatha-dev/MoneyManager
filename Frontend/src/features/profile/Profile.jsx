@@ -1,3 +1,4 @@
+import { reminderCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { CardHead, Standout, Strip } from '../../components/cards.jsx'
 import { IconButton, Switch } from '../../components/controls.jsx'
@@ -173,7 +174,8 @@ function Setup() {
           on={db.enabled}
           label="Nightly review"
           change={() =>
-            save({ ...db, enabled: !db.enabled }, 'Nightly review is ' + (db.enabled ? 'off.' : 'on.'))
+            save({ ...db, enabled: !db.enabled }, 'Nightly review is ' + (db.enabled ? 'off.' : 'on.'),
+              reminderCommand({ ...db, enabled: !db.enabled }))
           }
         />
       </Setting>
@@ -184,7 +186,7 @@ function Setup() {
 }
 
 function Account() {
-  const { demo, assist, begin, open, resetDemo, switchProfile } = useApp()
+  const { online, demo, assist, begin, open, resetDemo, switchProfile } = useApp()
   return (
     <section className="card">
       <h2 className="heading">Signing in</h2>
@@ -193,7 +195,7 @@ function Account() {
         <Setting
           icon="user"
           name={demo ? 'Demo workspace' : 'Your workspace'}
-          text={demo ? 'Sample data only' : 'Saved on this device'}
+          text={demo ? 'Sample data only' : online ? 'Private account' : 'Saved on this device'}
           onClick={demo ? begin : () => switchProfile('demo')}
         >
           <button type="button" className="btn soft small" onClick={demo ? begin : () => switchProfile('demo')}>

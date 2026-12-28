@@ -1,18 +1,33 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import 'expo-sqlite/localStorage/install'
+import { DMSans_400Regular } from '@expo-google-fonts/dm-sans/400Regular'
+import { DMSans_500Medium } from '@expo-google-fonts/dm-sans/500Medium'
+import { DMSans_600SemiBold } from '@expo-google-fonts/dm-sans/600SemiBold'
+import { Manrope_600SemiBold } from '@expo-google-fonts/manrope/600SemiBold'
+import { useFonts } from 'expo-font'
+import { Stack } from 'expo-router'
+import * as SplashScreen from 'expo-splash-screen'
+import { useEffect } from 'react'
+import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { ThemeReveal } from '@/shell/ThemeReveal'
+import { SavedApp } from '@/state/SavedApp'
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
+SplashScreen.preventAutoHideAsync()
 
-SplashScreen.preventAutoHideAsync();
+export const unstable_settings = { anchor: '(tabs)' }
 
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+export default function RootLayout() {
+  const [loaded, failed] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, Manrope_600SemiBold })
+  const ready = loaded || !!failed
+  useEffect(() => {
+    if (ready) SplashScreen.hideAsync()
+  }, [ready])
+  if (!ready) return null
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
-    </ThemeProvider>
-  );
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <SavedApp>
+        <Stack screenOptions={{ headerShown: false }} />
+      </SavedApp>
+      <ThemeReveal />
+    </GestureHandlerRootView>
+  )
 }

@@ -22,7 +22,9 @@ function CopyButton({ text, label: name, className = 'btn small' }) {
   const [copied, setCopied] = useState(null)
   async function copy() {
     try {
-      await navigator.clipboard.writeText(text)
+      const value = typeof text === 'function' ? await text() : text
+      if (!value) return
+      await navigator.clipboard.writeText(value)
       setCopied(true)
     } catch {
       setCopied(false)
@@ -38,7 +40,7 @@ function CopyButton({ text, label: name, className = 'btn small' }) {
 
 function Ready({ person }) {
   const { close } = useApp()
-  const link = inviteLink(person)
+  const link = person.link || inviteLink(person)
   return (
     <div className="ready">
       <span className="ready-face pop">
@@ -72,12 +74,20 @@ export function CreateAccount({ back }) {
     setDraft({ ...draft, ...patch })
     setMessage('')
   }
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     if (!draft.name.trim()) return setMessage('Enter their name.')
     if (!validEmail(draft.email)) return setMessage('Enter an email like name@example.com.')
     if (accounts.people.some((person) => person.email.toLowerCase() === draft.email.trim().toLowerCase()))
       return setMessage('Someone already uses that email.')
+    if (accounts.online) {
+      try {
+        setCreated(await accounts.invite(draft))
+      } catch (e) {
+        setMessage(e.message)
+      }
+      return
+    }
     const person = createPerson(accounts.people, uid(), draft)
     accounts.update({ people: [...accounts.people, person] })
     setCreated(person)
@@ -118,7 +128,9 @@ export function CreateAccount({ back }) {
 
 export function PersonSheet({ modal, back }) {
   const { accounts } = useApp()
+  const { error } = useApp()
   const toggle = useAccess()
+  const [sent, setSent] = useState(false)
   const person = accounts.people.find((item) => item.id === modal.id)
   if (!person)
     return (
@@ -127,8 +139,9 @@ export function PersonSheet({ modal, back }) {
       </Dialog>
     )
   const name = firstName(person.name)
-  const setRole = (role) =>
-    accounts.update({ people: accounts.people.map((item) => (item.id === person.id ? { ...item, role } : item)) })
+  const setRole = (role) => accounts.online
+    ? accounts.manage(person, 'role', { role })
+    : accounts.update({ people: accounts.people.map((item) => (item.id === person.id ? { ...item, role } : item)) })
   return (
     <Dialog
       title={person.name}
@@ -163,9 +176,16 @@ export function PersonSheet({ modal, back }) {
               <strong>New sign-in link</strong>
               <small>If {name} forgets the password</small>
             </span>
-            <CopyButton text={inviteLink(person)} label="Copy" />
+            {!accounts.online ? <CopyButton text={inviteLink(person)} label="Copy" /> : person.invited ? (
+              <CopyButton text={async () => (await accounts.manage(person, 'invitations'))?.link} label="Copy" />
+            ) : (
+              <button className="btn small" type="button" onClick={async () => {
+                if (await accounts.manage(person, 'recovery')) setSent(true)
+              }}>{sent ? 'Sent' : 'Send'}</button>
+            )}
           </div>
         </div>
+        <FormError>{error}</FormError>
         <Segments label="Role" values={roles} value={person.role} select={setRole} />
         <p>An admin can also create accounts. Neither can see another person’s money.</p>
       </div>
@@ -181,11 +201,17 @@ export function EditMe() {
     setDraft({ ...draft, ...patch })
     setMessage('')
   }
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     if (!draft.name.trim()) return setMessage('Enter your name.')
     if (!validEmail(draft.email)) return setMessage('Enter an email like name@example.com.')
-    accounts.update({ me: { ...draft, name: draft.name.trim(), email: draft.email.trim(), phone: draft.phone.trim() } })
+    if (accounts.online) {
+      try {
+        if (!await accounts.edit(draft)) return
+      } catch (e) {
+        return setMessage(e.message)
+      }
+    } else accounts.update({ me: { ...draft, name: draft.name.trim(), email: draft.email.trim(), phone: draft.phone.trim() } })
     setToast({ message: 'Your details are saved.' })
     close()
   }
@@ -213,24 +239,40 @@ export function EditMe() {
 const strengthNames = ['Too short', 'Good. Longer is stronger.', 'Strong', 'Very strong']
 const strength = (text) => (text.length < 8 ? 0 : text.length < 12 ? 1 : text.length < 16 ? 2 : 3)
 
-// The finished screen for a feature that needs a server. What is typed here is never stored.
+// The connected form reuses the password field to confirm the current credential.
 export function PasswordForm() {
-  const { close, setToast } = useApp()
+  const { accounts, close, setToast } = useApp()
+  const [next, setNext] = useState('')
+  const [message, setMessage] = useState('')
   const [text, setText] = useState('')
   const [shown, show] = useState(false)
   const level = strength(text)
   return (
     <form
       className="form"
-      onSubmit={(event) => {
+      onSubmit={async (event) => {
         event.preventDefault()
         if (!level) return
+        if (accounts.online) {
+          if (!next) {
+            setNext(text)
+            setText('')
+            show(false)
+            return
+          }
+          try {
+            await accounts.password(next, text)
+          } catch (e) {
+            setMessage(e.message)
+          }
+          return
+        }
         setToast({ message: 'Sample only. No password was saved.' })
         close()
       }}
     >
       <div className="password-field">
-        <Field label="New password">
+        <Field label={next ? 'Current password' : 'New password'}>
           <input
             data-focus=""
             type={shown ? 'text' : 'password'}
@@ -251,10 +293,10 @@ export function PasswordForm() {
       <p role="status">{text ? strengthNames[level] : 'Use 8 letters or more.'}</p>
       <p className="note">
         <Icon name="info" size={18} />
-        Accounts are a sample for now, so this is not saved anywhere.
+        {accounts.online ? (message || 'Confirm your current password to sign out of all devices.') : 'Accounts are a sample for now, so this is not saved anywhere.'}
       </p>
       <button className="btn primary large" disabled={!level}>
-        Change password
+        {accounts.online && !next ? 'Continue' : 'Change password'}
       </button>
     </form>
   )

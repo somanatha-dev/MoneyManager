@@ -1,3 +1,4 @@
+import { billCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { DayStamp, Payday } from '../../components/cards.jsx'
@@ -146,7 +147,7 @@ function Schedules({ match }) {
           on={active}
           label={b.name + ' schedule'}
           change={() =>
-            active ? save(retire(db, b, today, 'paused'), b.name + ' paused.') : open('resume', { b })
+            active ? save(retire(db, b, today, 'paused'), b.name + ' paused.', billCommand(b, 'pause')) : open('resume', { b })
           }
         />
       </div>

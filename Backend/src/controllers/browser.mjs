@@ -1,0 +1,302 @@
+import assert from 'node:assert/strict'
+import { createRequire } from 'node:module'
+import { randomUUID } from 'node:crypto'
+import { readFileSync } from 'node:fs'
+import { fileURLToPath, pathToFileURL } from 'node:url'
+import { startTest } from '../db/testStore.js'
+import { sample } from '../../../Frontend/src/domain/model.js'
+import { demoBills } from '../../../Frontend/src/domain/bills.js'
+const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
+const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
+const { config, secret, close } = await startTest()
+let vite
+async function devServer() {
+  const root = new URL('../../../Frontend/', import.meta.url)
+  const { createServer } = await import(pathToFileURL(createRequire(root).resolve('vite')))
+  // Both servers use ephemeral ports and the same disposable database as the built-app checks.
+  const proxy = { '/api/': config.origin, '/account/': config.origin }
+  vite = await createServer({ root: fileURLToPath(root), server: { port: 0, proxy } })
+  await vite.listen()
+  config.origin = 'http://127.0.0.1:' + vite.httpServer.address().port
+}
+let origin = config.origin
+const password = randomUUID()
+const email = 'admin@example.test'
+const errors = []
+async function page(phone = false) {
+  const context = await browser.newContext({
+    viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
+    hasTouch: phone,
+    reducedMotion: 'reduce',
+  })
+  const p = await context.newPage()
+  p.setDefaultTimeout(12000)
+  await p.route('**/*', (r) =>
+    r
+      .request()
+      .url()
+      .startsWith(origin + '/') || r.request().url().startsWith('blob:')
+      ? r.continue()
+      : r.abort()
+  )
+  p.on('pageerror', (e) => {
+    errors.push(e.message)
+    console.error(e.message)
+  })
+  p.on('response', async (r) => {
+    if (r.status() >= 400 && r.url().includes('/api/'))
+      console.log('API', r.status(), new URL(r.url()).pathname)
+  })
+  return p
+}
+const p = await page()
+const d = () => p.locator('dialog[open]').last()
+const click = (name, root = p) =>
+  root
+    .getByRole('button', { name, exact: typeof name === 'string' })
+    .filter({ visible: true })
+    .first()
+    .click()
+const tap = (name) => click(name, d())
+const fill = (name, value) => d().getByLabel(name, { exact: true }).fill(value)
+const closed = () => p.locator('dialog[open]').waitFor({ state: 'hidden' })
+const see = (text) => p.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor()
+const stored = (tab) => tab.request.get(origin + '/api/v1/ledger/changes?since=')
+const snapshot = async (tab = p) => (await (await stored(tab)).json()).data.ledger
+async function visit(name) {
+  await p.goto(origin + '/?test=' + randomUUID() + '#' + name)
+  await p.locator('.app[data-page="' + name + '"]').waitFor()
+}
+async function login(tab = p, address = email) {
+  await tab.goto(origin + '/account/login')
+  await tab.getByLabel('Email').fill(address)
+  await tab.getByLabel('Password', { exact: true }).fill(password)
+  await click('Sign in', tab)
+  await tab.locator('.app').waitFor()
+}
+try {
+  if (process.argv.includes('--vite')) {
+    await devServer()
+    origin = config.origin
+  }
+  const demo = await page()
+  const requests = []
+  demo.on('request', (r) => {
+    if (r.url().includes('/api/')) requests.push(r.url())
+  })
+  await demo.goto(origin + '/demo')
+  const quick = demo.getByLabel('Add an expense on one line')
+  await quick.fill('18 snack')
+  await quick.press('Enter')
+  await demo.waitForFunction(
+    () => JSON.parse(localStorage.getItem('moneymanager:salary:1:demo'))?.rows.at(-1)?.amount === 1800
+  )
+  assert.deepEqual(requests, [])
+  await demo.context().close()
+  console.log('PASS hosted demo stays browser-local')
+  await p.goto(origin + '/account/setup#' + secret)
+  await p.getByLabel('Your name').fill('Test owner')
+  await p.getByLabel('Email').fill(email)
+  await p.getByLabel('Password', { exact: true }).fill(password)
+  await click('Create account')
+  await p.waitForURL('**/account/login?ready')
+  await login()
+  await fill('Monthly salary', '50000')
+  await fill('Monthly spending limit', '25000')
+  await tap('Start')
+  await closed()
+  assert.equal((await snapshot()).rates[0].salary, 5000000)
+  console.log('PASS enrollment login and setup')
+  await click('Add an entry')
+  await fill('Amount', '9.50')
+  await d().locator('.top-categories button').first().click()
+  await tap('Save and add another')
+  await d().locator('.receipt').getByText('₹9.50').waitFor()
+  await fill('Amount', '120')
+  await d().locator('.top-categories button').first().click()
+  await tap('Save')
+  await closed()
+  assert.equal((await snapshot()).rows.length, 2)
+  const line = p.getByLabel('Add an expense on one line')
+  await line.fill('1,250 cricket bat')
+  await line.press('Enter')
+  await see('Cricket bat, ₹1,250')
+  assert.equal((await snapshot()).rows.at(-1).amount, 125000)
+  await click('Undo')
+  await see('Change undone.')
+  assert.equal((await snapshot()).rows.length, 2)
+  await p.reload()
+  await p.locator('.app').waitFor()
+  assert.equal(await p.evaluate(() => localStorage.getItem('moneymanager:salary:1:personal')), null)
+  console.log('PASS Save + next, quick entry, Undo and reload')
+  await visit('Profile')
+  await click('Edit')
+  await fill('Name', 'Test User')
+  await tap('Save')
+  await closed()
+  await see('Test User')
+  await click(/^Home page/)
+  await p.route('**/api/v1/me/preferences', (r) => r.abort())
+  await tap('Priority')
+  await tap('Save')
+  await see('Could not connect')
+  assert.equal(await d().count(), 1)
+  await p.unroute('**/api/v1/me/preferences')
+  await tap('Save')
+  await closed()
+  const layout = await p.request.get(origin + '/api/v1/me/preferences')
+  assert.equal((await layout.json()).data.chart, 'Priority')
+  console.log('PASS Home preferences survive an interrupted save')
+  await click(/^Backup/)
+  const [download] = await Promise.all([p.waitForEvent('download'), tap(/^Save a file/)])
+  assert.equal(JSON.parse(readFileSync(await download.path(), 'utf8')).ledger.rows.length, 2)
+  await d()
+    .locator('input[type=file]')
+    .setInputFiles({
+      name: 'fixture.json',
+      mimeType: 'application/json',
+      buffer: Buffer.from(JSON.stringify({ ...sample(), bills: demoBills() })),
+    })
+  await tap('Replace')
+  await closed()
+  await visit('Home')
+  await see('₹800')
+  console.log('PASS profile, download and validated import')
+  await visit('Plan')
+  await click('Salary')
+  await fill('Monthly salary', '61,000.50')
+  await tap('Save')
+  await closed()
+  assert.equal((await snapshot()).rates.at(-1).salary, 6100050)
+  await visit('Bills')
+  await click('Mark as paid')
+  await tap('Mark ₹799 as paid')
+  await closed()
+  assert.equal((await snapshot()).rows.at(-1).bill.due, '2026-12-29')
+  await click('Undo')
+  await see('Change undone.')
+  await click('Mark as paid')
+  await tap('I already added this expense')
+  await d().locator('.link-list button').first().click()
+  const count = (await snapshot()).rows.length
+  await tap('Link this expense')
+  await closed()
+  const linked = await snapshot()
+  assert.equal(linked.rows.length, count)
+  assert.equal(linked.rows.filter((x) => x.bill).length, 1)
+  await click('Undo')
+  await see('Change undone.')
+  await click('Skip once')
+  await see('skipped once')
+  await click('Undo')
+  await see('Change undone.')
+  await click('Pause')
+  await see('paused.')
+  await click('Undo')
+  await see('Change undone.')
+  await click('Add a bill')
+  await fill('Name', 'Gym')
+  await fill('Bill amount', '1500')
+  await d().getByLabel('First due').fill('2027-01-31')
+  await tap('Add bill')
+  await closed()
+  assert.equal((await snapshot()).bills.at(-1).name, 'Gym')
+  await visit('Reports')
+  await click('Week', p.locator('.report-spending .strip'))
+  await visit('Activity')
+  await click(/Ice cream/, p.locator('.activity-list'))
+  await fill('Amount', '250')
+  await tap('Save')
+  await closed()
+  assert.equal((await snapshot()).rows.find((r) => r.note === 'Ice cream').amount, 25000)
+  await click('Undo')
+  await see('Change undone.')
+  await visit('Plan')
+  await click('Record a repayment')
+  await fill('Amount', '500')
+  await tap('Save')
+  await closed()
+  assert.equal((await snapshot()).rows.at(-1).type, 'repay')
+  await visit('Home')
+  await click('Add an entry')
+  await fill('Amount', '546.36')
+  await d().locator('.top-categories button').first().click()
+  await p.route('**/api/v1/entries', (r) => r.abort())
+  await tap('Save')
+  await see('Could not connect')
+  assert.equal(await d().getByLabel('Amount', { exact: true }).inputValue(), '546.36')
+  await p.unroute('**/api/v1/entries')
+  await tap('Save')
+  await closed()
+  assert.equal((await snapshot()).rows.filter((r) => r.amount === 54636).length, 1)
+  console.log('PASS edit, repayment and offline draft retry')
+  console.log('PASS plan, bills, link, report and activity')
+  await visit('People')
+  await click('Create account')
+  await fill('Name', 'Test Member')
+  await fill('Email', 'member@example.test')
+  await tap('Create account')
+  await see('account is ready')
+  const link = await d().locator('.link-field span').innerText()
+  assert.ok(link.startsWith(origin + '/account/invite#'))
+  await tap('Done')
+  await closed()
+  const member = await page()
+  await member.goto(link)
+  await member.getByLabel('Password', { exact: true }).fill(password)
+  await click('Accept invitation', member)
+  await member.waitForURL('**/account/login?ready')
+  await login(member, 'member@example.test')
+  const setup = member.locator('dialog[open]').last()
+  await setup.getByLabel('Monthly salary', { exact: true }).fill('25000')
+  await setup.getByLabel('Monthly spending limit', { exact: true }).fill('10000')
+  await click('Start', setup)
+  await setup.waitFor({ state: 'hidden' })
+  await member.goto(origin + '/?member#People')
+  await member.locator('.app[data-page="Profile"]').waitFor()
+  assert.equal((await member.request.get(origin + '/api/v1/admin/people')).status(), 403)
+  assert.deepEqual((await snapshot(member)).rows, [])
+  await visit('People')
+  const access = p.getByRole('switch', { name: 'Test Member can sign in' })
+  await access.click()
+  await click('Undo')
+  await p.locator('[role=switch][aria-checked=true]').first().waitFor()
+  assert.equal((await stored(member)).status(), 401)
+  console.log('PASS invite, member permissions and revoked session after access Undo')
+  await visit('Home')
+  const phone = await page(true)
+  await login(phone)
+  await click('Add an entry', phone)
+  const sheet = phone.locator('dialog[open]').last()
+  await sheet.locator('.top-categories button').first().click()
+  for (const k of ['1', '2', '1']) await click(k, sheet)
+  await phone.locator('.key.save').click()
+  await phone.locator('dialog[open]').waitFor({ state: 'hidden' })
+  assert.equal((await snapshot()).rows.at(-1).amount, 12100)
+  // This page has not seen the phone's entry yet. Its own goes after it, and then it shows both.
+  await line.fill('75 tea')
+  await line.press('Enter')
+  await see('Tea, ₹75')
+  assert.deepEqual(
+    (await snapshot()).rows.slice(-2).map((r) => r.amount),
+    [12100, 7500]
+  )
+  await visit('Profile')
+  await click('Sign out')
+  await p.waitForURL('**/account/login')
+  assert.equal((await stored(p)).status(), 401)
+  assert.equal((await stored(phone)).status(), 200)
+  assert.deepEqual(errors, [])
+  console.log('PASS admin, access Undo, phone sync and sign-out')
+} catch (e) {
+  console.error(
+    'Connected UI failure',
+    e.message.slice(0, 280),
+    (await p.locator('body').innerText()).replace(/#.*/g, '').slice(-260)
+  )
+  process.exitCode = 1
+} finally {
+  await browser.close()
+  await vite?.close()
+  await close()
+}

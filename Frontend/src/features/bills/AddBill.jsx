@@ -1,3 +1,4 @@
+import { addBillCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Dialog } from '../../components/Dialog.jsx'
@@ -44,7 +45,7 @@ export function AddBill({ modal, back }) {
   }
   const dates = refill ? [] : [0, 1, 2].map((i) => slot(b, i)).filter(Boolean)
 
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     const amount = parseAmount(value)
     if (!b.name.trim()) return setMessage('Give the bill a name.')
@@ -59,7 +60,7 @@ export function AddBill({ modal, back }) {
       lead: refill ? null : b.lead,
     }
     if (onReview) return onReview(clean)
-    if (save({ ...db, bills: [...db.bills, clean] }, clean.name + ' added.')) close(99)
+    if (await save({ ...db, bills: [...db.bills, clean] }, clean.name + ' added.', addBillCommand(clean))) close(99)
   }
 
   return (

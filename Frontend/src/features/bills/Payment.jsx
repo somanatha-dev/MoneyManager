@@ -1,3 +1,4 @@
+import { billCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Dialog } from '../../components/Dialog.jsx'
@@ -67,14 +68,19 @@ export function Payment({ b, item, back, onPaid }) {
     setMessage('')
     setSeparate(false)
   }
-  function submit(event) {
+  async function submit(event) {
     event.preventDefault()
     if (linking && !linkId) return setMessage('Choose the expense first.')
     if (!linking && !amount) return setMessage('Enter what you paid.')
     if (!linking && matches.length && !separate) return setSeparate(true)
     try {
       const next = recordBill(db, item, { ...fields, time, date, amount }, today, linking ? linkId : null)
-      if (!save(next, b.name + (linking ? ' linked.' : refill ? ' refill recorded.' : ' marked as paid.'))) return
+      const command = billCommand(b, 'payments', {
+        original: item.original,
+        ...(linking ? { existingEntryId: linkId } : { ...fields, time, date, amount, separate }),
+      })
+      const message = b.name + (linking ? ' linked.' : refill ? ' refill recorded.' : ' marked as paid.')
+      if (!await save(next, message, command)) return
       close(back ? 99 : 1)
       onPaid?.()
     } catch (failure) {

@@ -1,3 +1,4 @@
+import { deleteEntryCommand, entryCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { withCategory } from '../../domain/categories.js'
@@ -91,7 +92,7 @@ export function useEntry(modal) {
     }
   }
 
-  function submit(another = false) {
+  async function submit(another = false) {
     const missing = check()
     if (missing) return setProblem(missing)
     const row = toRow(editing ? record.id : uid())
@@ -107,7 +108,12 @@ export function useEntry(modal) {
     try {
       const saved = `${isExpense ? draft.category.name : names[row.type]}, ${fmt(amount)}`
       const next = changeEntry(isExpense ? withCategory(db, draft.category) : db, row)
-      if (!save(next, editing ? 'Updated. ' + saved : saved)) return
+      const command = entryCommand(row, {
+        edit: editing,
+        allowDuplicate: duplicate,
+        category: isExpense && !db.cats.some(c => c.id === row.cat) ? draft.category : null,
+      })
+      if (!await save(next, editing ? 'Updated. ' + saved : saved, command)) return
       if (!another) return close()
       clearPrompts()
       setDraft({ ...draft, value: '', note: '', category: null, level: 1, levelChosen: false, fixed: false })
@@ -117,9 +123,9 @@ export function useEntry(modal) {
     }
   }
 
-  function remove() {
+  async function remove() {
     try {
-      if (save(changeEntry(db, record, true), 'Entry deleted.')) close()
+      if (await save(changeEntry(db, record, true), 'Entry deleted.', deleteEntryCommand(record.id))) close()
     } catch (failure) {
       setProblem({ text: failure.message })
     }
