@@ -29,7 +29,7 @@ npm.cmd run fast
 
 ## Build it for other people
 
-[Putting MoneyManager online](../DEPLOY.md) has every step. `app.json` holds the name, icons and permissions, `eas.json` the kinds of build and the server's address, and `app.config.js` stops a build that could not reach a server over https.
+[Putting MoneyManager online](../DEPLOY.md) has every step. `app.json` holds the name, icons and permissions, `eas.json` the kinds of build and the server's address, and `app.config.js` stops a build with any other address. `../.easignore` keeps everything else on this computer.
 
 ## Where things are
 
@@ -90,8 +90,10 @@ These stay on the phone and are never sent:
 | Setting | Purpose |
 | --- | --- |
 | `BACKEND_URL` | While developing: where the backend is, seen from this computer. The default is `http://127.0.0.1:4080` |
-| `EXPO_PUBLIC_API_URL` | For a finished app: the `https` address of the backend. It becomes part of the app, so never put a secret in a setting whose name starts with `EXPO_PUBLIC_` |
+| `EXPO_PUBLIC_API_URL` | For a finished app only: the `https` address of the backend, in `eas.json`. It becomes part of the app, so never put a secret in a setting whose name starts with `EXPO_PUBLIC_` |
+
+An app that was loaded from this computer, with `start` or with `fast`, always uses the backend on this computer, whatever is set. If that is not running, the app says that it is not connected. **Which records that backend uses is another matter:** `MONGODB_URI` in `Backend/.env` can be the same database as the real server's. Leave it empty there to try things out with a private one.
 
 ## Before publishing to a store
 
-Build with `EXPO_PUBLIC_API_URL` set. Add `android.package` and `ios.bundleIdentifier` to `app.json`. They cannot be changed after the first release. Keep `slug` as it is: Expo Go stores your saved data under that name.
+Add `ios.bundleIdentifier` to `app.json` for an iPhone. Like `android.package`, it cannot be changed after the first release. Keep `slug`, `owner` and `projectId` as they are: the key that signs the app and the data in Expo Go belong to them.

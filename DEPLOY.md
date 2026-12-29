@@ -45,19 +45,15 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 
 You need a free account at [expo.dev](https://expo.dev). For the stores you also need Google Play (paid once) or Apple's developer programme (paid every year).
 
-1. **Choose the app's permanent name**, such as `com.yourbrand.moneymanager`. It can never change after the first release. Put it in `Frontend-Mobile/app.json`: `"package"` inside `android` and `"bundleIdentifier"` inside `ios`.
-2. **Put the server's address** in `Frontend-Mobile/eas.json`, in `EXPO_PUBLIC_API_URL`, without a `/` at the end. A build stops if it is missing or not https.
-3. **Build a version to try.** From `Frontend-Mobile`:
-
-```powershell
-npx.cmd eas-cli@latest init
-```
+1. **The app's permanent name** on Android is `in.falconaut.moneymanager`, in `Frontend-Mobile/app.json`. It can never change after the first release. An iPhone app still needs a `"bundleIdentifier"` inside `ios`.
+2. **The server's address** is in `Frontend-Mobile/eas.json`, in `EXPO_PUBLIC_API_URL`, without a `/` at the end, and once more in `app.config.js`. A build stops if the two are not the same. If the server moves, change both.
+3. **Build a version to try.** The app belongs to the Expo project in `app.json`. From `Frontend-Mobile`:
 
 ```powershell
 npx.cmd eas-cli@latest build --platform android --profile preview
 ```
 
-It gives a link to an `.apk` file that you can install on your own phone and send to a few people.
+It gives a link to an `.apk` file that you can install on your own phone and send to a few people. Expo keeps the key that signs the app. Always use this same project: Android refuses an update that is signed with another key. `.easignore` says which files Expo gets, and that is only `Frontend-Mobile` without settings or keys.
 
 4. **Try it on a real phone:** sign in, add an entry in flight mode and see it arrive afterwards, ask the assistant something, save a backup file, switch the nightly reminder on, sign out.
 5. **Build for the store** with `--profile production` instead. The build number goes up by itself. For a later release, also raise `version` in `app.json`.

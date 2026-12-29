@@ -18,6 +18,7 @@
       }
     },
     "android": {
+      "package": "in.falconaut.moneymanager",
       "adaptiveIcon": {
         "backgroundColor": "#0d0b10",
         "foregroundImage": "./assets/images/android-icon-foreground.png",
@@ -77,6 +78,12 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
-    }
+    },
+    "extra": {
+      "eas": {
+        "projectId": "b24d4f56-ff48-4c7b-9a97-901592163905"
+      }
+    },
+    "owner": "somanatha-dev"
   }
 }

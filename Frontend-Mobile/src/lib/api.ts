@@ -2,10 +2,15 @@ import Constants from 'expo-constants'
 import { Platform } from 'react-native'
 import { clock } from '@/domain/model.js'
 
-/** In development, requests go to the computer the app was loaded from. See metro.config.js. */
+/** The computer the app was loaded from while it is being made. A finished app was not loaded from one. */
 const computer = Constants.expoConfig?.hostUri
-const nearby = Platform.OS === 'web' ? '' : computer && 'http://' + computer
-const server = process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || nearby
+const nearby = Platform.OS === 'web' ? '' : computer ? 'http://' + computer : undefined
+/**
+ * In development, requests go to that computer, which passes them on to its own backend. See metro.config.js. No setting
+ * can send them to the real server, so nothing that is only tried out ends up there. A finished app only knows the
+ * address it was built with. See eas.json.
+ */
+const server = nearby ?? (process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || undefined)
 
 export class ApiError extends Error {
   constructor(

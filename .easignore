@@ -1,0 +1,43 @@
+# What Expo gets when it builds the phone app. This file takes the place of every .gitignore, so everything that is
+# private or not needed has to be named here too.
+
+# Only the phone app goes there. The server and the website have nothing to do with it.
+/*
+!/Frontend-Mobile
+
+# Settings, keys and signing files
+.env
+.env.*
+*.env
+*.jks
+*.keystore
+*.p8
+*.p12
+*.pem
+*.key
+*.mobileprovision
+credentials.json
+google-services.json
+GoogleService-Info.plist
+
+# Records, backups and logs
+*.db
+*.sqlite
+*.log
+*.apk
+*.aab
+moneymanager-*.json
+
+# Made again for each build, or only for working on the app
+node_modules/
+.expo/
+.git/
+.agents/
+.claude/
+.vscode/
+dist/
+web-build/
+/Frontend-Mobile/android
+/Frontend-Mobile/ios
+/Frontend-Mobile/tests
+*.tsbuildinfo
