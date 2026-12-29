@@ -1,0 +1,900 @@
+# MoneyManager v2: the plan
+
+Written on 30 December 2026, when version 1 was finished (commit `3680a93`, Android app 1.0.0 build 2). This file is the source for building v2. It says what to build, why, in which order, how, and how to know that it is done.
+
+**Whoever builds this, Claude or a person:** read parts 1 to 4 first. They hold the rules and traps that are easy to break. Then work through part 5 in order. Tick off part 9 as you go, and correct this file when reality turns out different.
+
+## Contents
+
+1. [The goal and what is in v2](#1-the-goal-and-what-is-in-v2)
+2. [Decisions to make first](#2-decisions-to-make-first)
+3. [How the app works today](#3-how-the-app-works-today)
+4. [Rules and traps](#4-rules-and-traps)
+5. [The order of work](#5-the-order-of-work)
+6. [Each feature in detail](#6-each-feature-in-detail)
+7. [What I would add](#7-what-i-would-add)
+8. [Testing and release](#8-testing-and-release)
+9. [Checklist](#9-checklist)
+10. [Facts, limits and sources](#10-facts-limits-and-sources)
+
+---
+
+## 1. The goal and what is in v2
+
+**Goal:** make MoneyManager hard to lose, hard to break into and easy to look after, without paying anything.
+
+| No. | Feature | Your decision | Size |
+| --- | --- | --- | --- |
+| F1 | Automatic backups of the database | Free, on this computer with Docker Desktop | M |
+| F2 | A separate database for development | Docker Desktop | S |
+| F3 | "Forgot password" | Code by email only, free | M |
+| F4 | Automatic tests and releases | GitHub Actions, done properly | M |
+| F5 | App lock with fingerprint, face or PIN | Yes | M |
+| F6 | List of own devices, sign out one | Yes | M |
+| F7 | "Please update" for old apps | Necessary | S |
+| F8 | Error reports to the super admin, with the person's name | New section "Reports" in Profile | L |
+| F9 | A code by email at sign-in | Mandatory for everyone | L |
+| F10 | Small fixes without a new APK | Yes | M |
+| F11 | Keep the free server awake | External website asks every 10 minutes | S |
+| F12a | Export to Excel or PDF, arranged with AI | At most two a week for each person | L |
+| F12b | Delete my own account | Yes | M |
+
+Sizes compare the features with each other: S is small, M is medium, L is large.
+
+**Not in v2:** Google Play (v3, costs money), an iPhone app (v4, costs money every year), and codes by SMS (cost money).
+
+---
+
+## 2. Decisions to make first
+
+**All decided on 30 December 2026.** D1 by its answer below, and D2 to D9 as their defaults say.
+
+| | Question | Default, and why |
+| --- | --- | --- |
+| **D1** | ✅ **Decided on 30 December 2026:** `falconaut.in` belongs to the owner of this project. Its website is **another application that is live**. | Emails go out through Brevo from `no-reply@mail.falconaut.in`. The other application is not touched. See "The domain" in F3. |
+| **D2** | "Mandatory for login": every single time, or on every new device? | **Every new device.** The website signs people out after 30 minutes without use, so a code each time would mean many emails a day. After a right code, that browser is trusted for 30 days, and a phone for as long as it stays signed in. Nobody gets in from an unknown device without a code, so it is still mandatory. |
+| **D3** | What counts towards "two exports a week"? | **Reports in Excel or PDF count.** Saving the plain backup file under **Profile → Backup** stays unlimited, because people must always be able to get their own records. The week runs Monday to Sunday, in India's time. |
+| **D4** | The GitHub repository is **public**: everybody can read the code and this plan. Keep it so? | **Public** for now: automation is free without limit, and branch rules work. Private is possible too, with a limit on free minutes (see part 10). Either way, no secret may ever be in it. |
+| **D5** | Where do backups go besides this computer? | An **encrypted** copy in a OneDrive folder. If the computer breaks, the backup is still there, and Microsoft cannot read it. |
+| **D6** | Where do people download the APK? | A link you send yourself, such as Google Drive. The address goes into one setting, see F7. |
+| **D7** | Who sees error reports? | Only the super admin. |
+| **D8** | Can people switch error reports off? | Yes, a switch, on by default, with one sentence that says what is sent. |
+| **D9** | Should MoneyManager get an address of its own, `money.falconaut.in`? | **Yes, before the first v2 APK.** Phones then no longer depend on Render's address. See A8 in part 7. |
+
+---
+
+## 3. How the app works today
+
+Read the folder guides for details: [Backend/README.md](Backend/README.md), [Frontend/README.md](Frontend/README.md), [Frontend-Mobile/README.md](Frontend-Mobile/README.md), [Backend/AI-ASSISTANT.md](Backend/AI-ASSISTANT.md) and [DEPLOY.md](DEPLOY.md). This is what matters for v2.
+
+```
+ Phone app (Expo, React Native)          Website (React, Vite)
+   secure storage: session key             cookie: session key
+   SQLite: copy of the ledger              nothing stored
+            │                                     │
+            └──────────── https ──────────────────┘
+                            │
+              One Express server on Render (free)
+              serves the website and /api/v1
+                            │
+              MongoDB Atlas (free, 0.5 GB)
+                            │
+              Groq (free) only gets totals, never entries
+```
+
+| Part | Where | Worth knowing |
+| --- | --- | --- |
+| Sign-in | `Backend/src/routes/accounts.js`, `services/identity.js` | Argon2id passwords. `sessions` holds only a SHA-256 of each key |
+| Who is asking | `Backend/src/middlewares/access.js` | `policies().authenticated` reads session, person and ledger in one trip |
+| Limits | `Backend/src/middlewares/limits.js` | Counted in memory, so only one copy of the server may run |
+| Codes | `Backend/src/services/recovery.js`, `models/Code.js` | Six digits, ten minutes, five guesses, five a day. Already works with `by: 'email'` |
+| Messages | `Backend/src/services/messages.js` | Email through SMTP (nodemailer), SMS through Fast2SMS |
+| Contract | `Backend/src/routes/answers.js`, `contract.js`, `openapi.json` | The exact shape of every answer. Tests check all of them |
+| Money rules | `Frontend/src/domain/*.js` | Shared by server, website and phone |
+| Phone copies | `Frontend-Mobile/src/domain/*.js` | Byte for byte the same as the website's. A test checks it |
+| Who may do what | `Frontend/src/domain/people.js` | One super admin, admins, members |
+| Profile page | `Frontend/src/features/profile/Profile.jsx`, `Frontend-Mobile/src/features/profile/Profile.tsx` | Cards: contact, People (admins only), Your setup, Signing in |
+| Sheets | `Frontend/src/app/dialogs.jsx`, `Frontend-Mobile/src/shell/sheetList.tsx` + `state/sheets.ts` | Every dialog is registered there |
+| Crashes | `Frontend/src/app/Trouble.jsx`, `Frontend-Mobile/src/shell/Crash.tsx` | Show a friendly page. Nobody is told yet |
+| Server address | `Frontend-Mobile/eas.json`, `app.config.js`, `src/lib/api.ts` | A release knows only Render. Local use never reaches Render |
+| Tests at v1 | | Backend 154, website 56 + 142 in Chrome, phone 196 on each platform |
+
+---
+
+## 4. Rules and traps
+
+### Rules that must stay true
+
+1. **Free only.** Nothing may be able to cost money, not even by accident. No payment method on Render, Atlas, Brevo or Expo.
+2. **No real records in tests.** Automated tests use throwaway collections in a local database. Never test writes against Atlas.
+3. **No demo data in the app.** Every figure comes from the person's own records.
+4. **Nobody sees other people's money.** Not admins, not the super admin, and not through reports, logs or emails either.
+5. **AI gets totals only.** Never entries, notes, names of people or account numbers. Every figure is worked out by our own code. AI must never be faked: what rules wrote may not be called AI.
+6. **Fast.** The app opens at once from its own copy. Saving never waits for the server.
+7. **Shared files are changed in `Frontend` first,** then copied to `Frontend-Mobile`. Never run a formatter over the copies.
+8. **Add to the API, never remove or rename.** People keep old apps for months.
+9. **Code style:** Prettier without semicolons, single quotes, trailing commas `es5`, width 110 in `Backend`, 120 in both apps. Comments explain why, in plain words.
+10. **Ask before** real AI requests, real SMS, deleting data and anything that costs money.
+
+### Traps found while building v1
+
+| Trap | What happens | What to do |
+| --- | --- | --- |
+| **v1 phones drop refused changes** | `isRefused` in `Frontend/src/domain/account.js` treats every 4xx except 401, 408 and 429 as "the server said no" and **throws the waiting change away** | Never answer a save with "please update" or any new 4xx. See F7 |
+| **v1 phones cannot enter a sign-in code** | Their sign-in expects a key at once | Release the v2 app first, switch codes on later. See F9 |
+| **Confirming a password signs in again** | `withPassword` → `account.signIn` makes a new session to prove who you are | With F9 this would ask for a code each time. F9 adds a request of its own for it |
+| **Render blocks email ports** | SMTP on 25, 465 and 587 does not work on the free plan, it just times out | Send email over https. See F3 |
+| **`eas.json` settings are for builds only** | An update published without the server address would break every phone | Give the address to `eas update` as well and check it. See F10 |
+| **The laptop used the live database** | `Backend/.env` points at Atlas, so local tests wrote real records | F2 is the first thing to do |
+| **`npm audit fix --force`** in `Frontend-Mobile` | Installs a much older Expo | Never run it |
+| **Phone tests are slow** | Four minutes for each platform, longer when the computer is busy | Run iPhone and Android side by side with `--selectProjects` and `--maxWorkers=4`, in the background, and nothing else with them |
+| **A busy computer breaks browser tests** | Chrome steps wait 8 seconds at most. On battery, during a Lenovo Vantage scan or with more than two files at once they fail without a reason | Plug the laptop in, look at the processor first, and run at most two files side by side |
+| **Docker answers more slowly** | A request to a database in Docker takes 2 ms instead of 0.3 ms on Windows | Nothing. It only matters for how long tests take |
+| **Adding a permission or native package** | Needs a new APK, an update over the air is not enough | Put all native packages of v2 into the first v2 APK. See part 5 |
+
+---
+
+## 5. The order of work
+
+The order matters more than the features. Later steps lean on earlier ones.
+
+```
+Phase 1  Safety net      F11 → F2 → F1 → F4
+                                      │
+Phase 2  Foundation      email + F3 → F7 → F10 → first v2 APK with all native packages
+                          │                │
+Phase 3  Everyday safety  │     F5, F6, F8 (delivered as updates)
+                          │         │
+Phase 4  Sign-in codes    └──► F9 ◄─┘   needs email, devices and the new app
+                                │
+Phase 5  Records         F12a, F12b
+                                │
+Phase 6  Release 2.0.0
+```
+
+| Phase | Why here | Finished when |
+| --- | --- | --- |
+| **1 Safety net** | Before anything is changed, records must be safe and mistakes must show at once | A backup was restored and checked, and a broken change cannot reach Render |
+| **2 Foundation** | Email is needed by F3, F9 and F12b. Versions and updates must be in the app before anything else can be delivered easily | A forgotten password works by email, and a small text change reached the phone without a new APK |
+| **3 Everyday safety** | Independent of each other. F6 brings the list of devices that F9 needs | Each works on a real phone |
+| **4 Sign-in codes** | The riskiest change: a mistake locks everybody out. By now there are backups, reports and quick updates | Everyone signs in with a code on a new device, and nobody is locked out |
+| **5 Records** | Largest, and nothing depends on it | A real report opens in Excel and as a PDF |
+| **6 Release** | | Everyone is on 2.0.0 |
+
+**One APK for all of it.** Phase 2 ends with an APK that already contains the native packages for everything: `expo-updates` (F10), `expo-local-authentication` and `expo-screen-capture` (F5), `expo-device` and `expo-application` (F6, F7, F8). Everything after that is only our own code and arrives as an update. That saves builds (15 free Android builds a month) and people only install once.
+
+**How to work:** a branch for each feature from `main`, a pull request, all checks green, then merge. Render only deploys `main`.
+
+---
+
+## 6. Each feature in detail
+
+Each part has the same order: goal, design, steps, what can go wrong, tests, done when.
+
+### F11. Keep the server awake
+
+**Do this first, it takes minutes.** Render's free server sleeps after 15 minutes without visitors, and waking takes about a minute.
+
+**Design**
+
+- Use [cron-job.org](https://cron-job.org). It is free, asks as often as every minute, and sends an email when a request fails and when it works again. [UptimeRobot](https://uptimerobot.com) would do too: 50 addresses every 5 minutes for free.
+- Address: `https://moneymanager-yt2i.onrender.com/api/v1/health/live`, every **10 minutes**.
+- Use `live`, not `ready`. `live` does not touch the database, and it is the only address that is not counted by the limits.
+- Let the same service send an email when the server does not answer twice in a row. That is free monitoring.
+
+**What can go wrong**
+
+- Render gives **750 free hours a month** for all free services together. One service that never sleeps needs 744 hours in a long month. It fits, but **there is no room for a second free service**, such as a test server. If the hours run out, Render stops the app until the next month.
+- cron-job.org waits 30 seconds at most, and a sleeping server needs about a minute. So the very first request may count as failed. It still wakes the server.
+- After 25 failures in a row, about four hours, cron-job.org switches the job off. Switch it on again after a long outage.
+- Render may stop free services with unusual traffic. One small request every ten minutes is far from that.
+- Atlas pauses a free database after 30 days without any connection. The server keeps connections open, so this does not happen while it is awake.
+
+**Done when** the server answers in under a second at any time of the day for three days.
+
+---
+
+### F2. A separate database for development
+
+**Goal:** nothing done on the laptop can touch real records.
+
+**How it was built**
+
+- `docker-compose.yml` in the main folder has two services, and only this computer can reach them:
+  - `db`: `mongo:8.0` as a replica set with one member, because the server needs transactions. `127.0.0.1:27180`, with its data in a named volume. The health check makes the replica set the first time.
+  - `mail`: [Mailpit](https://mailpit.axllent.org), a pretend inbox. Every email the local server sends appears at `http://127.0.0.1:8025` and never leaves the computer.
+- `npm.cmd run db` and `db:stop` in `Backend`. They run in the main folder on purpose: started from `Backend`, Docker Compose reads `Backend/.env` with all its keys.
+- **The guard is `Backend/src/db/address.js`,** the only place that decides which database is used. Unless `NODE_ENV` is `production`, every address that is not on this computer is refused, not only `mongodb.net`. The server, `npm run superadmin` and `npm run ai` all ask it.
+- Tests and local use share the Docker server but not the database: `money_dev` for trying out, `money_test` for tests. `TEST_MONGODB_URI` can name another server, but only on this computer and only `money_test`.
+- The replica set calls itself `127.0.0.1:27017` inside the container, which is another port outside. Therefore the address needs `?directConnection=true`. Transactions work with it.
+- `src/db/local.js` and `localdb` are gone. Their old data in `%LOCALAPPDATA%\MoneyManager` had no records in it.
+- **New consequence:** `superadmin` is the way back in when you are locked out, and it can no longer reach the real database by accident, so it needs two extra lines to do it on purpose. They are in DEPLOY.md, "Commands for the real server".
+
+**What can go wrong:** Docker Desktop is not running. The server and the tests then say so, and what to do.
+
+**Done when** the laptop works fully offline, its emails appear in Mailpit, all tests pass on the Docker database, and the server refuses the Atlas address.
+
+---
+
+### F1. Automatic backups
+
+**Goal:** if Atlas, the account or a mistake destroys everything, at most about a day is lost.
+
+**Be honest about what this can do:** the computer has to be switched on. If it is off for a week, there is no backup for a week. A missed backup is made up for as soon as it is on again, and an email says when none has worked for two days.
+
+**Design**
+
+```
+Windows Task Scheduler, every day at 21:00, or as soon as possible after
+        │
+  ops/Run-Backup.ps1      starts Docker Desktop if needed, waits for it
+        │
+  container "backup"      1. mongodump from Atlas (an account that can only read)
+        │                 2. encrypt with age, before anything is written to disk
+        │                 3. restore it into an empty database in memory
+        │                 4. check it with the app's own rules
+        │                 5. keep it, copy it to OneDrive, delete old ones
+        │
+  tell healthchecks.io "it worked"  →  no message for two days  →  email to you
+```
+
+- **Encrypted from the start.** The dump holds everyone's money, emails and password hashes. [age](https://github.com/FiloSottile/age) encrypts with a public key. The private key is not on this computer in normal use. **Print it or keep it in a password manager: without it, all backups are worthless.**
+- **A backup that was never restored is not a backup.** Every run restores into a container whose data lives in memory only (`tmpfs`) and disappears afterwards. `ops/check-backup.js` then:
+  - reads every active ledger and runs it through `validateLedger`,
+  - compares `ledgers.entries` and `ledgers.turnover` with the entries themselves,
+  - compares the number of people and ledgers with the last backup and warns if there are suddenly fewer.
+- **All at one moment.** The free Atlas plan has no `--oplog`, so a dump can catch a save halfway. The check above notices that. Then it dumps again, up to three times.
+- **What is kept:** 7 days, 4 weeks, 12 months.
+- **Names:** `moneymanager-2027-01-15T2100.archive.gz.age`. Never in the project folder, so it can never be committed. Default: `C:\MoneyManagerBackups` and a OneDrive folder.
+
+**Files**
+
+| File | What it does |
+| --- | --- |
+| `ops/docker-compose.backup.yml` | `backup` and `check` containers |
+| `ops/backup.sh` | Dump, encrypt, restore, check, tidy up |
+| `ops/check-backup.js` | The checks, using the server's own code |
+| `ops/Run-Backup.ps1` | Starts Docker Desktop and the backup |
+| `ops/Install-BackupTask.ps1` | Adds the task to Windows |
+| `ops/Restore.ps1` | Restores a chosen file, into the Docker database unless told otherwise |
+| `ops/.env.example` | `BACKUP_MONGODB_URI`, `AGE_PUBLIC_KEY`, `BACKUP_FOLDER`, `ONEDRIVE_FOLDER`, `HEALTHCHECK_URL` |
+| `ops/RESTORE.md` | What to do when everything is gone, step by step, for a bad day |
+
+**Steps**
+
+1. In Atlas, make a database user `backup` with the role `read` on this one database only. The laptop's internet address must be allowed under Network Access.
+2. Make the key: `docker run --rm -it <image with age> age-keygen`. Store the private key outside the computer.
+3. Write `backup.sh` and `check-backup.js`. Try them on the Docker database first.
+4. Run it once against Atlas. Reading is safe. Compare the figures with the website.
+5. Write the Task Scheduler script with "run as soon as possible after a missed start".
+6. Set up a free check at [healthchecks.io](https://healthchecks.io). It only hears "done", no data.
+7. **Practise the emergency:** restore into the Docker database, start the server against it, sign in and compare Home, Plan and Reports. Write down how long it took in `RESTORE.md`.
+
+**What can go wrong:** a wrong private key (test it in step 7), a full disk (check free space first), a home internet address that changes (Atlas then refuses: say exactly that in the log), and Atlas's limit of 10 GB of transfer in seven days (one dump is a few MB today).
+
+**Extra, if it is there:** Atlas has daily snapshots for free databases as a private preview. If the option shows up in your Atlas account, switch it on too. It does not replace this.
+
+**Done when** three backups in a row worked by themselves, one was restored by hand with the right figures, and pulling the plug for two days sent an email.
+
+---
+
+### F4. Automatic tests and releases (CI/CD)
+
+**Goal:** a mistake cannot reach the live server or anyone's phone, and releasing is one click.
+
+**Design**
+
+| Workflow | When | What |
+| --- | --- | --- |
+| `.github/workflows/ci.yml` | Every pull request, every push to `main` | All checks below, side by side |
+| `.github/workflows/after-deploy.yml` | After a push to `main` | Waits until the new version is live, then asks a few harmless questions |
+| `.github/workflows/app-update.yml` | By hand, or a tag `app-v*` | Publishes a small fix to phones (F10) |
+| `.github/workflows/app-build.yml` | By hand only | Starts an EAS build for a new APK |
+| `.github/workflows/security.yml` | Every pull request, and weekly | CodeQL, and a search for secrets with gitleaks |
+| `.github/dependabot.yml` | Weekly | Offers updates of packages, in groups, so that it is one pull request and not twenty |
+
+**Jobs in `ci.yml`**
+
+| Job | Steps |
+| --- | --- |
+| `backend` | MongoDB 8 as a replica set in Docker, `npm ci`, `npm test`, `npm audit --omit=dev` |
+| `website` | `npm ci`, `npm run lint`, `npm test`, `npm run build`, keep `dist` for the next job |
+| `browser` | Needs both. MongoDB, `dist`, Chrome (already on GitHub's machines), `npm run test:browser` |
+| `phone` | `npm ci`, `npm run typecheck`, `npm run lint`, then `jest` for `ios` and `android` side by side |
+| `all-good` | Needs all others. The one check that the branch rule asks for |
+
+Details that matter:
+
+- `concurrency` stops the older run when a new push arrives.
+- Every action is pinned to a full commit, not a tag. `permissions: contents: read` everywhere unless more is needed.
+- The repository is public, so **use `pull_request` and never `pull_request_target`.** Strangers' pull requests then get no secrets.
+- The only secret is `EXPO_TOKEN`, from an Expo robot user. It lives in a GitHub **environment** called `phones` that needs your click before it is used. Whoever has this token can put code on everyone's phone.
+- Path filters: a change in `ops/` or a guide does not have to run the phone tests. The job must still report "skipped", or the rule waits forever. Render counts "skipped" as good.
+
+**Settings outside the code**
+
+1. GitHub → Settings → Rules: `main` needs a pull request and the check `all-good`. No force push. No review needed, since you work alone.
+2. Render → Settings → Auto-Deploy: **After CI Checks Pass**. Then Render waits for GitHub.
+3. Render → Health Check Path: `/api/v1/health/ready`.
+
+**Steps**
+
+1. Finish F2 first, because `TEST_MONGODB_URI` is needed.
+2. `ci.yml` with the backend job alone. Get it green, then add one job after another.
+3. `/health/live` also says which version is running. Render gives the commit in `RENDER_GIT_COMMIT`. Add `version` to its answer in `answers.js` and run `npm run contract`.
+4. `after-deploy.yml`: ask `/health/live` until `version` is the new commit (ten minutes at most), then `/health/ready`, the website, and `/me` without signing in, which must say 401.
+5. The rules on GitHub and Render.
+6. Break something on purpose in a pull request and see that it cannot be merged.
+
+**What can go wrong**
+
+- Tests that depend on the date or the time zone. Backend and website tests were run in UTC on 30 December 2026 and pass. The phone and browser tests were not, so check them.
+- GitHub's machines are slower. Browser steps have 8 seconds each. Allow more there through one setting in `harness.mjs`, not in every test.
+- Scheduled workflows in public repositories are switched off after 60 days without activity. Nothing important may depend on them.
+
+**Done when** a broken pull request is blocked, a good one is live without any manual step, and the checks finish in about ten minutes.
+
+---
+
+### F3. "Forgot password" by email
+
+**Goal:** anyone can get back in by themselves, for free. This also builds the email service that F9 and F12b need.
+
+**What exists already:** nearly everything. `sendCode` and `checkCode` in `recovery.js` handle `by: 'email'`, the pages exist in both apps, and guessing is limited. Only sending is missing, and SMTP cannot work on Render's free plan.
+
+**Which service:** [Brevo](https://www.brevo.com), 300 emails a day for free, asked over https with `POST https://api.brevo.com/v3/smtp/email` and an API key. That is not blocked by Render.
+
+**The domain.** `falconaut.in` already carries another live application. Email and websites use different entries, so they do not disturb each other, as long as nothing existing is changed. This is how it looked on 30 December 2026 (DNS at GoDaddy):
+
+| Entry | What it is | What to do |
+| --- | --- | --- |
+| `falconaut.in` (A) and `www` (CNAME to CloudFront) | The other application | **Never touch** |
+| `_dmarc` (TXT, `p=quarantine`) | A rule for the whole domain: emails that are not signed go to spam | **Keep it, and do not add a second one.** Only one is allowed, even if Brevo suggests it |
+| `mail` and everything below it | Free | For Brevo |
+| `money` | Free | For the address of the app, see A8 |
+
+- Register `mail.falconaut.in` at Brevo, not the whole domain. Then its good or bad name as a sender never affects the other application. Brevo shows two or three entries to add, all below `mail`.
+- Because of the `_dmarc` rule, **nothing may be sent before Brevo shows a green check for DKIM.** Unsigned emails would go straight to spam.
+- Do not change the nameservers, although some guides suggest it. That would take the other application offline.
+- Write down the entries before and after, for example as a screenshot of the GoDaddy page.
+
+**Design**
+
+- New file `services/email.js` with `createMailer(env, transport)`. It picks the way from `EMAIL_PROVIDER`: `brevo` on Render, or `smtp` for Mailpit on the laptop.
+- `messages.js` uses it for codes and links. Codes go by **email first**. SMS stays in the code but off.
+- **A daily budget** like `ai/budget.js`: at most 250 of the 300 emails a day. 50 are always kept for sign-in codes, so that nothing else can lock people out.
+- One retry after a timeout or a 5xx answer. Never more, or one code becomes three emails.
+- The email: plain text and simple HTML, the code in large digits, "It works for 10 minutes. If this was not you, change your password." No links in code emails, so that people learn not to click.
+- **Only confirmed addresses get recovery codes.** If an admin mistypes an email, a stranger would own the account otherwise. `users.verified` exists already. An address is confirmed by a first sign-in code (F9) or by the existing link. Until then, "Forgot password" answers the same as always and sends nothing.
+
+**Steps**
+
+1. The owner creates the Brevo account, adds the entries for `mail.falconaut.in` at GoDaddy, waits for the green check, and keeps the API key. Check afterwards that the other application still opens.
+2. `services/email.js` with a pretend transport and tests: good answer, refused, timeout, budget used up.
+3. Change the words in `controllers/accountPages.js` ("to the mobile number" becomes "to the email address in your account"), in the phone's `signInForms.tsx`, and in the READMEs.
+4. New settings: `EMAIL_PROVIDER=brevo`, `EMAIL_API_KEY`, `MAIL_FROM=MoneyManager <no-reply@mail.falconaut.in>`. Put them into Render yourself, never into the code.
+5. Try it with your own account, and look into the spam folder too.
+6. Let everyone confirm their address, through the existing **Profile → Edit → Email**.
+
+**Tests:** same answer with and without an account, also in time; an unconfirmed address gets nothing; five a day; budget; the key never appears in logs or errors; Mailpit receives it in the browser test.
+
+**Done when** you signed out, forgot your password on purpose, and were back in with a code from your inbox.
+
+---
+
+### F7. "Please update"
+
+**Goal:** the server knows how old an app is, and people hear when they need a new one, without ever losing a change.
+
+**Design**
+
+- Every request of the phone app says what it is: `X-App: android 2.0.0 (12) update-abc123`. From `expo-application` and `expo-updates`. Set it in one place, `Frontend-Mobile/src/lib/api.ts`. **No header means version 1.**
+- New open request `GET /app`:
+  ```json
+  { "latest": { "version": "2.1.0", "build": 15 }, "minimum": { "build": 12 },
+    "url": "https://…", "notes": "Faster reports and an app lock." }
+  ```
+  The values come from settings on Render: `APP_LATEST`, `APP_MINIMUM_BUILD`, `APP_URL`, `APP_NOTES`. No new deploy is needed to change them.
+- The app asks at the start and once a day:
+  - **newer one there:** a small card on Home, can be put away for a week,
+  - **below the minimum:** a full page "This version is too old" with a button to the download. **Only after waiting changes were sent.** Without a connection it lets people carry on.
+
+**The rule that protects changes:** the server never answers a **save** with "too old". v1 would throw the change away. It may only refuse **signing in**, because nothing waits there. The answer is `400 UPDATE_APP` with words that v1 shows as they are: "Install the new version of MoneyManager to sign in."
+
+**Files:** `routes/accounts.js` or a new `controllers/release.js`, `answers.js`, `api.ts`, new `src/lib/release.ts`, new `src/shell/UpdateNeeded.tsx`, a card on Home. The website needs nothing, because it is always new.
+
+**Tests:** a v1 request without the header still saves; too old with waiting changes sends them first; no connection does not lock anyone out; a broken answer of `/app` is ignored.
+
+**Done when** raising `APP_MINIMUM_BUILD` on Render shows the page on a test phone, and lowering it takes it away.
+
+---
+
+### F10. Small fixes without a new APK
+
+**Goal:** a corrected word or a fixed mistake reaches every phone in minutes.
+
+**What can be sent this way:** everything in our own code and pictures. **Not:** new permissions, new native packages, a new Expo version. Those need an APK.
+
+**Design**
+
+- `expo-updates` with two channels: `preview` and `production`, the same names as the build profiles.
+- `runtimeVersion: { "policy": "appVersion" }`, which Expo recommends. An update only reaches apps with the same `version`. **So `version` in `app.json` must go up with every native change.** A check in `ci.yml` compares Expo's fingerprint with the last build and fails if the native part changed but `version` did not.
+- The app starts at once with what it has and loads the update for the next start (`fallbackToCacheTimeout: 0`). It never restarts under someone's hands.
+- Publish to 10 % of phones first, then to all. Expo can take an update back (`eas update:rollback`).
+
+**The trap:** `env` in `eas.json` counts for builds only. `eas update` takes its settings from an environment in the Expo account instead, and `--environment` is required with this Expo version. An update without `EXPO_PUBLIC_API_URL` has no server address, and every phone says "This version of the app was built without a server address". Three protections:
+
+1. Store the address once in Expo's environments `preview` and `production` (`eas env:create`). `app-update.yml` always passes `--environment`. It has to be the same address as in `eas.json`.
+2. `app.config.js` checks the address for updates too, not only when `EAS_BUILD` is set.
+3. A step after `eas update` searches the exported files for the address, and stops if it is missing.
+
+**Security:** signing updates is only in Expo's paid plans. So the Expo account and its token are what protects every phone. Two-step sign-in for Expo is a must, and the token stays in the protected GitHub environment.
+
+**Free limit:** 1,000 people and 100 GB a month, as shown in your Expo account.
+
+**Steps:** `npx expo install expo-updates`, then `eas update:configure`, channels in `eas.json`, the three protections, build the APK, then publish a harmless change of one word and see it arrive.
+
+**Done when** that word changed on your phone without installing anything, and taking it back worked too.
+
+---
+
+### F5. App lock
+
+**Goal:** someone who holds your unlocked phone does not see your money.
+
+**Design**
+
+- `expo-local-authentication` asks for fingerprint, face or the phone's own PIN. The app never makes or stores a PIN of its own. That would be one more secret to forget and to protect.
+- **Profile → Signing in → App lock:** a switch, and after how long: at once, 1 minute (default) or 5 minutes in the background.
+- The lock covers everything, also sheets and the keyboard, and comes before the first figure is drawn. A short look into another app within the time does not lock.
+- `expo-screen-capture` hides the app in the list of recent apps and stops screenshots while the lock is on. Say so next to the switch, because people will wonder why screenshots stop working.
+- The setting belongs to the phone, not to the account. It is kept in secure storage, so that nobody can switch it off by editing files.
+- Switching it off needs the fingerprint too.
+- Three failed tries: "Sign out" is offered. Waiting changes stay for the same person, as today.
+- No lock is set up on the phone: explain it, and do not switch on.
+
+**Files:** new `src/lib/lock.ts`, `src/state/useLock.ts`, `src/shell/Locked.tsx`, then `SavedApp.tsx` or `Shell.tsx`, `Profile.tsx`, `state/store.ts`, and the plugin in `app.json`.
+
+**What can go wrong**
+
+- Android calls the app "in the background" while the fingerprint window is open. Without care it locks itself in a circle. Ignore changes while asking.
+- The share sheet and the file picker of **Backup** also send the app to the background. Allow those for a few minutes.
+- Screen readers must announce the lock page.
+
+**Good to say openly:** this protects the screen, not the files. A person with special tools and an unlocked phone could still read the app's storage. Encrypting it is possible later, see part 7.
+
+**Tests:** start locked, time in the background, circle, no lock on the phone, sign out from the lock page, both themes. By hand: fingerprint, wrong finger, PIN.
+
+**Done when** it was used for a week on your phone without getting in the way.
+
+---
+
+### F6. Your devices
+
+**Goal:** see where you are signed in, and sign out one lost phone. F9 also needs this list.
+
+**Design**
+
+- New collection `devices`:
+
+  | Field | Meaning |
+  | --- | --- |
+  | `_id` | The public id, used in addresses |
+  | `user` | Whose device |
+  | `secret` | SHA-256 of the trust key of F9. Empty until then |
+  | `channel` | `web` or `native` |
+  | `name` | "Pixel 8" or "Chrome on Windows". Never the full browser text |
+  | `app` | Version, from F7 |
+  | `first`, `seen` | First and last use. `seen` is written once an hour at most |
+  | `trusted` | Until when a code is not needed |
+  | `expires` | Deleted by itself after 200 days without use |
+
+- `sessions` gets an optional `device`. Sessions from before v2 have none and are listed as "Signed in before version 2".
+- Requests: `GET /auth/devices`, and `DELETE /auth/devices/:id`, which ends its sessions and its trust in one transaction. "Sign out everywhere" exists already and also clears trust.
+- **No internet address and no place** is stored or shown. It is personal, often wrong, and not needed.
+- **Profile → Signing in → Your devices:** a row for each, "This device" first, with "Sign out". A confirmation, since it cannot be undone.
+
+**Files:** `models/Device.js`, `models/index.js`, `models/Session.js`, `middlewares/access.js` (one more `$lookup`, still one trip), `routes/accounts.js`, `answers.js`, `Frontend/src/domain/accounts.js` with its copy, a new sheet `Devices` in both apps, and the table in the backend README.
+
+**What can go wrong:** old code after going back must still read the sessions, so the new field stays optional. The id in the address must never be the session's own hash.
+
+**Tests:** `security.test.js` picks up the new requests by itself. Add: the device of somebody else gives 404, signing out one leaves the others alone, and a signed-out phone clears its copy of the ledger.
+
+**Done when** signing out your phone from the website locks it at its next request.
+
+---
+
+### F8. Error reports for the super admin
+
+**Goal:** when the app breaks for somebody, you know who, where and what, without asking and without seeing their money.
+
+**What you will see:** **Profile → Reports**, a card next to **People** and only for the super admin.
+
+```
+Reports                                    3 new
+────────────────────────────────────────────────
+●  Ravi Nair                       today, 21:14
+   Reports page stopped · Android 2.0.1 · 4 times
+●  Asha Rao                         yesterday
+   Could not save a backup · Website
+○  Server                            Monday
+   Could not complete a request · 2 times
+```
+
+A tap opens the report: who, when, which version, phone and screen, what broke, how often, and what the person wrote. Buttons: **Solved** and **Delete**.
+
+**Design**
+
+- New collection `reports`:
+
+  | Field | Meaning |
+  | --- | --- |
+  | `user` | Whose app. The name is looked up when you read it |
+  | `source` | `phone`, `website` or `server` |
+  | `kind` | `crash`, `error` or `message` |
+  | `print` | A short hash of kind, place and version. The same problem is counted, not repeated |
+  | `count`, `first`, `last` | How often and when |
+  | `screen` | The name of the page or sheet, nothing it showed |
+  | `what` | The cleaned message |
+  | `place` | Up to 12 lines of the stack, only file and function names |
+  | `app`, `system`, `device` | Version, "Android 17", "Pixel 8" |
+  | `note` | What the person wrote, if they did. At most 500 characters |
+  | `state` | `new`, `seen`, `solved`. A solved one that comes back is `new` again |
+  | `expires` | Deleted by itself after 90 days |
+
+- **Cleaning, on the device and again on the server** (`Frontend/src/domain/report.js`, shared, so both do exactly the same):
+  - amounts and all numbers of three digits or more become `#`,
+  - emails, phone numbers and everything `redact` knows go,
+  - text in quotes goes, except names of properties in known messages such as `Cannot read properties of undefined (reading 'rows')`,
+  - nothing from the ledger, the screen or what was typed is ever added.
+- **Where errors are caught**
+  - Phone: `shell/Crash.tsx`, the global handler, and promises nobody waited for. A crash is written to the phone first and sent at the next start, because a crashed app cannot send anything.
+  - Website: `Trouble.jsx`, `window.onerror`, `unhandledrejection`.
+  - Server: `errors()` in `access.js`, for real mistakes (500) only. Reuse `placeOf`. Writing the report must never make the error worse, so failures are ignored.
+- **Requests**
+  - `POST /reports`: signed in, 10 an hour for each person, 4 kB at most. Answers 202 at once.
+  - `GET /admin/reports`, `GET /admin/reports/:id`, `PATCH /admin/reports/:id`, `DELETE /admin/reports/:id`: super admin only, with a new action `reports` in `reserved` of `people.js`.
+- **The crash page** gets "Tell us what you did", which is optional. It says that the report goes to the person who runs MoneyManager, with your name, and never with your money.
+- **Told without looking:** a number on the card, and one email a day at most when something new came in, if the email budget has room.
+- The switch of D8: **Profile → Signing in → Error reports**.
+
+**What can go wrong**
+
+- An endless loop: the report itself breaks and makes a report. Allow one report per problem and start, and catch everything inside.
+- The stack of a finished phone app has short names without meaning. Keep the source maps of each build and update as files in GitHub Actions, and add `npm run where <report>` to translate.
+- Someone writes private things into the note. Say that only you read it, and it goes after 90 days.
+
+**Tests:** cleaning with amounts, names, emails and notes in messages (many made-up ones, as in `negative.test.js`); a member and an admin get 403; the same crash twice is one report; a crash without a connection arrives later; the server's own errors appear.
+
+**Done when** a crash made on purpose on your phone shows up in your Reports with name and place, and nothing in it says anything about money.
+
+---
+
+### F9. A code by email at sign-in
+
+**Goal:** a stolen password alone opens nothing.
+
+**This is the riskiest part of v2.** If email fails, nobody new gets in. So it is switched on in steps and can be switched off in seconds.
+
+**Design**
+
+```
+email + password ──► right? ──► known device? ──yes──► signed in
+                       │              │
+                       no             no
+                       │              ▼
+                 same words     a code goes to the email address
+                 as always            │
+                                code + "remember this device"
+                                      ▼
+                          signed in, device is trusted
+```
+
+- `POST /auth/sessions` answers either as today (201), or **202** `{ step: "code", ticket, to: "r•••@gmail.com", wait: 60 }`. The ticket is a random key that works for ten minutes. Only its hash is stored.
+- `POST /auth/sessions/code` with `{ ticket, code, remember, device }` answers 201 as today, plus the trust key on a phone. A browser gets it as a cookie `mm_trust`: HttpOnly, Secure, SameSite=Strict, 30 days.
+- `POST /auth/sessions/code/again` sends a new code, once a minute, five a day for each purpose.
+- Codes: reuse `Code.js` with a `purpose` (`recover` or `signin`). Today `_id` is the person, so there is one code for each person. Use a new collection `signincodes` or a combined key. **Both must be able to exist at once.**
+- The first right code also confirms the address (`verified: true`). That closes a gap that the README describes today: an admin who gives someone a password can no longer sign in with it first, because the code goes to the person.
+- **Trust ends** with a new password, "sign out everywhere", a changed email, switched-off access, and signing out that device (F6).
+- **Confirming a password** in the middle of something must not need a code. New request `POST /auth/confirm` with the password. It sets `confirmed` on the session, and `isRecent` looks at that. `withPassword` in both apps uses it. For a while `account.signIn` stays the way for v1 apps.
+- After "Forgot password", the device that entered the right code is trusted at once. Otherwise people would need two emails in a row.
+- **Emergency exits**
+  - The super admin gets **ten recovery codes**, shown once, to print. Each works once instead of an email code. Only hashes are stored.
+  - `npm run superadmin` on the server's own computer still works without email.
+  - The setting `LOGIN_CODES` on Render.
+
+**Switching it on**
+
+| Step | `LOGIN_CODES` | Who | Go on when |
+| --- | --- | --- | --- |
+| 1 | `off` | Nobody. The new app is out | Everyone has v2, see F7 and the devices list |
+| 2 | `super` | Only you | A week without trouble, also on a new phone |
+| 3 | `admins` | You and admins | A week |
+| 4 | `everyone` | All | |
+
+At step 4 a v1 app gets `UPDATE_APP` when signing in. Phones that are already signed in with v1 carry on until their session ends.
+
+**What can go wrong**
+
+- **The email does not come:** say "Look in spam" and "Send again", show which address (partly hidden), and let the admin see whether it is confirmed. If the provider is down, the answer says so instead of waiting for nothing.
+- **Wrong address:** the admin or super admin corrects it. That cancels the ticket.
+- **Email floods:** a code is only sent after the right password, so strangers cannot trigger emails.
+- **Guessing:** five tries for each code, the limits by address and by account stay, and the ticket is tied to one person.
+- **Tricking people:** a fake page can ask for the code too. Codes by email do not stop that. The email says "We never ask for this code by phone or message".
+
+**Honest limit:** with "Forgot password" by email *and* sign-in codes by email, **whoever controls the mailbox controls the account.** Ask everyone to protect their mailbox with two steps. For you as super admin, a code from an authenticator app is stronger, see part 7.
+
+**Files:** `routes/accounts.js`, new `services/signin.js`, `services/recovery.js`, `models/Code.js` or `SignInCode.js`, `models/Device.js`, `models/RecoveryCode.js`, `middlewares/access.js`, `answers.js`, `contract.js` (**one request can now have two good statuses**, today it knows only one), `controllers/accountPages.js` and `pages/account.js` for the website, `Frontend/src/domain/account.js` with its copy, `signInForms.tsx`, `ConfirmMe.tsx`.
+
+**Tests:** all of `security.test.js` with codes on; ticket of somebody else, used twice, too old; ten right codes at once make one session; trust ends in each case above; email down; v1 without the header; and the browser tests with Mailpit.
+
+**Done when** step 4 has run for two weeks and nobody was locked out.
+
+---
+
+### F12a. Export to Excel or PDF
+
+**Goal:** a report that is good enough to print or send to an accountant, arranged and explained with AI, at most two a week.
+
+**Your idea, with one change.** You want AI to analyse all the data and build the file. Two facts stand against giving it everything:
+
+- Rule 5: entries, notes and names never go to the AI.
+- Groq's free plan allows about 8,000 tokens a minute. A year of entries is many times that. And AI makes mistakes when adding up.
+
+**So the work is divided.** The result looks the way you want, and every figure is right:
+
+| Our own code | AI |
+| --- | --- |
+| Reads all entries, works out every total | Gets the totals only, each with an id, as today in `picture.js` |
+| Builds tables, charts and pages | Decides what stands out and in which order it is told |
+| Checks every sentence and fills in the figures | Writes the summary, the findings and the advice in plain words |
+
+This is how insights work already (`open.js`, `sentences.js`), so most of it exists.
+
+**The report**
+
+| Part | Excel | PDF |
+| --- | --- | --- |
+| Cover: name, period, made on | Sheet "Summary" | Page 1 |
+| Key figures: earned, spent, saved, owed, cash | Yes | Yes |
+| What stands out (AI) | Yes, marked "Written by AI" | Yes, the same |
+| Month by month | Sheet "Months" | Yes, with a chart |
+| Categories, with share and change | Sheet "Categories" | Yes |
+| Bills, loans, goals | One sheet each | Yes |
+| Every entry | Sheet "Entries", with filters | Only if chosen, up to 2,000 rows |
+
+Real numbers and dates in Excel, not text, in Indian format (₹1,25,000.00). Charts are only in the PDF: the chosen Excel package cannot draw them, but it can put in a picture if you miss one. In the app's colours, light only, because it is meant for paper.
+
+**Design**
+
+- **Profile → Export:** choose the period (this month, last month, this year, financial year April to March, own dates), Excel or PDF, and see "1 of 2 left this week".
+- `POST /exports` with `{ from, to, format, entries }` answers with the file. `GET /exports` says how many are left.
+- **The limit:** a collection `exports` with one document for each person and week, counted in one write **before** the work begins, as in `ai/budget.js`. If making it fails, the count goes back.
+- The same report in the other format within 24 hours does not count again. The AI's words are kept that long, so both files say the same.
+- **AI is off, busy or not allowed by the person:** the report is made anyway, with sentences from our own rules, and does **not** say "Written by AI".
+- **One report at a time** on the server, others wait in line. The free server has 512 MB.
+- **Nothing is stored** on the server. The file is made in memory, sent, and gone. On the phone it goes through the share sheet and is cleaned up like backups: give it a name that begins with `moneymanager-`, and `clearBackups` covers it.
+
+**Which packages**
+
+| For | Choose | Why |
+| --- | --- | --- |
+| Excel | [write-excel-file](https://www.npmjs.com/package/write-excel-file) | Small, updated this month. The better known `exceljs` has had no release for two years |
+| PDF | [pdfkit](https://www.npmjs.com/package/pdfkit) | Plain JavaScript, maintained. A hidden Chrome would need more memory than the free server has |
+
+**Try these two things before anything else,** because they can change the plan:
+
+1. **Indian scripts in the PDF.** Notes can be in Hindi, Kannada or Tamil. These need their own fonts (Noto Sans) and correct joining of letters. Make one test page with real words and look at it. If it is wrong, make the PDF from HTML on the device instead: `expo-print` on the phone, the print window in the browser.
+2. **Memory:** 20,000 entries on a server with 512 MB.
+
+**Security**
+
+- A note such as `=HYPERLINK(...)` must stay text in Excel. Write every text as text, never as a formula. Test it.
+- Only your own records, from the session, never from the address.
+- It needs a password typed in the last 15 minutes, like restoring a backup.
+
+**Tests:** totals equal the Reports page for the same days; both files open and hold the same figures; formulas stay text; the third in a week is refused with the day it is possible again; twice at the same moment counts one; AI off; 20,000 entries; an empty period.
+
+**Done when** you would be happy to hand the PDF to an accountant, and the figures match the app.
+
+---
+
+### F12b. Delete my own account
+
+**Goal:** people can leave by themselves, and it is really gone afterwards.
+
+**What exists already:** the super admin can delete an account. It is closed at once, can be restored for 30 days, and `db/cleaner.js` then erases everything.
+
+**Design**
+
+- **Profile → Signing in → Delete my account.** The page says what happens, and offers to save a backup first.
+- `DELETE /me` with the password. With F9 also a fresh code. The answer signs out every device.
+- It sets the same `removed` date as today, so restoring and erasing need no new code. New action `left` in the history.
+- An email confirms it: "Your account is closed and will be erased on 3 March. If this was not you, contact …".
+- **The super admin cannot do this.** There must always be one. The page explains how to hand the role over first.
+- `eraseAccount` must also cover the new collections: `devices`, `reports`, `exports`, sign-in codes and recovery codes. **Every new collection with a person in it must be added there.** Write a test that goes through all models and fails if one with `user` or `owner` is forgotten.
+- Backups on your computer still hold the person for up to 12 months. Say so honestly on the page.
+
+**Tests:** wrong password, super admin refused, all devices out, restore within 30 days brings everything back, after 30 days nothing is left in any collection.
+
+**Done when** a test account closed itself, came back, closed again and was erased completely.
+
+---
+
+## 7. What I would add
+
+Things you did not ask for. In order of how much they help.
+
+| | What | Why | When |
+| --- | --- | --- | --- |
+| **A1** | **Two-step sign-in for GitHub, Atlas, Render, Expo, Brevo, GoDaddy and your mailbox** | Whoever gets into one of them gets around everything in this plan | Today |
+| **A2** | **An emergency kit** on paper or in a password manager: the backup key, recovery codes, a copy of the Android signing key (`eas credentials`), and which account belongs to what | If the laptop is stolen, you can still get everything back | Phase 1 |
+| **A3** | **Authenticator app codes** for the super admin, instead of email | Free, works without email, and a stolen mailbox is not enough. Small once F9 exists | After F9 |
+| **A4** | **A page "Your privacy"** in both apps: what is stored, who can see what, what goes to AI, what is in a report, how to leave | F8 sends names to you, so people should know. Google Play will need it in v3 anyway | With F8 |
+| **A5** | **Watch the database size** in Reports. The free limit is 0.5 GB. Warn at 70 % | When it is full, nobody can save | With F8 |
+| **A6** | **A smaller APK.** It is 107 MB because it holds code for four kinds of processors. Real phones need two | Faster to send and install | The v2 APK |
+| **A7** | **Encrypt the copy of the ledger on the phone** with SQLCipher, which `expo-sqlite` supports | Protects the files, not just the screen. Does not work in Expo Go, so developing gets harder | v3 |
+| **A8** | **An address of its own:** `money.falconaut.in` instead of `moneymanager-yt2i.onrender.com` | Every APK has the server's address built in. With your own address you can move to another host one day without a new APK, and it looks trustworthy. Free on Render | Phase 2, before the APK |
+
+### A8 in detail
+
+1. Render → Settings → Custom Domains: add `money.falconaut.in`. At GoDaddy, add **one** entry: CNAME `money` → `moneymanager-yt2i.onrender.com`. Render makes the https certificate by itself. Two own addresses are free.
+2. **Keep the old address switched on** in Render. Version 1 on phones only knows that one. Phones send no `Origin`, so they keep working.
+3. The website is different: the server accepts changes only from `PUBLIC_APP_URL`. So when that becomes the new address, the old one has to lead browsers to the new one. A redirect in `app.js` for pages only, never for `/api/v1`. Test it, because without it people on the old address could look but not save.
+4. Change the address in `Frontend-Mobile/eas.json`, `app.config.js`, `tests/server.test.ts`, Expo's environments (F10), the wake-up service (F11) and `DEPLOY.md`.
+5. Everyone signs in to the website once more, because cookies belong to an address. Do this before F9, so that nobody needs a code for it.
+6. `mail` and `money` must stay two names. A name with a CNAME cannot have the other entries that email needs.
+
+**What I would not do:** a second server for testing (the free hours do not allow it, Docker does the job), a PIN of our own (the phone's is safer), and AI that sees single entries.
+
+---
+
+## 8. Testing and release
+
+### For every feature
+
+1. Write the contract first: request in `bodies`, answer in `answers.js`, then `npm run contract`.
+2. Server with tests. `security.test.js` tries new requests by itself, `negative.test.js` needs one good example of each new request that saves something.
+3. Website, then phone. Shared code in `Frontend/src/domain`, then copy it over with its `.d.ts`.
+4. Light and dark, small phone and tablet, without a connection, with a screen reader.
+5. The old app: does version 1 still save and sync? Keep `golden` answers of v1 and compare.
+6. Guides: folder README, settings, table of collections, this checklist.
+
+### Commands
+
+| Where | Command | What |
+| --- | --- | --- |
+| `Backend` | `npm.cmd run db` | Starts the Docker database and the pretend inbox. Needed once, before any test |
+| `Backend` | `npm.cmd test` | All server tests, about 75 seconds. Two minutes on battery |
+| `Backend` | `npm.cmd run contract` | Writes `openapi.json` after a change that is meant |
+| `Backend` | `npm.cmd run e2e`, `e2e:assistant` | The website in Chrome from sign-in to sign-out |
+| `Frontend` | `npm.cmd run lint`, `test`, `build`, `test:browser` | All website checks |
+| `Frontend-Mobile` | `npm.cmd run typecheck`, `lint`, `test` | All phone checks, about 8 minutes |
+
+### Releasing 2.0.0
+
+1. A backup by hand, and check that it can be restored.
+2. Merge everything. Render deploys after the checks. All switches (`LOGIN_CODES`, `APP_MINIMUM_BUILD`) are still off.
+3. `version` 2.0.0 in `app.json`, build with the `preview` profile, and compare the signing certificate. It must be this one, or nobody can update:
+   `8cb5383395e1ff4934e9020655381da42d5a5fe0e40f71a50a65456c827f8974`
+4. Install it **over** version 1 on your phone. Entries, sign-in and waiting changes must still be there.
+5. Use it for a week, then send it to everyone.
+6. When everyone has it (devices list), raise `APP_MINIMUM_BUILD`, then switch on `LOGIN_CODES` step by step.
+
+### If something goes wrong
+
+| What | How to go back |
+| --- | --- |
+| The server | Render → earlier deploy → Rollback. New fields are optional, so the old version still reads everything |
+| An update on phones | `eas update:rollback` |
+| Sign-in codes | `LOGIN_CODES=off` on Render |
+| Records | `ops/RESTORE.md` |
+
+---
+
+## 9. Checklist
+
+**Before starting**
+- [x] D1 decided: `falconaut.in`, next to the other application
+- [x] D2 to D9 decided and written into part 2
+- [ ] A1: two-step sign-in everywhere
+- [x] The free limits in part 10 are still the same
+
+**Phase 1: safety net**
+- [ ] F11 The server stays awake, and an email comes when it is down
+- [x] F2 Docker database and Mailpit, the laptop refuses the Atlas address
+- [ ] F1 Encrypted daily backup, checked, restored once by hand
+- [ ] A2 Emergency kit
+- [ ] F4 Checks on every change, Render waits for them
+
+**Phase 2: foundation**
+- [ ] F3 Brevo with `mail.falconaut.in`, the other application still works
+- [ ] F3 "Forgot password" works, addresses confirmed
+- [ ] A8 `money.falconaut.in`, the old address still works for version 1
+- [ ] F7 The app says its version, `/app` answers
+- [ ] F10 Updates without an APK, with all three protections
+- [ ] First v2 APK with all native packages, installed over v1
+
+**Phase 3: everyday safety**
+- [ ] F5 App lock
+- [ ] F6 Your devices
+- [ ] F8 Reports, with A4 (privacy page) and A5 (database size)
+
+**Phase 4: sign-in codes**
+- [ ] F9 built, recovery codes printed
+- [ ] `super`, then `admins`, then `everyone`
+
+**Phase 5: records**
+- [ ] F12a Try-outs for Indian scripts and memory, then the export
+- [ ] F12b Delete my account, `eraseAccount` covers every collection
+
+**Phase 6: release**
+- [ ] 2.0.0 with everyone, guides updated, this file marked as done
+
+---
+
+## 10. Facts, limits and sources
+
+Checked twice on 30 December 2026, the second time when v2 was started. **Check them again after a longer break,** free plans change.
+
+| Service | Free limit that matters | Source |
+| --- | --- | --- |
+| Render | Sleeps after 15 minutes, wakes in about a minute. 750 hours a month for all services together. SMTP ports 25, 465 and 587 blocked. Files on the server are lost at every restart | [Free instances](https://render.com/docs/free) |
+| Render | Data sent out and build minutes are limited too, see the dashboard under Included Usage. Without a payment method nothing is charged: free services stop until the next month, or new builds do | [Free instances](https://render.com/docs/free) |
+| Render | Can wait for GitHub's checks before deploying. "Skipped" counts as good, no checks at all means no deploy | [Deploys](https://render.com/docs/deploys) |
+| MongoDB Atlas | 0.5 GB with indexes, 100 operations a second, 500 connections, 10 GB in and out in seven days. Pauses after 30 days without a connection. Snapshots only as a private preview | [Free cluster limits](https://www.mongodb.com/docs/atlas/reference/free-shared-limitations/) |
+| Brevo | 300 emails a day. Free addresses such as Gmail are replaced as the sender. Every email says "Sent with Brevo" at the end | [Free plan](https://help.brevo.com/hc/en-us/articles/208580669), [Sender rules](https://help.brevo.com/hc/en-us/articles/14925263522578) |
+| Render | Two own addresses for free, with https. The `onrender.com` address stays unless it is switched off | [Custom domains](https://render.com/docs/custom-domains) |
+| GitHub Actions | Free without limit on standard machines for public repositories | [Billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| GitHub Actions | Private repositories get computing time worth 12 dollars a month, about 2,000 minutes on Linux | [Billing](https://docs.github.com/en/billing/concepts/product-billing/github-actions) |
+| GitHub Actions | Scheduled workflows in public repositories stop after 60 days without activity | [Events](https://docs.github.com/en/actions/reference/workflows-and-actions/events-that-trigger-workflows) |
+| Expo builds | 15 Android builds a month. Free accounts cannot be charged | [Plans](https://docs.expo.dev/billing/plans/) and your account |
+| Expo updates | 1,000 people and 100 GB a month. Signing updates needs a paid plan | [Code signing](https://docs.expo.dev/eas-update/code-signing/) and your account |
+| cron-job.org | Free. Up to once a minute, waits 30 seconds for an answer, emails about failures, switches a job off after 25 failures in a row | [Questions and answers](https://cron-job.org/en/faq/) |
+| UptimeRobot | 50 addresses, every 5 minutes | [Pricing](https://uptimerobot.com/pricing/) |
+| healthchecks.io | 20 checks for free | [Pricing](https://healthchecks.io/pricing/) |
+| Groq | The app's own limits are in `Backend/src/ai/settings.js`: 10 requests and 8,000 tokens a minute, 100 requests and 200,000 tokens a day for each model | [AI-ASSISTANT.md](Backend/AI-ASSISTANT.md) |
+
+**Not checked, so find out first:** how Brevo treats a new account on its first day, whether the 100 GB for updates still belong to Expo's free plan, and whether pdfkit joins Indian scripts correctly.
+
+### To start v2 with Claude
+
+Open this folder in a new session (not a worktree, unless this file is committed) and paste:
+
+```text
+Build version 2 of MoneyManager. V2-PLAN.md in this folder is the source for everything.
+
+START
+1. Read V2-PLAN.md completely. Then read README.md, DEPLOY.md, Backend/README.md,
+   Backend/AI-ASSISTANT.md, Frontend/README.md and Frontend-Mobile/README.md.
+2. Check git status and that no other session is editing these files.
+3. Check the free limits in part 10 again. Tell me only what has changed.
+4. Run all tests once, so we know that version 1 is healthy before we change it.
+5. Show me a short plan for the first phase, then start.
+
+HOW TO WORK
+- Follow the order in part 5. One phase at a time, one feature at a time.
+- I accept the defaults of decisions D2 to D9.
+- Follow every rule and trap in part 4, above all: free only, no real records in tests,
+  nobody sees other people's money, AI gets totals only, and version 1 on phones must
+  keep working.
+- Use a branch for each feature. Test it fully, also the parts that did not change.
+- Keep the design, the folder structure and the code style as they are.
+- After each feature, update V2-PLAN.md (tick it off in part 9 and correct what turned
+  out different) and the guides.
+
+ASK ME FIRST
+- Before merging into main or pushing to it, because Render then deploys it.
+- Before anything that touches the live database, the live server, DNS, or real people.
+- When I have to do something myself: create an account, enter a key or password, or
+  change something at GoDaddy, Render, Atlas, Brevo, GitHub or Expo. Give me exact steps.
+  Never ask me to paste a password or key into the chat.
+- Never change the existing entries of falconaut.in. Another live application uses them.
+
+AFTER EACH FEATURE, TELL ME IN SIMPLE WORDS
+- What works now, and how I can try it myself.
+- What was tested, and honestly what was not.
+- What comes next.
+
+Start now with phase 1.
+```

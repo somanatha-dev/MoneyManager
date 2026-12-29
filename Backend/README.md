@@ -4,12 +4,13 @@ One Express server and one MongoDB database for the website in `../Frontend` and
 
 ## Run it
 
-You need Node 22.17 or newer. On a fresh checkout run `npm ci` in each folder once.
+You need Node 22.17 or newer and [Docker Desktop](https://www.docker.com/products/docker-desktop/). On a fresh checkout run `npm ci` in each folder once.
 
-1. Copy `.env.example` to `.env` and fill in `MONGODB_URI`. Without it, the server starts a private MongoDB on this computer instead.
-2. In `Backend`, run `npm.cmd run dev`, which starts again after every change, or `npm.cmd start` for a single run. The first start creates the collections, their rules and their indexes.
-3. In `Frontend`, run `npm run dev` and open [MoneyManager](http://127.0.0.1:5173/). The website always uses port 5173, so nothing else may be running there.
-4. For the phone, see the [app's guide](../Frontend-Mobile/README.md).
+1. Copy `.env.example` to `.env`. Leave `MONGODB_URI` empty.
+2. In `Backend`, run `npm.cmd run db`. It starts [a database and a pretend inbox](#on-this-computer) in Docker. They start again by themselves together with Docker Desktop.
+3. Run `npm.cmd run dev`, which starts the server again after every change, or `npm.cmd start` for a single run. The first start creates the collections, their rules and their indexes.
+4. In `Frontend`, run `npm run dev` and open [MoneyManager](http://127.0.0.1:5173/). The website always uses port 5173, so nothing else may be running there.
+5. For the phone, see the [app's guide](../Frontend-Mobile/README.md).
 
 **The first account is the super admin.** Run this here, with your own email, mobile number and name:
 
@@ -17,13 +18,13 @@ You need Node 22.17 or newer. On a fresh checkout run `npm ci` in each folder on
 npm.cmd run superadmin name@example.com 9876543210 "Your name"
 ```
 
-It asks for a password, which does not show while you type. If there are admin accounts already, it asks whether one of them is yours: that one can become the super admin and keep all its entries. Then sign in. Everyone else gets their account from **Profile → People**. The same command gives you a new password if you are ever locked out.
+It asks for a password, which does not show while you type. If there are admin accounts already, it asks whether one of them is yours: that one can become the super admin and keep all its entries. Then sign in. Everyone else gets their account from **Profile → People**. The same command gives you a new password if you are ever locked out. It works on the database of this computer. For the real server, see [Commands for the real server](../DEPLOY.md#commands-for-the-real-server).
 
 | Command                     | What it does                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `npm.cmd run superadmin`    | Makes the super admin, or gives them a new password. See above                                                    |
-| `npm.cmd run localdb`       | Starts the private MongoDB on this computer                                                                       |
-| `npm.cmd test`              | Tests the API and the database, on temporary collections in the private MongoDB                                   |
+| `npm.cmd run db`            | Starts the database and the pretend inbox in Docker. `db:stop` stops them and keeps what is in them               |
+| `npm.cmd test`              | Tests the API and the database, on temporary collections in the database in Docker                                |
 | `npm.cmd run e2e:dev`       | Uses the connected website in Chrome, from sign-in to sign-out                                                    |
 | `npm.cmd run e2e`           | The same on the built website. Run `npm run build` in Frontend first                                              |
 | `npm.cmd run e2e:assistant` | Uses the assistant in Chrome, with a stand-in for the AI                                                          |
@@ -38,7 +39,8 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 
 | Setting                            | Purpose                                                                                                                                                                  |
 | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `MONGODB_URI`                      | The database, with its name at the end of the address. It must be a replica set, as every Atlas cluster is                                                               |
+| `MONGODB_URI`                      | Only on a host: the database, with its name at the end of the address. It must be a replica set, as every Atlas cluster is. Leave it empty here                          |
+| `TEST_MONGODB_URI`                 | Only if the tests should use another database than the one in Docker. It has to be on this computer and be called `money_test`                                           |
 | `PORT`                             | Where the server listens. The default is 4080                                                                                                                            |
 | `PUBLIC_APP_URL`                   | The address people open. Links in emails start with it, and browsers may only write from it. Leave it empty while developing                                             |
 | `NODE_ENV`, `TRUST_PROXY`, `HOST`  | Only on a host. `production`, how many proxies stand in front (one if empty), and where to listen (everywhere if empty). [Putting it online](../DEPLOY.md) explains them |
@@ -89,6 +91,19 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 - **Every index on a person's records starts with their ledger.** A question therefore only ever touches the records of one person, however many people there are. `npm test` checks that the main reads use an index and look at no more documents than they return.
 - **A save writes only what changed.** The counters in `ledgers` change with it in one transaction. Its cost does not grow with the length of the history.
 - **A restore is written beside the old ledger** and takes its place in one step, so a broken connection never leaves half of it. The old one is kept for Undo, for 48 hours or until the next restore, and then cleared away.
+
+### On this computer
+
+`npm.cmd run db` starts two things from [docker-compose.yml](../docker-compose.yml). Only this computer can reach them.
+
+| What | Where | What for |
+| --- | --- | --- |
+| MongoDB 8.0 | `127.0.0.1:27180` | `money_dev` for trying things out, `money_test` for the tests |
+| [Mailpit](https://mailpit.axllent.org) | [127.0.0.1:8025](http://127.0.0.1:8025/) | Shows every email of the local server. None of them leaves this computer |
+
+- **Real records cannot be reached from here.** Unless `NODE_ENV` is `production`, the server and its commands refuse every database that is not on this computer. The rule is in `src/db/address.js`. The tests accept nothing but `money_test`.
+- For the emails, set `SMTP_URL` and `MAIL_FROM` as in `.env.example`, and leave `SMS_PROVIDER` empty.
+- What you try out stays when Docker or the computer is switched off. To start over with an empty database, run `docker compose down --volumes` in the main folder.
 
 ## How the apps stay the same
 
@@ -143,7 +158,7 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 
 ## Tests
 
-`npm.cmd test` needs the private MongoDB (`npm.cmd run localdb`). It makes collections of its own and deletes them afterwards. No real record is ever touched, and nothing is sent to Groq or anyone else.
+`npm.cmd test` needs the database in Docker (`npm.cmd run db`). It makes collections of its own and deletes them afterwards. No real record is ever touched, and nothing is sent to Groq or anyone else.
 
 | File                                            | What it makes sure of                                                                                                                                                                                     |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -151,6 +166,7 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 | `services/security.test.js`                     | Every request is tried by nobody, by another website, by a member, with an ended session, with a password from an admin and with the ids of somebody else. A request that is added later is tried as well |
 | `services/negative.test.js`                     | Odd values in every field, header and address, damaged backups, and questions about impossible dates. Nothing may be called a mistake of the server                                                       |
 | `services/usage.test.js`                        | Hundreds of changes in any order on two devices, repeated and taken back, and several at the same moment. `$env:SEED=5` and `$env:STEPS=500` try another order                                            |
+| `db/address.test.js`                            | The server, its commands and the tests refuse every database that is not on this computer                                                                                                                 |
 | `services/{api,account,people,storage}.test.js` | Each feature by itself, what the database keeps, and its indexes                                                                                                                                          |
 | `assistant/*.test.js`, `ai/*.test.js`           | Answers, privacy and limits of the assistant, with a stand-in for Groq                                                                                                                                    |
 

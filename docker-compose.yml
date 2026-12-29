@@ -1,0 +1,43 @@
+# Only for developing and testing on this computer. Start it with `npm.cmd run db` in Backend.
+# Nobody else on the network can reach either of them, and the server on a host does not use this file.
+name: moneymanager
+
+services:
+  # A replica set with one member, because saving needs transactions. It has two databases: money_dev for trying things
+  # out, and money_test, where every test makes collections of its own and deletes them.
+  db:
+    image: mongo:8.0
+    command: ['--replSet', 'rs0', '--bind_ip_all', '--wiredTigerCacheSizeGB', '0.5']
+    ports: ['127.0.0.1:27180:27017']
+    volumes: ['db:/data/db']
+    restart: unless-stopped
+    # The first check makes the replica set. It is healthy once it can be written to. A save does not wait for the disk,
+    # which is slow inside Docker: if the computer crashes, the last moment is lost, and here that does not matter.
+    healthcheck:
+      test:
+        - CMD
+        - mongosh
+        - --quiet
+        - --eval
+        - >-
+          try { rs.status() }
+          catch {
+            rs.initiate({
+              _id: 'rs0',
+              writeConcernMajorityJournalDefault: false,
+              members: [{ _id: 0, host: '127.0.0.1:27017' }]
+            })
+          }
+          if (!db.hello().isWritablePrimary) quit(1)
+      interval: 3s
+      timeout: 10s
+      retries: 20
+
+  # A pretend inbox. Every email the server on this computer sends arrives at http://127.0.0.1:8025 and nowhere else.
+  mail:
+    image: axllent/mailpit
+    ports: ['127.0.0.1:1025:1025', '127.0.0.1:8025:8025']
+    restart: unless-stopped
+
+volumes:
+  db:

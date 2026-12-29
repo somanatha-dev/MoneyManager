@@ -843,7 +843,8 @@ test('the assistant on a real server', async (t) => {
       assert.equal(calls(), before + 1)
       const { model, input } = groq.calls.at(-1)
       assert.equal(model, 'openai/gpt-oss-20b')
-      assert.deepEqual(input, { words: 'papaya from someone' })
+      // Either of the two can be first, and one of them has a capital letter.
+      assert.deepEqual({ ...input, words: input.words.toLowerCase() }, { words: 'papaya from someone' })
       // What runs by itself has a switch of its own.
       await set(asha, { automatic: false })
       for (const [path, body] of [

@@ -1,5 +1,6 @@
 const mongoose = require('mongoose')
 const models = require('../models')
+const { isLocal } = require('./address')
 const { problem } = require('./problem')
 
 /** Opens the database and gives back every collection, ready to use. Tests pass a prefix of their own. */
@@ -19,6 +20,13 @@ async function connect(uri, { prefix = '', pool = 20 } = {}) {
       writeConcern: { w: 'majority' },
     })
     .asPromise()
+    .catch((error) => {
+      if (error.name !== 'MongooseServerSelectionError' || !isLocal(uri)) throw error
+      throw problem(
+        'The database on this computer does not answer. ' +
+          'Start Docker Desktop, then run "npm.cmd run db" in the Backend folder.'
+      )
+    })
   try {
     const { setName, msg, maxWireVersion } = await db.db.admin().command({ hello: 1 })
     if (!setName && msg !== 'isdbgrid')

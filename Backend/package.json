@@ -12,7 +12,8 @@
     "e2e:dev": "node tests/browser/website.mjs --vite",
     "e2e:assistant": "node tests/browser/assistant.mjs --vite",
     "contract": "node src/routes/contract.js",
-    "localdb": "node src/db/local.js",
+    "db": "cd .. && docker compose up -d --wait",
+    "db:stop": "cd .. && docker compose stop",
     "superadmin": "node src/db/superadmin.js",
     "ai": "node src/ai/cli.js"
   },

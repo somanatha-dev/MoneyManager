@@ -2,6 +2,7 @@
 const path = require('node:path')
 const { z } = require('zod')
 const { connect } = require('../db')
+const { address } = require('../db/address')
 const { createGroq } = require('./groq')
 const { models } = require('./settings')
 
@@ -48,7 +49,7 @@ const checks = [
 
 async function main([command = 'status'], print = console.log) {
   require('dotenv').config({ path: path.join(__dirname, '../../.env'), quiet: true })
-  const store = await connect(process.env.MONGODB_URI || require('../db/local').uri(), { pool: 2 })
+  const store = await connect(address(), { pool: 2 })
   try {
     const ai = createGroq({ env: process.env, store, transport: fetch })
     if (command === 'on' || command === 'off') {
@@ -88,7 +89,7 @@ async function check(ai, print) {
 
 if (require.main === module)
   main(process.argv.slice(2)).catch((error) => {
-    console.error('This did not work.', error.name, error.code || '')
+    console.error('This did not work.', error.public ? error.message : error.name, error.code || '')
     process.exitCode = 1
   })
 module.exports = { check }

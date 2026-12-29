@@ -1,6 +1,7 @@
 const fs = require('node:fs')
 const path = require('node:path')
 const { connect } = require('./src/db')
+const { address } = require('./src/db/address')
 const { keepClean } = require('./src/db/cleaner')
 const { problem } = require('./src/db/problem')
 const { createApp } = require('./src/app')
@@ -26,13 +27,10 @@ function config() {
     host: process.env.HOST?.trim() || (production ? '0.0.0.0' : '127.0.0.1'),
     trustProxy: proxies ? Number(proxies) : 'loopback',
     ...createMessages(process.env),
-    uri: process.env.MONGODB_URI || require('./src/db/local').uri(),
+    uri: address(),
   }
 }
 async function main() {
-  // Local development reuses the dedicated replica set across nodemon restarts.
-  if (!process.env.MONGODB_URI && process.env.NODE_ENV !== 'production')
-    await require('./src/db/local').local()
   const settings = config()
   const store = await connect(settings.uri)
   const stopCleaning = keepClean(store)
@@ -77,7 +75,7 @@ if (require.main === module)
     process.exitCode = 1
     if (e.public) return console.error(e.message)
     console.error(
-      'Startup failed. Check MONGODB_URI in Backend/.env, and that Atlas allows this network address.',
+      'Startup failed. Check MONGODB_URI, and that Atlas allows the network address of this server.',
       e.name,
       e.code || ''
     )

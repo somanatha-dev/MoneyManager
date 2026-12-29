@@ -270,7 +270,7 @@ test('connected API in isolated replica set', async (t) => {
   await t.test('larger backup, reconnect and readiness during connection loss', async () => {
     const { connect } = require('../db')
     const { read } = require('../db/ledger')
-    const { uri } = require('../db/local')
+    const { testAddress } = require('../db/address')
     const rows = Array.from({ length: 2000 }, (_, i) => ({
       id: 'large' + i,
       type: 'expense',
@@ -288,7 +288,7 @@ test('connected API in isolated replica set', async (t) => {
     const owner = (await a('me')).data.id
     const prefix = store.users.collection.name.slice(0, -'users'.length)
     assert.match(prefix, /^test_[0-9a-f]{32}_$/)
-    const second = await connect(uri('money_test'), { prefix })
+    const second = await connect(testAddress(), { prefix })
     try {
       const state = await read(second, second.users.base.Types.ObjectId.createFromHexString(owner), today)
       assert.equal(state.meta.revision, result.meta.revision)

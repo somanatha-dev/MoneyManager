@@ -40,7 +40,7 @@ AI_FREE_PLAN_CONFIRMED=yes
 | `npm.cmd run ai -- on` | Allows it again |
 | `npm.cmd run ai -- check` | Asks each model one tiny question |
 
-These commands use the database in `Backend/.env`. They only touch the one document that counts AI use.
+These commands use the database on this computer. For the real server, see [Commands for the real server](../DEPLOY.md#commands-for-the-real-server). They only touch the one document that counts AI use.
 
 ## Two models, and how fast they have to be
 
@@ -119,7 +119,7 @@ The choices under **Profile → Assistant** are in `users.assistant`. Chats belo
 ## Switching it off, and going back
 
 - **One person:** Profile → Assistant. This hides chats, suggestions and observations. Nothing is deleted.
-- **AI for everybody:** `npm.cmd run ai -- off`, or `AI_ENABLED=off` and a restart. Answers, goals and all forms stay.
+- **AI for everybody:** `AI_ENABLED=off` in the settings of the host, which starts the server again, or `npm.cmd run ai -- off` [for the real server](../DEPLOY.md#commands-for-the-real-server). Answers, goals and all forms stay.
 - **Going back to the version before:** everything was added, nothing was changed or moved, so there is no migration and entries, bills, loans and plans need nothing. The version before does not know goals and remembered categories. Export a backup first, because backups made there do not contain them. `conversations`, `turns`, `proposals`, `dismissals` and `aibudget` can be dropped without losing any money data.
 
 ## Every place where it appears
@@ -170,7 +170,7 @@ No test can reach Groq. `src/ai/guard.js` blocks every connection that leaves th
 
 | Command | What it does |
 | --- | --- |
-| `npm.cmd test` | Everything on the server, on temporary collections in the private MongoDB |
+| `npm.cmd test` | Everything on the server, on temporary collections in the database in Docker |
 | `npm.cmd run e2e:assistant` | Uses the assistant in Chrome, on the connected website, with the stand-in |
 
 ## Where things are

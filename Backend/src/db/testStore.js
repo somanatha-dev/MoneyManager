@@ -1,6 +1,6 @@
 require('../ai/guard')
 const { connect } = require('./index')
-const { uri } = require('./local')
+const { testAddress } = require('./address')
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const { createApp } = require('../app')
@@ -24,7 +24,7 @@ const owner = {
  */
 async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
   const prefix = 'test_' + randomUUID().replaceAll('-', '') + '_'
-  const store = await connect(uri('money_test'), { prefix })
+  const store = await connect(testAddress(), { prefix })
   const messages = []
   const config = {
     origin: 'http://127.0.0.1',

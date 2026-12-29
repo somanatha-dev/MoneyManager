@@ -1,10 +1,11 @@
 // Makes the super admin, or gives them a new password when they are locked out. It asks for the password, so that it is
 // never part of a command, a file or a log.
+const path = require('node:path')
 const readline = require('node:readline')
 const { Writable } = require('node:stream')
-const { config } = require('../../server')
 const { mobile, showMobile, validEmail } = require('../../../Frontend/src/domain/people.js')
 const { connect } = require('./index')
+const { address: database, isLocal } = require('./address')
 const { problem } = require('./problem')
 const { makeSuperAdmin } = require('../services/identity')
 
@@ -72,14 +73,17 @@ async function choose(s, email, ask) {
 }
 
 async function main([address = '', number = '', ...rest]) {
+  require('dotenv').config({ path: path.join(__dirname, '../../.env'), quiet: true })
   const email = address.trim().toLowerCase()
   const phone = mobile(number)
   const name = rest.join(' ').trim()
   if (!validEmail(email) || !phone || !name) stop('Say who it is, like this:\n  ' + usage)
-  const s = await connect(config().uri, { pool: 2 })
+  const uri = database()
+  const s = await connect(uri, { pool: 2 })
   const { ask, close } = asking()
   try {
     console.log(`Super admin: ${name}, ${email}, ${showMobile(phone)}`)
+    console.log(isLocal(uri) ? 'On this computer, for trying things out.' : 'IN THE REAL DATABASE.')
     const keep = await choose(s, email, ask)
     const password = await askPassword(ask)
     const { isNew } = await makeSuperAdmin(s, { email, phone, name, password, keep })

@@ -5,7 +5,7 @@ const { randomUUID } = require('node:crypto')
 const { startTest } = require('../db/testStore')
 const { connect } = require('../db')
 const { clean } = require('../db/cleaner')
-const { uri } = require('../db/local')
+const { testAddress } = require('../db/address')
 const { follow } = require('../../../Frontend/src/domain/sync.js')
 const { demoBills, sample } = require('../../../Frontend/tests/fixtures/ledger.js')
 
@@ -88,7 +88,7 @@ test('storage', async (t) => {
     older.$jsonSchema.properties.role.enum = ['Admin', 'Member']
     await db.db.command({ collMod: name, validator: older })
     await users.collection.dropIndex('role_1')
-    const again = await connect(uri('money_test'), { prefix: name.slice(0, -'users'.length), pool: 2 })
+    const again = await connect(testAddress(), { prefix: name.slice(0, -'users'.length), pool: 2 })
     await again.db.close()
     assert.ok((await rules()).$jsonSchema.properties.role.enum.includes('Super admin'))
     assert.ok((await users.collection.indexes()).some(({ name, unique }) => name === 'role_1' && unique))

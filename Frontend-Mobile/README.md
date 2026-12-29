@@ -92,7 +92,7 @@ These stay on the phone and are never sent:
 | `BACKEND_URL` | While developing: where the backend is, seen from this computer. The default is `http://127.0.0.1:4080` |
 | `EXPO_PUBLIC_API_URL` | For a finished app only: the `https` address of the backend, in `eas.json`. It becomes part of the app, so never put a secret in a setting whose name starts with `EXPO_PUBLIC_` |
 
-An app that was loaded from this computer, with `start` or with `fast`, always uses the backend on this computer, whatever is set. If that is not running, the app says that it is not connected. **Which records that backend uses is another matter:** `MONGODB_URI` in `Backend/.env` can be the same database as the real server's. Leave it empty there to try things out with a private one.
+An app that was loaded from this computer, with `start` or with `fast`, always uses the backend on this computer, whatever is set. If that is not running, the app says that it is not connected. That backend uses the database in Docker on this computer, never the real records, so you need an account there too. [Its guide](../Backend/README.md#run-it) says how to make one.
 
 ## Before publishing to a store
 

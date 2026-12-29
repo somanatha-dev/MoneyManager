@@ -4,7 +4,7 @@ A personal money app for daily spending, bills, borrowing and reports. Amounts a
 
 ## Run it
 
-In Backend start `npx nodemon server.js` or `node server.js`. In another terminal inside Frontend run `npm run dev`. Nothing else may use port 5173. Open [MoneyManager](http://127.0.0.1:5173/) to sign in. See the [backend guide](../Backend/README.md) for first-time account setup. On a fresh checkout run `npm ci` in each folder first.
+In Backend run `npm.cmd run db` once, then `npm.cmd run dev`. In another terminal inside Frontend run `npm run dev`. Nothing else may use port 5173. Open [MoneyManager](http://127.0.0.1:5173/) to sign in. See the [backend guide](../Backend/README.md) for first-time account setup. On a fresh checkout run `npm ci` in each folder first.
 
 **For everyday use it is faster without `npm run dev`:** run `npm.cmd run build` here once, and again after each change to the code. Then only the server has to run, and the finished website is at [127.0.0.1:4080](http://127.0.0.1:4080/).
 
@@ -67,7 +67,7 @@ The server hands out the finished website, so it needs no host of its own. [DEPL
 
 ## Browser checks
 
-They need Playwright and the private MongoDB (`npm.cmd run localdb` in Backend). Run `npm.cmd run build` first. Each check signs in to a real server with an account and collections of its own, which are deleted afterwards. Your own records are never touched.
+They need Playwright and the database in Docker (`npm.cmd run db` in Backend). Run `npm.cmd run build` first. Each check signs in to a real server with an account and collections of its own, which are deleted afterwards. Your own records are never touched.
 
 ~~~powershell
 npm.cmd run test:browser

@@ -65,8 +65,22 @@ It gives a link to an `.apk` file that you can install on your own phone and sen
 - An account for the reviewer, because nobody can sign up in the app. Make a new member for it, never your own.
 - Android asks for no more than internet, whether there is a connection, vibration and notifications. Backup of the app's data to Google is off, because it holds money records.
 
+## Commands for the real server
+
+The commands in `Backend` only use the database on this computer. In the two cases below they have to reach the real one. Open a new PowerShell window in `Backend` and type these two lines first. The second one asks for the address of the Atlas database, which you find in the settings of the host:
+
+```powershell
+$env:NODE_ENV = 'production'
+$env:MONGODB_URI = Read-Host 'Address of the database'
+```
+
+- **You are locked out:** `npm.cmd run superadmin name@example.com 9876543210 "Your name"` gives the super admin a new password.
+- **AI has to stop at once:** `npm.cmd run ai -- off`, and later `on`.
+
+Close the window afterwards. It forgets both, so nothing that you try out later can reach the real records.
+
 ## Later
 
 - **A new version of the server:** the website is new at once. Phones keep the version they have, so do not remove or rename what the API gives them.
 - **Going back:** start the previous version again. Make a copy of the database before a large change.
-- **AI stays free,** because Groq's free limits are shared by everyone. When they are used up, the assistant says so and works again by itself. `npm.cmd run ai -- off` in `Backend` switches it off.
+- **AI stays free,** because Groq's free limits are shared by everyone. When they are used up, the assistant says so and works again by itself. `AI_ENABLED=off` in the settings of the host switches it off.
