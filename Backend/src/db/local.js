@@ -129,4 +129,4 @@ if (require.main === module)
     console.error('Local database startup failed.', e.public ? e.message : e.code || e.name)
     process.exitCode = 1
   })
-module.exports = { uri, dir, local }
+module.exports = { uri, local }

@@ -21,39 +21,42 @@ function send(req, data, meta = {}, status = 200) {
   if (meta.revision != null) res.set('ETag', '"' + meta.revision + '"')
   return res.status(status).json({ data, meta: { ...meta, requestId: req.requestId, asOf: req.now } })
 }
+/** What is said about an error that is not one of our own. Its own words could give something away. */
+const told = {
+  400: ['MALFORMED', 'Invalid request.'],
+  409: ['CONFLICT', 'This record already exists.'],
+  413: ['TOO_LARGE', 'File too large.'],
+  415: ['MEDIA_TYPE', 'JSON required.'],
+  422: ['INVALID', 'Check the submitted fields.'],
+  500: ['INTERNAL', 'Could not complete the request.'],
+  503: ['UNAVAILABLE', 'Database unavailable. Try again.'],
+}
+/** The database is the only thing a request waits for that can break off like this. */
+const brokenOff = new Set(['ECONNRESET', 'ECONNREFUSED', 'EPIPE', 'ETIMEDOUT'])
+function statusOf(err) {
+  if (err instanceof z.ZodError) return 422
+  if (err.code === 11000) return 409
+  if (err.name?.startsWith('Mongo') || brokenOff.has(err.code)) return 503
+  // Express says this about a body it cannot read, an address with a broken "%" and the like.
+  if (err.status >= 400 && err.status < 500) return err.status
+  // Lists inside lists, thousands of them deep.
+  if (err instanceof RangeError && err.message.includes('call stack')) return 400
+  return 500
+}
+/** Where something went wrong, without its message, because that could hold what someone typed. */
+const placeOf = (err) =>
+  err.stack
+    ?.match(/\n +at .+/g)
+    ?.slice(0, 3)
+    .join('')
+    .replace(/\s+/g, ' ') ?? ''
 function errors(err, req, res, next) {
   if (res.headersSent) return next(err)
-  const validation = err instanceof z.ZodError
-  const duplicate = err.code === 11000
-  const body = err.type === 'entity.parse.failed' || err instanceof URIError
-  const status = err.public
-    ? err.status
-    : validation
-      ? 422
-      : duplicate
-        ? 409
-        : err.status === 413
-          ? 413
-          : body
-            ? 400
-            : err.name?.startsWith('Mongo')
-              ? 503
-              : 500
-  const code = err.public
-    ? err.code
-    : { 400: 'MALFORMED', 409: 'CONFLICT', 413: 'TOO_LARGE', 422: 'INVALID', 503: 'UNAVAILABLE' }[status] ||
-      'INTERNAL'
-  const message = err.public
-    ? err.message
-    : {
-        400: 'Invalid request.',
-        409: 'This record already exists.',
-        413: 'File too large.',
-        422: 'Check the submitted fields.',
-        503: 'Database unavailable. Try again.',
-      }[status] || 'Could not complete the request.'
-  if (status >= 500 && !err.public) console.error(req.requestId, err.name, err.code || '')
-  const fields = validation ? err.issues.slice(0, 12).map((i) => i.path.join('.')) : undefined
+  const status = err.public ? err.status : statusOf(err)
+  const [code, message] = err.public ? [err.code, err.message] : (told[status] ?? told[400])
+  if (status >= 500 && !err.public)
+    console.error(req.requestId, err.name, err.code || '', status === 500 ? placeOf(err) : '')
+  const fields = err instanceof z.ZodError ? err.issues.slice(0, 12).map((i) => i.path.join('.')) : undefined
   res
     .status(status)
     .json({ error: { code, message, fields, requestId: req.requestId, retryable: status >= 500 } })

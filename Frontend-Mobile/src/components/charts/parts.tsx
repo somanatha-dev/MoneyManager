@@ -5,7 +5,7 @@ import Svg, { Line } from 'react-native-svg'
 import { ease } from '@/theme/motion'
 import { Text } from '../Text'
 
-export type Share = { key: string; value: number; color: string }
+type Share = { key: string; value: number; color: string }
 // Hidden amounts become equal parts, so the bar gives nothing away.
 const shares = (parts: Share[], hidden?: boolean) =>
   parts.filter((part) => hidden || part.value > 0).map((part) => ({ ...part, value: hidden ? 1 : part.value }))

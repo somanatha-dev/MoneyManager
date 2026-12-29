@@ -1,11 +1,12 @@
 const express = require('express')
 const compression = require('compression')
 const helmet = require('helmet')
-const { rateLimit } = require('express-rate-limit')
 const path = require('node:path')
 const fs = require('node:fs')
+const { setTimeout: wait } = require('node:timers/promises')
 const { clock } = require('../../Frontend/src/domain/model.js')
 const { policies, errors, randomUUID, fail } = require('./middlewares/access')
+const { limiter } = require('./middlewares/limits')
 const keep = (res) => res.set('Cache-Control', 'public, max-age=31536000, immutable')
 const keepForADay = (res) => res.set('Cache-Control', 'public, max-age=86400')
 /** What a page may load and do. Whatever is not named is refused. Tags inside the page itself need the `nonce`. */
@@ -33,6 +34,7 @@ function createApp(s, config) {
       contentSecurityPolicy: false,
       strictTransportSecurity: config.origin.startsWith('https:'),
       crossOriginOpenerPolicy: { policy: 'same-origin' },
+      xFrameOptions: { action: 'deny' },
     })
   )
   app.use((req, res, next) => {
@@ -56,21 +58,18 @@ function createApp(s, config) {
   // By address, for callers who are not signed in. Many people can share one address, so once they are
   // known they are counted one by one instead. See routes/accounts.js.
   api.use(
-    rateLimit({
+    limiter({
       windowMs: 60000,
       limit: 600,
-      standardHeaders: false,
-      legacyHeaders: false,
       skipSuccessfulRequests: true,
       requestWasSuccessful: (req) => !!req.me,
-      handler: () => fail(429, 'RATE_LIMIT', 'Too many requests. Try again shortly.'),
+      message: 'Too many requests. Try again shortly.',
     })
   )
+  // A host asks this every few seconds and wants an answer at once, also when the database does not give one.
+  const isReady = async () => (await s.db.db.admin().command({ hello: 1 })).isWritablePrimary === true
   api.get('/health/ready', async (req, res) => {
-    let ready = false
-    try {
-      ready = (await s.db.db.admin().command({ hello: 1 })).isWritablePrimary === true
-    } catch {}
+    const ready = await Promise.race([isReady(), wait(3000, false, { ref: false })]).catch(() => false)
     res.status(ready ? 200 : 503).json({ ready })
   })
   api.use(p.guard)

@@ -1,6 +1,6 @@
 // What the AI remembers of someone: their last five questions of today, with the answers. Every new day starts empty.
 // The chats that a person keeps are the memory, so a deleted chat is forgotten at once. Nothing is stored twice.
-const { redact } = require('./redact')
+const { escaped, redact } = require('./redact')
 const { plain } = require('./parts')
 
 const most = 5
@@ -8,7 +8,6 @@ const most = 5
 const people = 500
 
 const dayOf = (today) => new Date(today + 'T00:00:00+05:30')
-const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 function createMemory(s) {
   const unsaved = new Map()

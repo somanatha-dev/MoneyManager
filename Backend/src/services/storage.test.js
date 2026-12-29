@@ -196,6 +196,7 @@ test('storage', async (t) => {
           { ledger, loan },
         ],
       }),
+      'who lent money': store.entries.find({ ledger, type: 'borrow' }).select('note'),
       'the salary': store.entries.find({ $or: [{ ledger, salaryMonth: new Date('2026-12-01') }] }),
       'a bill': store.entries.find({ $or: [{ ledger, 'bill.group': 'example0' }] }),
       earliest: store.entries.find({ ledger }).sort({ at: 1 }).limit(1),
@@ -220,6 +221,49 @@ test('storage', async (t) => {
       if (['everything', 'news', 'earliest'].includes(name)) assert.doesNotMatch(plan, /"SORT"/, name)
       assert.ok(stats.totalDocsExamined <= stats.nReturned, name + ' ' + stats.totalDocsExamined)
     }
+  })
+
+  await t.test('trying a backup again and again does not fill the database', async () => {
+    const kept = structuredClone(db)
+    const check = async () => (await call('imports/validate', { ledger: kept })).data.importId
+    const confirm = async () => call('imports/' + (await check()) + '/commit', { confirmed: true })
+    for (let i = 0; i < 3; i++) await check()
+    await confirm()
+    const { meta } = await confirm()
+    await check()
+    // The one in use, the one that Undo brings back, and the one that waits to be confirmed.
+    const states = (await store.ledgers.find().lean()).map(({ state }) => state)
+    assert.deepEqual(states.sort(), ['active', 'retired', 'staged'])
+    assert.equal(await store.entries.countDocuments(), 3 * kept.rows.length)
+    await call('operations/' + meta.operation + '/undo', {})
+    assert.deepEqual(db, kept)
+    await store.ledgers.updateMany({ state: 'staged' }, { $set: { expires: new Date(0) } })
+    await clean(store)
+  })
+
+  await t.test('a backup that another device overtakes leaves nothing behind', async () => {
+    const ledger = structuredClone(db)
+    const { collection } = store.entries
+    const insert = collection.insertMany.bind(collection)
+    const began = Promise.withResolvers()
+    const overtaken = Promise.withResolvers()
+    // The first one stops in the middle, until the second one is complete.
+    const slow = async (...args) => {
+      began.resolve()
+      await overtaken.promise
+      return insert(...args)
+    }
+    t.mock.method(collection, 'insertMany', slow, { times: 1 })
+    const first = call('imports/validate', { ledger })
+    await began.promise
+    const second = await call('imports/validate', { ledger })
+    overtaken.resolve()
+    assert.deepEqual([(await first).error?.code, second.status], ['IMPORT_EXPIRED', 200])
+    const known = (await store.ledgers.find().lean()).map(({ _id }) => _id)
+    for (const name of ['entries', 'categories', 'bills', 'reviews'])
+      assert.equal(await store[name].countDocuments({ ledger: { $nin: known } }), 0, name)
+    await store.ledgers.updateMany({ state: 'staged' }, { $set: { expires: new Date(0) } })
+    await clean(store)
   })
 
   await t.test('a replaced ledger can come back, and is cleaned away later', async () => {

@@ -10,7 +10,7 @@ export type ReminderState = {
   snooze?: { date: string; until: number; who: string } | null
 }
 /** What belongs to this phone and not to the account. */
-export type PhonePrefs = Partial<Pick<Preferences, 'theme' | 'hidden' | 'notify'>>
+type PhonePrefs = Partial<Pick<Preferences, 'theme' | 'hidden' | 'notify'>>
 
 const isObject = (value: unknown) => !!value && typeof value === 'object'
 

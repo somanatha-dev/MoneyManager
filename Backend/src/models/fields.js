@@ -35,7 +35,6 @@ const part = (shape) => define(shape, { _id: false })
 const expireAt = (schema, field, seconds = 0) => schema.index({ [field]: 1 }, { expireAfterSeconds: seconds })
 
 module.exports = {
-  largest,
   money,
   link,
   int,

@@ -4,6 +4,7 @@ import { Button, TextButton } from '@/components/buttons'
 import { Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
+import { entryCount } from '@/components/words'
 import { fresh, label } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
 import { chooseBackup, readBackup, shareBackup } from '@/lib/backup'
@@ -16,7 +17,7 @@ import type { LedgerData } from '@/types'
 /** What takes the place of the ledger. An empty one is `from` nowhere. */
 type Found = { ledger: LedgerData; from?: string }
 
-const count = (ledger: LedgerData) => (ledger.rows.length === 1 ? '1 entry' : ledger.rows.length + ' entries')
+const count = (ledger: LedgerData) => entryCount(ledger.rows.length)
 
 export function Backup() {
   const { db, today, restore, close, started } = useApp()
@@ -94,7 +95,11 @@ export function Backup() {
         )}
         <Message>{message}</Message>
         {started && !found && (
-          <TextButton style={styles.again} disabled={busy} onPress={() => setFound({ ledger: migrateLedger(fresh(today)) })}>
+          <TextButton
+            style={styles.again}
+            disabled={busy}
+            onPress={() => setFound({ ledger: migrateLedger(fresh(today)) })}
+          >
             Erase everything and start again
           </TextButton>
         )}

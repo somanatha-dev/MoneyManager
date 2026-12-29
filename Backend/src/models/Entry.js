@@ -43,6 +43,8 @@ schema.index({ ledger: 1, id: 1 }, { unique: true })
 schema.index({ ledger: 1, rev: 1, _id: 1 })
 // A day or a week: duplicates, likely bill payments, and the earliest entry.
 schema.index({ ledger: 1, at: 1 })
+// Everyone who lent money, because their names never leave the server. Only the few entries that borrow are in it.
+schema.index({ ledger: 1, type: 1 }, { partialFilterExpression: { type: 'borrow' } })
 // The next three hold only the few entries that have the field.
 schema.index({ ledger: 1, loan: 1 }, only('loan'))
 // One salary a month.

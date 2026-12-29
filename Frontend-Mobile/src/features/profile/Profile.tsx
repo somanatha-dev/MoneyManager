@@ -7,9 +7,10 @@ import { Switch } from '@/components/controls'
 import { Icon } from '@/components/Icon'
 import { Columns, Page, PageHead } from '@/components/Page'
 import { Text } from '@/components/Text'
-import { reminderCommand } from '@/domain/commands.js'
 import { rankCategories } from '@/domain/categories.js'
+import { reminderCommand } from '@/domain/commands.js'
 import { effective, twelve } from '@/domain/model.js'
+import { ordinal } from '@/domain/observe.js'
 import { accessText, initials, isAdmin, showMobile } from '@/domain/people.js'
 import { useApp } from '@/state/app'
 import { HeroColors, useTheme } from '@/theme/ThemeProvider'
@@ -17,8 +18,6 @@ import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow'
 import { Ring } from './Ring'
-
-const ordinal = (n: number) => n + (n % 100 > 10 && n % 100 < 14 ? 'th' : ['th', 'st', 'nd', 'rd'][n % 10] || 'th')
 
 /** How far the contact card reaches up into the coloured header on phones. */
 const overlap = 98

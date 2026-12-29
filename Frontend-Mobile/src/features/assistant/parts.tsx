@@ -91,7 +91,7 @@ export function Highlight({ above, children, below }: { above?: string; children
 
 type Example = { title: string; onPress: () => void }
 
-export function Examples({ list, icon = 'arrow', onPage }: { list: Example[]; icon?: string; onPage?: boolean }) {
+export function Examples({ list, onPage }: { list: Example[]; onPage?: boolean }) {
   const c = useColors()
   return (
     <View style={{ gap: 6 }}>
@@ -105,7 +105,7 @@ export function Examples({ list, icon = 'arrow', onPage }: { list: Example[]; ic
           style={[styles.example, { backgroundColor: onPage ? c.card : c.raised }]}
         >
           <Text style={styles.fill}>{title}</Text>
-          <Icon name={icon} size={17} color={c.accentText} />
+          <Icon name="arrow" size={17} color={c.accentText} />
         </Press>
       ))}
     </View>
@@ -180,15 +180,13 @@ type CoverProps = {
   onPress: () => void
   leave: string
   onLeave: () => void
-  /** Lies over a screen instead of being one. */
-  over?: boolean
 }
 
 /** Stands in for something that cannot be shown now, and says why. */
-export function Cover({ icon, title, text, action, onPress, leave, onLeave, over }: CoverProps) {
+export function Cover({ icon, title, text, action, onPress, leave, onLeave }: CoverProps) {
   const { scheme, colors } = useTheme()
   return (
-    <View style={[over ? StyleSheet.absoluteFill : styles.page, styles.cover, { backgroundColor: colors.canvas }]}>
+    <View style={[styles.page, styles.cover, { backgroundColor: colors.canvas }]}>
       <StatusBar style={scheme === 'light' ? 'dark' : 'light'} />
       <Tile icon={icon} size={56} iconSize={24} round />
       <Text kind="headline" center accessibilityRole="header">

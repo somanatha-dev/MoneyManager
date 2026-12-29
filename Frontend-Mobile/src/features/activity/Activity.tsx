@@ -7,6 +7,7 @@ import { Swatch } from '@/components/charts/parts'
 import { DayGroup } from '@/components/entries'
 import { ListPage, MonthButton, PageHead } from '@/components/Page'
 import { Text } from '@/components/Text'
+import { entryCount } from '@/components/words'
 import { clearFilters, filterChips } from '@/domain/filters.js'
 import { spentByCategory } from '@/domain/insights.js'
 import { during, earlier, expenses, findMatches, lastDay, sum } from '@/domain/model.js'
@@ -122,7 +123,7 @@ export function Activity() {
   )
   const found = filtered && (
     <Text kind="sub" style={styles.found}>
-      {rows.length === 1 ? '1 entry' : rows.length + ' entries'}
+      {entryCount(rows.length)}
       {type || cat || level || bill ? ', ' + fmt(sum(rows)) : ''}
     </Text>
   )

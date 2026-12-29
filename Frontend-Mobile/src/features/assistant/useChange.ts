@@ -1,5 +1,5 @@
-import type { Command } from '@/domain/commands.js'
 import { apply } from '@/domain/apply.js'
+import type { Command } from '@/domain/commands.js'
 import { useApp } from '@/state/app'
 
 /** Saves a change that needs no more questions. It shows at once, and is sent when it can be. */

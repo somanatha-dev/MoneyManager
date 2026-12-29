@@ -4,7 +4,7 @@ const spending = require('./spending')
 const planning = require('./planning')
 const habits = require('./habits')
 const { say } = require('./parts')
-const { answer: shape } = require('./shape')
+const { complete } = require('./shape')
 const { clean } = require('./understand')
 
 /** What can be answered without a single entry. */
@@ -39,7 +39,7 @@ function answerTo(question, understood, db, today) {
   const make = !db.rows.length && !always.has(topic) ? talk.empty : makers[topic]
   const { scope: next, facts, ask, ...answer } = make({ ...understood, db, today, question })
   const proposal = answer.proposal && { id: '0'.repeat(24), ...answer.proposal }
-  const checked = shape.parse(clean({ source: undefined, ...answer, text: answer.text || say``, proposal }))
+  const checked = complete(clean({ source: undefined, ...answer, text: answer.text || say``, proposal }))
   return {
     answer: checked,
     facts,

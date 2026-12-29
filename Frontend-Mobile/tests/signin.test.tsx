@@ -2,10 +2,13 @@ import './setup'
 import { screen } from 'expo-router/testing-library'
 import { clock, fresh } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
+import { clearBackups } from '@/lib/backup'
 import { account } from '@/state/account'
 import type { LedgerData } from '@/types'
 import { book } from './fixtures/ledger.js'
 import { keep, kept, open, pause, tap, type } from './phone'
+
+jest.mock('@/lib/backup', () => ({ ...jest.requireActual('@/lib/backup'), clearBackups: jest.fn() }))
 
 // The app with an account. The server is only as real as these screens need.
 const owner = { id: 'u1', name: 'Asha Rao', email: 'asha@example.com', phone: '', role: 'Admin', revision: 1 }
@@ -213,6 +216,23 @@ test('an admin turns off someone’s access, and confirms who they are when aske
   await tap('Continue')
   expect(sent).toMatchObject([{ path: '/admin/people/u2/access', method: 'PUT', body: { on: false } }])
   expect(screen.getAllByText('Ravi can’t sign in now.').length).toBeGreaterThan(0)
+})
+
+test('when someone else ends the access, the ledger and the files made for sharing go from this phone', async () => {
+  await open('/profile')
+  await signIn()
+  // The copy is written a little later.
+  await pause(3000)
+  expect(kept('account:u1')).not.toBeNull()
+  jest.mocked(clearBackups).mockClear()
+  globalThis.fetch = jest.fn(async () => {
+    const error = { code: 'SIGN_IN', message: 'Sign in again.' }
+    return { ok: false, status: 401, json: async () => ({ error }) }
+  }) as any
+  await tap('Nightly review')
+  expect(screen.getAllByText('Welcome back')).toHaveLength(1)
+  expect(kept('account:u1')).toBeNull()
+  expect(clearBackups).toHaveBeenCalledTimes(1)
 })
 
 test('without a connection it says so, and tells what would be lost', async () => {

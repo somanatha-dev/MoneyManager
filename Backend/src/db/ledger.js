@@ -5,10 +5,12 @@ const { digest, conflict, revision, check, fail } = require('../middlewares/acce
 const { validateLedger } = require('../services/validation')
 const { kept } = require('../models/Removal')
 const { shift } = require('../../../Frontend/src/domain/model.js')
+const { clean, empty } = require('./cleaner')
 const { checked, echo, lists, month, monthText, reviewed, settings } = require('./shape')
 
 const hour = 3600000
 const largestLedger = 100000
+const recheck = 'Recheck the backup before restoring.'
 /** Entries in the order they were saved. Everything else in the order it was made. */
 const inOrder = (kind) => (kind === 'rows' ? { rev: 1, _id: 1 } : { _id: 1 })
 const kinds = Object.keys(lists)
@@ -407,17 +409,30 @@ const start = (s, req, rule) => async (head, operation) => {
   return { whole: true, writes: [...writes, operation(null, true)] }
 }
 
-/** Writes a checked backup beside the ledger in use. Nobody sees it until it is confirmed. */
+/**
+ * Writes a checked backup beside the ledger in use. Nobody sees it until it is confirmed. One that was checked before
+ * and never confirmed goes first, so that trying again and again does not fill the database.
+ */
 async function stage(s, owner, db) {
+  await s.ledgers.updateMany({ owner, state: 'staged' }, { $set: { expires: new Date(0) } })
+  await clean(s)
   const head = headOf(db, { owner, state: 'staged', revision: 0, expires: new Date(Date.now() + hour / 6) })
   await s.ledgers.create(head)
   for (const [name, documents] of Object.entries(documentsOf(head._id, db)))
     for (let i = 0; i < documents.length; i += 5000)
       await s[name].collection.insertMany(documents.slice(i, i + 5000), { ordered: false })
+  // Another device may have begun the same in the meantime, and taken this one away before it was complete.
+  if (!(await s.ledgers.exists({ _id: head._id, state: 'staged', expires: { $gt: new Date() } }))) {
+    await empty(s, head._id)
+    fail(409, 'IMPORT_EXPIRED', recheck)
+  }
   return String(head._id)
 }
 
-/** Two small writes, whatever the size of the ledgers. The old one is kept for two days. */
+/**
+ * A few small writes, whatever the size of the ledgers. The old one is kept for two days. Undo goes back one step only,
+ * so one that was replaced before can go.
+ */
 function swapLedgers(head, next, state) {
   const revision = (head?.revision ?? 0) + 1
   const expires = new Date(Date.now() + 48 * hour)
@@ -433,7 +448,13 @@ function swapLedgers(head, next, state) {
     filter: { _id: next, state, expires: { $gt: new Date() } },
     update: { $set: { state: 'active', revision }, $unset: { expires: 1 } },
   }
-  return retire ? [retire, activate] : [activate]
+  const forget = head && {
+    model: 'Ledger',
+    name: 'updateMany',
+    filter: { owner: head.owner, state: 'retired', _id: { $nin: [head._id, next] } },
+    update: { $set: { expires: new Date(0) } },
+  }
+  return head ? [retire, activate, forget] : [activate]
 }
 
 const restore = (s, req) => async (head, operation) => {
@@ -447,7 +468,7 @@ const restore = (s, req) => async (head, operation) => {
       state: 'staged',
       expires: { $gt: new Date() },
     }))
-  check(staged, 'Recheck the backup before restoring.', 409, 'IMPORT_EXPIRED')
+  check(staged, recheck, 409, 'IMPORT_EXPIRED')
   const undo = head && { ledger: head._id }
   return { whole: true, undo, writes: [...swapLedgers(head, staged._id, 'staged'), operation(undo, true)] }
 }

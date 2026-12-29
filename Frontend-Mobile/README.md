@@ -37,7 +37,7 @@ npm.cmd run fast
 | --- | --- |
 | `src/app` | One file for each screen address (Expo Router). They only point to a screen in `features` |
 | `src/features` | One folder for each area: home, entry, activity, plan, bills, reports, profile, settings, assistant |
-| `src/components` | Parts used on more than one screen: buttons, fields, sheets, cards, pickers, charts |
+| `src/components` | Parts used on more than one screen: buttons, fields, sheets, cards, pickers, charts, and wording that repeats |
 | `src/shell` | What surrounds every screen: the bottom bar or side rail, sheets and messages |
 | `src/state` | The signed-in account and its waiting changes, the ledger in use, preferences, open sheets, and what each screen can read and change |
 | `src/domain` | Money maths, bill schedules, categories and storage. No React here |
@@ -72,7 +72,7 @@ The phone keeps a copy of the signed-in person's ledger, so the app opens at onc
 3. The app asks for news when it opens or comes back to the front. The answer holds only what changed elsewhere.
 4. If another device changed the same thing first, that change stays. The app says which of yours was not saved.
 
-The key of the session is in the phone's encrypted storage. The password is never stored. Signing out removes the ledger from the phone, and warns first if something was not sent yet. When an admin ends the access, or someone signs out everywhere because a phone is lost, the ledger also goes from that phone as soon as it is online. Only changes that were never sent stay, for the same person.
+The key of the session is in the phone's encrypted storage. The password is never stored. Signing out removes the ledger from the phone, and warns first if something was not sent yet. When an admin ends the access, or someone signs out everywhere because a phone is lost, the ledger also goes from that phone as soon as it is online, together with any backup file that was made there to be shared. Only changes that were never sent stay, for the same person.
 
 **A new account is empty.** Home then shows three first steps. **Profile → Backup** saves or restores a file, and can erase everything to start again. **Undo** in the message afterwards takes either back.
 

@@ -2,7 +2,7 @@
 import { createRequire } from 'node:module'
 import { randomUUID } from 'node:crypto'
 import { fileURLToPath, pathToFileURL } from 'node:url'
-import { startTest } from '../db/testStore.js'
+import { startTest } from '../../src/db/testStore.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
 
 /** With `--vite` the website comes from its source files, otherwise from the last build. */

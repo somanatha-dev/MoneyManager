@@ -166,21 +166,20 @@ type DateFieldProps = {
   change: (day: string) => void
   min?: string
   max?: string
-  missing?: boolean
   /** Leaves out the year, for narrow fields. */
   short?: boolean
   /** Can be cleared again. */
   optional?: boolean
 }
 
-export function DateField({ label, value, change, min, max, missing, short, optional }: DateFieldProps) {
+export function DateField({ label, value, change, min, max, short, optional }: DateFieldProps) {
   const { open } = useApp()
   const text = value
     ? dateLabel(value, { weekday: 'short', day: 'numeric', month: 'short', ...(!short && { year: 'numeric' }) })
     : 'Choose a date'
   return (
     <Picker
-      {...{ label, text, missing }}
+      {...{ label, text }}
       icon="calendar"
       onPress={() => open('date', { title: label, value, min, max, optional, choose: change })}
     />

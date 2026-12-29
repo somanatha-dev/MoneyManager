@@ -1,6 +1,6 @@
-const { rateLimit } = require('express-rate-limit')
-const { check, fail, send } = require('../middlewares/access')
-const { z, strict, day } = require('../services/validation')
+const { check, send } = require('../middlewares/access')
+const { byPerson, limiter } = require('../middlewares/limits')
+const { z, strict, text, day } = require('../services/validation')
 const { proposed } = require('../services/money')
 const { byProposal, commit } = require('../db/ledger')
 const { scope } = require('../assistant/shape')
@@ -13,7 +13,7 @@ const { nameTask, readTask, copied, version } = require('../assistant/tasks')
 const { isSuper } = require('../../../Frontend/src/domain/people.js')
 const { readEntries, readBills } = require('../../../Frontend/src/domain/describe.js')
 
-const typed = (most) => z.string().trim().min(1).max(most)
+const typed = (most) => text().trim().min(1).max(most)
 const bodies = {
   settings: strict(Object.fromEntries(names.map((name) => [name, z.boolean()])))
     .partial()
@@ -46,13 +46,12 @@ function assistant(r, s, config) {
   const ai = config.ai ?? offline
   const turns = createTurns(s, ai)
   const { own, isId, gone } = turns
-  const often = rateLimit({
+  const often = limiter({
     windowMs: 60000,
     limit: () => config.questionsPerMinute ?? 30,
     standardHeaders: true,
-    legacyHeaders: false,
-    keyGenerator: (req) => String(req.me._id),
-    handler: () => fail(429, 'RATE_LIMIT', 'That is a lot of questions. Try again in a minute.'),
+    keyGenerator: byPerson,
+    message: 'That is a lot of questions. Try again in a minute.',
   })
   const needsLedger = (req, res, next) => {
     check(req.ledger, 'Start a ledger first.', 404, 'NO_LEDGER')
@@ -70,8 +69,11 @@ function assistant(r, s, config) {
   }
 
   r.get('/assistant', async (req) => {
-    const dismissed = req.ledger ? await s.dismissals.find(own(req)).select('key').lean() : []
-    send(req, { ...(await show(req.me)), dismissed: dismissed.map(({ key }) => key) })
+    const [state, dismissed] = await Promise.all([
+      show(req.me),
+      req.ledger ? s.dismissals.find(own(req)).select('key').lean() : [],
+    ])
+    send(req, { ...state, dismissed: dismissed.map(({ key }) => key) })
   })
   r.patch('/assistant/settings', async (req) => {
     const input = bodies.settings.parse(req.body)

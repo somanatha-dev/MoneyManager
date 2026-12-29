@@ -8,17 +8,18 @@ import { useColors } from '@/theme/ThemeProvider'
 import { Text } from '../Text'
 import { Axis } from './Axis'
 
+const height = 170
+
 type PaceProps = {
   /** Running totals with the origin at index 0, one more item than days so far. */
   series: number[]
   limit: number | null
   count: number
   name: string
-  height?: number
 }
 
 /** Running everyday spending against the same limit spread evenly over the month. */
-export function PaceChart({ series, limit, count, name, height = 170 }: PaceProps) {
+export function PaceChart({ series, limit, count, name }: PaceProps) {
   const c = useColors()
   const id = useId().replace(/[^a-z0-9]/gi, '')
   const [width, setWidth] = useState(0)

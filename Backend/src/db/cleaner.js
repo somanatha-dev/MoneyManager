@@ -5,6 +5,11 @@ const contents = [
   ...['reviews', 'removals', 'conversations', 'turns', 'proposals', 'dismissals'],
 ]
 
+/** Deletes everything in a ledger, but not the ledger itself. */
+async function empty(s, ledger) {
+  for (const name of contents) await s[name].deleteMany({ ledger })
+}
+
 /** Deletes ledgers that were replaced, or staged and never confirmed, once their time is up. */
 async function clean(s) {
   for (;;) {
@@ -17,7 +22,7 @@ async function clean(s) {
       )
       .lean()
     if (!ledger) return
-    for (const name of contents) await s[name].deleteMany({ ledger: ledger._id })
+    await empty(s, ledger._id)
     await s.ledgers.deleteOne({ _id: ledger._id })
   }
 }
@@ -31,15 +36,8 @@ const gone = (u) => u.removed && u.removed.getTime() < lastDay()
  * An account that was not deleted before is left alone.
  */
 async function eraseAccount(s, id) {
-  if (
-    !gone(
-      await s.users
-        .findById(id)
-        .lean()
-        .then((u) => u ?? {})
-    )
-  )
-    return
+  const u = await s.users.findById(id).lean()
+  if (!u || !gone(u)) return
   await s.ledgers.updateMany({ owner: id }, { $set: { state: 'deleting', expires: new Date(0) } })
   await clean(s)
   for (const name of ['sessions', 'tokens']) await s[name].deleteMany({ user: id })
@@ -64,4 +62,4 @@ function keepClean(s) {
   return () => clearInterval(timer)
 }
 
-module.exports = { clean, eraseAccount, eraseAccounts, gone, keepClean }
+module.exports = { clean, empty, eraseAccount, eraseAccounts, gone, keepClean }

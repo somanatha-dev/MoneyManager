@@ -1,0 +1,215 @@
+// What the server answers, for the list of all requests and for the tests. Both apps rely on exactly this.
+const { z, strict, id, day, month, ledger } = require('../services/validation')
+const { schema: user } = require('../models/User')
+const { names } = require('../assistant/settings')
+const { answer, parts, scope } = require('../assistant/shape')
+const { bodies: accounts } = require('./accounts')
+
+const objectId = z.string().regex(/^[0-9a-f]{24}$/)
+const secret = z.string().length(43)
+const revision = z.int().min(0)
+const done = strict({ ok: z.literal(true) })
+const role = z.enum(user.path('role').enumValues)
+const phone = z.string().regex(/^(\d{10})?$/)
+const localTime = z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/)
+/** Why AI gave nothing. The apps have words for each. */
+const problem = z.string().min(1).max(20)
+
+const Me = strict({
+  id: objectId,
+  name: z.string(),
+  phone,
+  email: z.email(),
+  role,
+  revision,
+  verified: z.boolean(),
+  temporary: z.boolean(),
+})
+const Person = strict({
+  id: objectId,
+  name: z.string(),
+  email: z.email(),
+  phone,
+  on: z.boolean(),
+  invited: z.boolean(),
+  temporary: z.boolean(),
+  role,
+  tint: z.string(),
+  revision,
+  erasedOn: day.optional(),
+})
+const Preferences = accounts.preferences
+
+// ---- The ledger
+
+const Ledger = ledger
+const { rows, cats, bills, goals, hints, reviewed: _, ...settings } = ledger.shape
+const kinds = { rows, cats, bills, goals: goals.unwrap(), hints: hints.unwrap() }
+/** What a device needs to follow a change, with nothing that stayed the same. */
+const Changes = strict({
+  ...kinds,
+  removed: strict(Object.fromEntries(Object.keys(kinds).map((kind) => [kind, z.array(id)]))).partial(),
+  reviewed: z.record(month, z.array(day)),
+  settings: strict(settings).optional(),
+})
+/** Everything, only what changed, or nothing because nothing is new. */
+const news = { ledger: Ledger.optional(), changes: Changes.optional() }
+const News = strict(news)
+const Start = strict({ me: Me, preferences: Preferences, ...news, ledger: Ledger.nullish() })
+
+// ---- The assistant
+
+const Chat = strict({
+  id: objectId,
+  title: z.string(),
+  updated: z.iso.datetime(),
+  turns: z.int().min(0),
+  scope,
+})
+const Turn = strict({
+  id: objectId,
+  key: z.string(),
+  question: z.string().optional(),
+  before: scope.optional(),
+  state: z.enum(['running', 'done', 'stopped', 'failed']),
+  answer: answer
+    .extend({
+      proposal: answer.shape.proposal
+        .unwrap()
+        .extend({ state: z.enum(['open', 'done', 'cancelled', 'expired']) })
+        .optional(),
+    })
+    .optional(),
+  revision: revision.optional(),
+  at: z.iso.datetime(),
+  useful: z.boolean().optional(),
+})
+const Assistant = strict({
+  settings: strict(Object.fromEntries(names.map((name) => [name, z.boolean()]))),
+  cloud: strict({ ready: z.boolean(), reason: z.string(), hint: z.string().optional() }),
+  dismissed: z.array(z.string()).optional(),
+})
+const Insight = strict({
+  kind: z.enum(['good', 'watch', 'idea']),
+  possible: z.boolean(),
+  text: parts,
+  figures: answer.shape.metrics.unwrap(),
+})
+
+const schemas = {
+  ...{ Me, Person, Preferences, Ledger, Changes, News, Start, Chat, Turn, Assistant, Insight },
+  Done: done,
+  Error: strict({
+    code: z.string().regex(/^[A-Z_]+$/),
+    message: z.string().min(1),
+    fields: z.array(z.string()).optional(),
+    requestId: z.uuid(),
+    retryable: z.boolean(),
+  }),
+  Meta: strict({
+    requestId: z.uuid(),
+    /** The clock in India, although it ends in "Z". Both apps set their own clock by it and expect it like this. */
+    asOf: z.iso.datetime(),
+    revision: revision.optional(),
+    /** Sent back as `since` to hear only what is new. */
+    mark: z.string().optional(),
+    /** What to undo, or nothing when this cannot be undone. */
+    operation: id.nullish(),
+    replayed: z.boolean().optional(),
+  }),
+}
+
+/** The `data` of each answer. Everything that changes a ledger answers with `News`. */
+const answers = {
+  'get /auth/csrf': strict({ csrf: secret }),
+  'post /auth/sessions': strict({ me: Me, token: secret.optional() }),
+  'get /auth/session': strict({ me: Me }),
+  'delete /auth/session': done,
+  'delete /auth/sessions': done,
+  'post /auth/recovery': strict({ by: z.enum(['mobile', 'email']), wait: z.int() }),
+  'post /auth/recovery/check': strict({ token: secret }),
+  'post /auth/recovery/complete': done,
+  'post /auth/email/confirm': done,
+  'get /me': Me,
+  'patch /me': Me,
+  'put /me/first-password': strict({ me: Me }),
+  'put /me/password': done,
+  'post /me/email-verifications': strict({ pending: z.literal(true) }),
+  'get /me/preferences': Preferences,
+  'patch /me/preferences': Preferences,
+  'get /admin/people': strict({ people: z.array(Person) }),
+  'post /admin/people': strict({ person: Person, password: z.string() }),
+  'get /admin/people/:id': Person,
+  ...Object.fromEntries(
+    ['patch', 'delete', 'put /role', 'put /access', 'delete /sessions', 'post /restore', 'post /erase'].map(
+      (action) => {
+        const [method, path = ''] = action.split(' ')
+        return [`${method} /admin/people/:id${path}`, strict({ person: Person })]
+      }
+    )
+  ),
+  'put /admin/people/:id/password': strict({ person: Person, password: z.string() }),
+  ...Object.fromEntries(
+    ['/admin/history', '/admin/people/:id/history'].map((path) => [
+      'get ' + path,
+      strict({
+        events: z.array(
+          strict({ id: objectId, by: z.string(), name: z.string(), action: z.string(), at: localTime })
+        ),
+      }),
+    ])
+  ),
+  'get /bootstrap': Start,
+  'get /ledger/changes': News,
+  'post /imports/validate': strict({
+    importId: objectId,
+    start: day,
+    entries: z.int().min(0),
+    bills: z.int().min(0),
+    cash: z.int(),
+    debt: z.int(),
+    expense: z.int(),
+  }),
+  'get /assistant': Assistant,
+  'patch /assistant/settings': Assistant,
+  'post /assistant/turns': strict({ conversation: Chat.nullable(), turn: Turn, scope }),
+  'post /assistant/turns/:id/explanation': strict({
+    explain: z.enum(['done', 'none']),
+    points: answer.shape.points,
+    notice: problem.optional(),
+  }),
+  'put /assistant/turns/:id/feedback': strict({ useful: z.boolean().nullable() }),
+  'post /assistant/insights': strict({
+    items: z.array(Insight).nullish(),
+    revision: revision.optional(),
+    problem: problem.optional(),
+  }),
+  'get /assistant/conversations': strict({ conversations: z.array(Chat) }),
+  'post /assistant/conversations/search': strict({ conversations: z.array(Chat) }),
+  'get /assistant/conversations/:id': strict({
+    conversation: Chat,
+    turns: z.array(Turn),
+    more: z.boolean(),
+  }),
+  'patch /assistant/conversations/:id': strict({ id: objectId, title: z.string() }),
+  'delete /assistant/conversations': strict({ deleted: z.int().min(0) }),
+  'delete /assistant/conversations/:id': strict({ deleted: z.literal(1) }),
+  'post /assistant/proposals/:id/cancel': strict({ state: z.literal('cancelled') }),
+  'put /assistant/dismissals/:key': strict({ key: z.string() }),
+  'delete /assistant/dismissals/:key': done,
+  'post /assistant/category': strict({ cat: id.nullable(), problem: problem.optional() }),
+  'post /assistant/icon': strict({ icon: z.string().nullable(), problem: problem.optional() }),
+  // The start of a form for each entry or bill, which the person still completes.
+  'post /assistant/read': strict({
+    items: z.array(z.record(z.string(), z.unknown())),
+    problem: problem.optional(),
+  }),
+}
+/** Answers that are not wrapped in `data` and `meta`. */
+const plain = {
+  'get /health/live': strict({ live: z.literal(true), you: z.string() }),
+  'get /health/ready': strict({ ready: z.boolean() }),
+  'get /backups/export': strict({ app: z.literal('MoneyManager'), saved: day, ledger: Ledger }),
+}
+
+module.exports = { answers, plain, schemas }

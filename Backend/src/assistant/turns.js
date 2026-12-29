@@ -5,14 +5,14 @@ const { read } = require('../db/ledger')
 const { createCache } = require('../ai/cache')
 const { understand } = require('./understand')
 const { answerTo } = require('./answer')
-const { redact } = require('./redact')
+const { escaped, redact } = require('./redact')
 const { createMemory } = require('./memory')
 const tasks = require('./tasks')
 const { picture } = require('./picture')
 const { chatTask, insightTask, openAnswer, insightsFrom } = require('./open')
-const { say, count, inside } = require('./parts')
+const { say, count, inside, spanOf } = require('./parts')
 const { settingsOf } = require('./settings')
-const { answer: shape } = require('./shape')
+const { complete } = require('./shape')
 
 const minute = 60000
 const day = 1440 * minute
@@ -34,6 +34,11 @@ const own = (req) => ({ owner: req.me._id, ledger: req.ledger._id })
 /** What a chat is about, without empty places. The database would keep those as null, which no question may have. */
 const tidy = (scope) => Object.fromEntries(Object.entries(scope).filter(([, value]) => value !== undefined))
 const isId = (id) => /^[0-9a-f]{24}$/.test(id || '')
+/** Begins something that is waited for later. Until then nobody hears that it failed. */
+function begin(work) {
+  work.catch(() => {})
+  return work
+}
 
 function createTurns(s, ai) {
   const once = createCache()
@@ -83,7 +88,7 @@ function createTurns(s, ai) {
     const { text: words, points, metrics, follow } = openAnswer(value, facts)
     return {
       made: {
-        answer: shape.parse({
+        answer: complete({
           text: words,
           by: 'ai',
           ...(points.length ? { points } : {}),
@@ -106,17 +111,19 @@ function createTurns(s, ai) {
   async function insights(req, { from, to, ask: tapped }) {
     const settings = settingsOf(req.me)
     if (!settings.cloud) return { problem: 'cloud' }
+    const span = spanOf({ from, to }, req.today)
+    const place = `${req.ledger._id} ${span.from} ${span.to}`
+    const old = seen.get(place)
+    const show = ({ items = null, revision }) => ({ items, revision })
+    // Home and Reports ask every time they open, so what is known already is answered without reading the entries.
+    if (old?.items && old.revision === req.ledger.revision) return show(old)
+    if (!tapped && old?.at > Date.now() - pause) return show(old)
     const { ledger: db, meta } = await read(s, req.me._id, req.today)
-    const { facts, lines, times, rows, span } = picture({
+    const { facts, lines, times, rows } = picture({
       ...{ db, today: req.today, names: namesIn(req, db) },
       scope: { from, to },
     })
     if (rows < 5) return { problem: 'few' }
-    const place = `${req.ledger._id} ${span.from} ${span.to}`
-    const old = seen.get(place)
-    const show = ({ items = null, revision }) => ({ items, revision })
-    if (old?.items && old.revision === meta.revision) return show(old)
-    if (!tapped && old?.at > Date.now() - pause) return show(old)
     if (!tapped && !settings.automatic) return old ? show(old) : { items: null }
     const input = { times, figures: lines, question: 'What stands out?' }
     const usable = (value) => insightsFrom(value, facts).length > 0
@@ -231,11 +238,12 @@ function createTurns(s, ai) {
   async function ask(req, input) {
     const settings = settingsOf(req.me)
     const { question, key, scope } = input
+    const finding = settings.history ? begin(chatFor(req, input)) : null
     const known = await again(req, key)
     if (known) return known
     check(!input.ai || settings.cloud, 'Switch on AI first.', 403, 'AI_OFF')
     const signal = stopped(req)
-    const chat = settings.history ? await chatFor(req, input) : null
+    const chat = await finding
     const turn = { _id: new Types.ObjectId(), ...own(req), key, state: 'running', at: new Date() }
     // Without a history only the id is written, for a day, so that nothing is answered twice.
     if (chat) Object.assign(turn, { conversation: chat._id, question, before: scope || {} })
@@ -248,6 +256,7 @@ function createTurns(s, ai) {
     }
     const mine = { _id: turn._id, state: 'running' }
     try {
+      const reading = begin(read(s, req.me._id, req.today))
       if (chat?.fresh) {
         const { fresh: _, ...document } = chat
         await s.conversations.create({ ...document, turns: 1 })
@@ -255,7 +264,7 @@ function createTurns(s, ai) {
       } else if (chat)
         await s.conversations.updateOne({ _id: chat._id }, { $inc: { turns: 1 }, $set: { updated: turn.at } })
 
-      const { ledger: db, meta } = await read(s, req.me._id, req.today)
+      const { ledger: db, meta } = await reading
       let understood = understand(question, scope, db, req.today)
       if (input.ai) understood = { ...understood, sure: false, beyond: true }
       let notice = ''
@@ -296,10 +305,13 @@ function createTurns(s, ai) {
       if (notice) answer.notice = notice
       if (answer.proposal) answer.proposal = await propose(req, chat, answer.proposal, meta.revision)
       const done = { state: 'done', revision: meta.revision, ...(chat ? { answer } : {}) }
+      const [saved] = await Promise.all([
+        s.turns.updateOne(mine, { $set: done }),
+        chat && s.conversations.updateOne({ _id: chat._id }, { $set: { scope: next } }),
+      ])
       // Deleted in the meantime, so it must not come back.
-      if (!(await s.turns.updateOne(mine, { $set: done })).matchedCount) gone()
-      if (chat) await s.conversations.updateOne({ _id: chat._id }, { $set: { scope: next } })
-      else memory.remember(req, question, answer)
+      if (!saved.matchedCount) gone()
+      if (!chat) memory.remember(req, question, answer)
       return {
         conversation: chat && showChat({ ...chat, turns: chat.turns + 1, updated: turn.at, scope: next }),
         turn: showTurn(
@@ -391,7 +403,7 @@ function createTurns(s, ai) {
     ).map(showChat)
   /** Chats with some words in their name or in one of their questions. */
   async function find(req, text) {
-    const words = { $regex: text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), $options: 'i' }
+    const words = { $regex: escaped(text), $options: 'i' }
     const asked = await s.turns.distinct('conversation', { ...own(req), question: words })
     const found = await s.conversations
       .find({ ...own(req), $or: [{ title: words }, { _id: { $in: asked } }] })

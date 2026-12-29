@@ -1,6 +1,6 @@
 import { useRef, useState } from 'react'
-import { deleteEntryCommand, entryCommand } from '@/domain/commands.js'
 import { withCategory } from '@/domain/categories.js'
+import { deleteEntryCommand, entryCommand } from '@/domain/commands.js'
 import {
   changeEntry,
   datePart,

@@ -96,7 +96,7 @@ export type OpenSheetFn = <K extends SheetKind>(
   ...options: object extends SheetOptions[K] ? [options?: SheetOptions[K]] : [options: SheetOptions[K]]
 ) => void
 
-export type SheetActions = ReturnType<typeof sheetActions>
+type SheetActions = ReturnType<typeof sheetActions>
 export type SheetStack = SheetActions & { sheets: OpenSheet[] }
 export const SheetsContext = createContext<Pick<SheetStack, 'sheets' | 'remove'>>({ sheets: [], remove: () => {} })
 export const useSheets = () => use(SheetsContext)

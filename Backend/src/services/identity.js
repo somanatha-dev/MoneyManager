@@ -4,8 +4,9 @@ const { z } = require('zod')
 const { Types } = require('mongoose')
 const { tints, mobile } = require('../../../Frontend/src/domain/people.js')
 const { digest, token, check } = require('../middlewares/access')
+const { text } = require('./validation')
 const email = z.string().trim().max(120).email().toLowerCase()
-const name = z.string().trim().min(1).max(60)
+const name = text().trim().min(1).max(60)
 const password = z.string().min(8).max(128)
 /** Empty, or an Indian mobile number. It is kept as ten digits. */
 const phone = z

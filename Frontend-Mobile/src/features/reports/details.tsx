@@ -7,6 +7,7 @@ import { Form } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { SheetList } from '@/components/SheetList'
 import { Text } from '@/components/Text'
+import { entryCount } from '@/components/words'
 import { allowance, dayIsOver } from '@/domain/allowance.js'
 import { spentByCategory } from '@/domain/insights.js'
 import {
@@ -276,7 +277,7 @@ export function EntryList({ title, type, cat, level, fixed, addType, ...options 
         <>
           <Between>
             <Text kind="figure">{fmt(total)}</Text>
-            <Text kind="sub">{rows.length === 1 ? '1 entry' : rows.length + ' entries'}</Text>
+            <Text kind="sub">{entryCount(rows.length)}</Text>
           </Between>
           {category && oneLevel == null && rows.length > 0 && (
             <SplitBar

@@ -15,20 +15,10 @@ const typeLook: Partial<Record<EntryType, [icon: string, tone: string]>> = {
   invest: ['chart', 'accent'],
 }
 
-export function CategoryTile({
-  cat,
-  type = 'expense',
-  size,
-  iconSize,
-}: {
-  cat?: Category | null
-  type?: EntryType
-  size?: number
-  iconSize?: number
-}) {
+export function CategoryTile({ cat, type = 'expense' }: { cat?: Category | null; type?: EntryType }) {
   const look = categoryLook(cat)
   const [icon, tone] = typeLook[type] || [look.icon, 'tint-' + look.tint]
-  return <Tile icon={icon} tone={tone} size={size} iconSize={iconSize} />
+  return <Tile icon={icon} tone={tone} />
 }
 
 type Style = { dated?: boolean; brief?: boolean }

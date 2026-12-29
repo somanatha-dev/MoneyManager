@@ -4,8 +4,13 @@ const { validDate, slot } = require('../../../Frontend/src/domain/bills.js')
 const { validate } = require('../../../Frontend/src/domain/model.js')
 const { isLedger } = require('../../../Frontend/src/domain/storage.js')
 const strict = z.strictObject
+/** What someone typed. Half of an emoji and the invisible character 0 cannot be stored or searched for. */
+const text = () => z.string().overwrite((typed) => typed.replaceAll('\0', '').toWellFormed())
 const id = z.string().regex(/^[a-zA-Z0-9_-]{1,100}$/)
-const day = z.string().refine((x) => x >= '1900-01-01' && validDate(x))
+/** The first and the last day there can be. */
+const firstDay = '1900-01-01',
+  lastDay = '9998-12-31'
+const day = z.string().refine((x) => x >= firstDay && x <= lastDay && validDate(x))
 const month = z
   .string()
   .regex(/^(?:19\d{2}|[2-9]\d{3})-(0[1-9]|1[0-2])$/)
@@ -17,7 +22,7 @@ const positive = cash.min(1),
   level = z.int().min(0).max(2)
 const dateOrEmpty = day.or(z.literal(''))
 const dayNumber = z.int().min(1).max(31)
-const title = z.string().trim().min(1).max(160)
+const title = text().trim().min(1).max(160)
 const cat = strict({
   id,
   name: title,
@@ -53,18 +58,18 @@ const billInput = strict({
   cat: id.or(z.literal('')).optional(),
   anchor: dayNumber.nullish(),
   end: dateOrEmpty.optional(),
-  notes: z.string().max(200).optional(),
+  notes: text().max(200).optional(),
 })
 const bill = billInput.extend({
   id,
   group: id,
   status: z.enum(['active', 'paused', 'ended']),
-  changes: z.record(day, override),
+  changes: z.record(day, override).refine((changes) => Object.keys(changes).length <= 5000),
 })
 const billLink = strict({
   series: id,
   group: id,
-  key: z.string().max(210),
+  key: text().max(210),
   original: day.optional(),
   due: day.optional(),
   name: title,
@@ -75,7 +80,7 @@ const entry = strict({
   amount: positive,
   date: day,
   time,
-  note: z.string().max(1000).default(''),
+  note: text().max(1000).default(''),
   cat: id.optional(),
   level: level.optional(),
   fixed: bool.optional(),
@@ -90,14 +95,14 @@ const setup = strict({
 const reminder = strict({ reminder: time, enabled: bool })
 const goal = strict({
   id,
-  name: z.string().trim().min(1).max(60),
+  name: text().trim().min(1).max(60),
   target: positive,
   monthly: positive,
   saved: cash.default(0),
   last: month.optional(),
   done: bool.optional(),
 })
-const hint = strict({ id, words: z.string().trim().toLowerCase().min(2).max(60), cat: id })
+const hint = strict({ id, words: text().trim().toLowerCase().min(2).max(60), cat: id })
 const ledger = setup.extend({
   ...reminder.shape,
   version: z.literal(2),
@@ -110,6 +115,13 @@ const ledger = setup.extend({
   goals: z.array(goal).max(200).default([]),
   hints: z.array(hint).max(1000).default([]),
 })
+/** Every date of a bill since it began is worked out for each request, and nobody else is answered meanwhile. */
+const mostDates = 30000
+function datesSoFar({ status, interval, start }, today) {
+  if (status !== 'active' || !interval) return 0
+  const [from, to] = [start, today].map((date) => Number(date.slice(0, 4)) * 12 + Number(date.slice(5, 7)))
+  return Math.max(0, (to - from) / interval)
+}
 function unique(list, key) {
   check(new Set(list.map(key)).size === list.length, 'Duplicate record in this ledger.', 409, 'DUPLICATE')
 }
@@ -142,6 +154,8 @@ function validateLedger(input, now) {
     check(b.variable || b.amount, 'Set the fixed bill amount.')
     check(!b.anchor || b.interval === null || slot(b, 0) === b.start, 'Invalid calendar anchor.')
   }
+  const dates = db.bills.reduce((sum, b) => sum + datesSoFar(b, today), 0)
+  check(dates <= mostDates, 'These bills began too long ago. Check their first dates.')
   let total = Math.abs(db.opening)
   for (const r of db.rows) {
     total += r.amount
@@ -184,13 +198,15 @@ function validateLedger(input, now) {
 module.exports = {
   z,
   strict,
+  text,
+  firstDay,
+  lastDay,
   id,
   day,
   month,
   time,
   positive,
   level,
-  type,
   cat,
   rate,
   plan,
@@ -201,5 +217,6 @@ module.exports = {
   goal,
   hint,
   override,
+  ledger,
   validateLedger,
 }

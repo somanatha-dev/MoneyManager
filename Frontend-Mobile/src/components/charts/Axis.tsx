@@ -1,7 +1,7 @@
 import { StyleSheet, View } from 'react-native'
 import { Text } from '../Text'
 
-export type Mark = { key: string | number; text: string; at: number; edge?: 'start' | 'end' }
+type Mark = { key: string | number; text: string; at: number; edge?: 'start' | 'end' }
 
 /** Labels under a chart. `at` is a share of the width, from 0 to 100. */
 export function Axis({ marks }: { marks: Mark[] }) {

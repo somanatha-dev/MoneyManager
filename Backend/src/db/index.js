@@ -11,6 +11,8 @@ async function connect(uri, { prefix = '', pool = 20 } = {}) {
       minPoolSize: Math.min(pool, 4),
       maxIdleTimeMS: 300000,
       serverSelectionTimeoutMS: 10000,
+      // Also how long the database may be silent before it counts as gone. Otherwise everyone waits most of a minute.
+      connectTimeoutMS: 10000,
       autoIndex: false,
       autoCreate: false,
       bufferCommands: false,
@@ -68,7 +70,9 @@ async function prepare(store) {
         })
       else if (JSON.stringify(options.validator) !== JSON.stringify(validator))
         await store.db.db.command({ collMod: collection.name, validator }).catch(explain)
-      if (model.schema.indexes().length) await store[key].createIndexes()
+      // All of them in one request. Mongoose would ask for one after another.
+      const indexes = model.schema.indexes().map(([fields, options]) => ({ key: fields, ...options }))
+      if (indexes.length) await store.db.db.collection(collection.name).createIndexes(indexes)
     })
   )
 }

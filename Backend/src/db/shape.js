@@ -168,4 +168,4 @@ const checked = {
 const reviewed = (reviews) =>
   Object.fromEntries(reviews.flatMap((review) => checked.show(review).map((date) => [date, true])))
 
-module.exports = { between, checked, day, echo, lists, month, monthText, reviewed, settings }
+module.exports = { between, checked, echo, lists, month, monthText, reviewed, settings }

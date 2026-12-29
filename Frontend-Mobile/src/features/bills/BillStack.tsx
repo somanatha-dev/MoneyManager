@@ -17,6 +17,7 @@ import { IconButton } from '@/components/buttons'
 import { Icon } from '@/components/Icon'
 import { Press } from '@/components/Press'
 import { Text } from '@/components/Text'
+import { lowerFirst } from '@/components/words'
 import { billIcon } from '@/domain/billCards.js'
 import { amend, cadence, relative, retire } from '@/domain/bills.js'
 import { billCommand, occurrenceCommand } from '@/domain/commands.js'
@@ -31,7 +32,6 @@ import type { BillCard as Card } from '@/types'
 import type { BillStackState } from './useBillStack'
 
 export const stackHeight = 344
-const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 const sheen: Stop[] = [
   ['#ffffff00', 0.3],
   ['#ffffff1a', 0.46],
@@ -125,7 +125,7 @@ function BillCard({ card, index, phase, width, drag, onPay, onResume, onFront }:
         </Text>
         <Text numberOfLines={2} style={[styles.when, { color: look.muted }]}>
           {item
-            ? `${label(item.due, { weekday: 'short', day: 'numeric', month: 'short' })}, ${lower(cadence(b.interval))}`
+            ? `${label(item.due, { weekday: 'short', day: 'numeric', month: 'short' })}, ${lowerFirst(cadence(b.interval))}`
             : paused
               ? 'Nothing due while paused'
               : 'No due date'}

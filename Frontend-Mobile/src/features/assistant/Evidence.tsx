@@ -4,6 +4,7 @@ import { Entries } from '@/components/entries'
 import { Form } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
+import { entryCount } from '@/components/words'
 import { evidence } from '@/domain/evidence.js'
 import { asFilters } from '@/domain/filters.js'
 import { sum, uid } from '@/domain/model.js'
@@ -15,7 +16,6 @@ import { Say } from './parts'
 import type { AssistantView } from './types'
 
 const limit = 60
-const counted = (count: number) => (count === 1 ? '1 entry' : count + ' entries')
 
 function List({ rows }: { rows: Row[] }) {
   return (
@@ -69,10 +69,10 @@ export function Evidence(sheet: Extract<AssistantView, { view: 'rows' }>) {
     <Sheet title={title} footer={repeat && <RepeatChoice repeat={repeat} />}>
       <Form>
         {about && <Say parts={about} />}
-        <Text kind="name">{`${counted(rows.length)}, ${fmt(sum(rows))}`}</Text>
+        <Text kind="name">{`${entryCount(rows.length)}, ${fmt(sum(rows))}`}</Text>
         {changed && (
           <Text color="muted">
-            {`The answer was about ${counted(expected.count)}, ${fmt(expected.total)}. Your entries changed since then.`}
+            {`The answer was about ${entryCount(expected.count)}, ${fmt(expected.total)}. Your entries changed since then.`}
           </Text>
         )}
         <View>

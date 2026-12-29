@@ -27,7 +27,7 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 | `SMS_PROVIDER`, `FAST2SMS_API_KEY` | `fast2sms` and its key, for codes by text message. Or `SMTP_URL` and `MAIL_FROM`, for codes by email. Without either, "Forgot password" says that it is not set up |
 | `GROQ_API_KEY`, `AI_PRIMARY_MODEL`, `AI_BACKGROUND_MODEL`, `AI_KEY_REPLACED`, `AI_FREE_PLAN_CONFIRMED` | The same as on your computer, if AI should work |
 
-**The database.** In Atlas:
+**The database.** Put it in the same region as the server, or as close as it gets. Opening the app takes three trips between the two, and a save takes four, so a distant database makes everything feel slow. In Atlas:
 
 - Under Network Access, allow the outgoing address of the host. Allow every address (`0.0.0.0/0`) only if the host has no fixed one, and then use a long random database password.
 - Give the server a database user of its own that can only read and write this one database, plus `dbAdmin` on it for the rules and indexes.

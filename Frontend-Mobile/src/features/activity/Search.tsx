@@ -5,6 +5,7 @@ import { CategoryTile, Entries } from '@/components/entries'
 import { FindField } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
+import { entryCount } from '@/components/words'
 import { rankCategories } from '@/domain/categories.js'
 import { searchFor } from '@/domain/filters.js'
 import { findMatches } from '@/domain/model.js'
@@ -31,7 +32,7 @@ export function Search() {
         <View>
           {assist?.search?.({ text: q, found, rows })}
           <Text kind="sub">
-            {rows.length === 1 ? '1 entry' : rows.length + ' entries'}
+            {entryCount(rows.length)}
             {rows.length > limit ? `, the newest ${limit} are shown` : ''}
           </Text>
           <Entries rows={rows.slice(0, limit)} dated empty="Nothing matches. Try another word." />
@@ -47,7 +48,7 @@ export function Search() {
                 first={!i}
                 lead={<CategoryTile cat={cat} />}
                 title={cat.name}
-                text={cat.count === 1 ? '1 entry' : cat.count + ' entries'}
+                text={entryCount(cat.count)}
                 arrow
                 onPress={() => setQuery(cat.name)}
               />

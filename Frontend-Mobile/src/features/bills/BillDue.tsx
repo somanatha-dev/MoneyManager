@@ -2,11 +2,10 @@ import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button } from '@/components/buttons'
 import { DayStamp, RowItem } from '@/components/cards'
+import { lowerFirst } from '@/components/words'
 import { relative } from '@/domain/bills.js'
 import { useApp } from '@/state/app'
 import type { BillItem } from '@/types'
-
-const lower = (text: string) => text.charAt(0).toLowerCase() + text.slice(1)
 
 /** Buttons at the end of a row. */
 export function RowActions({ children }: { children: ReactNode }) {
@@ -22,7 +21,7 @@ export function BillDue({ item, first }: { item: BillItem; first?: boolean }) {
       first={first}
       lead={<DayStamp day={item.due} warn={item.due < today} />}
       title={item.b.name}
-      text={amount + ', ' + lower(relative(item.due, today))}
+      text={amount + ', ' + lowerFirst(relative(item.due, today))}
       onPress={() => open('bill', { b: item.b, item })}
       end={
         <RowActions>

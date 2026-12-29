@@ -28,7 +28,7 @@ export type ProposalOf<K extends ProposalKind> = { kind: K; draft: Drafts[K]; id
 export type Proposal = { [K in ProposalKind]: ProposalOf<K> }[ProposalKind]
 
 /** `shown` stands for a value that is no amount, such as a share. `how` is the sum it came from. */
-export type Metric = {
+type Metric = {
   name: string
   value: number | null
   filter?: EvidenceFilter

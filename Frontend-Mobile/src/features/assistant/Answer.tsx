@@ -2,6 +2,7 @@ import { StyleSheet, View } from 'react-native'
 import { Button, Chip, Chips, TextButton } from '@/components/buttons'
 import { Note, Pair, RowItem } from '@/components/cards'
 import { Text } from '@/components/Text'
+import { lowerFirst } from '@/components/words'
 import { fullDate } from '@/domain/bills.js'
 import type { EvidenceFilter } from '@/domain/evidence.js'
 import { useApp, type View as ViewName } from '@/state/app'
@@ -84,7 +85,7 @@ export const Answer: ChatView['Answer'] = ({ message, submit, last }) => {
       {metrics.map(({ name, value, shown, how, filter, note }) => (
         <Pair
           key={name}
-          name={note ? `${name}, ${note.charAt(0).toLowerCase() + note.slice(1)}` : name}
+          name={note ? `${name}, ${lowerFirst(note)}` : name}
           below={how && <Say kind="small" parts={how} />}
           value={shown ?? (value == null ? 'Not known' : fmt(value))}
           onPress={filter && (() => show(name, filter))}

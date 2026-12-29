@@ -169,6 +169,10 @@ export function useSavedLedger(
       stop()
     }
   }, [signedIn])
+  // Files that were made for sharing hold every entry. They go with the account, also when someone else ended it.
+  useEffect(() => {
+    if (!signedIn) clearBackups()
+  }, [signedIn])
 
   const needsStart = signedIn && online.loaded && !started
   const askToStart = useEffectEvent(() => open('begin'))
@@ -252,7 +256,6 @@ export function useSavedLedger(
       startOver()
       goTo('Home')
       account.signOut()
-      clearBackups()
     },
     setToast,
     snooze,

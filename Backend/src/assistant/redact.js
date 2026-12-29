@@ -11,6 +11,7 @@ const patterns = [
   [/(?<![\d,.])\d{9,}/g, '[number]'],
   [/\b(?:a\/c|acc(?:oun)?t|card)\s*(?:no\.?|number)?\s*[x*]*\d{3,}/gi, '[account]'],
 ]
+/** Text as a part of a search pattern that only finds itself. */
 const escaped = (text) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
 /** `names` are the person's own name and the lenders in their ledger. */
@@ -26,4 +27,4 @@ function redact(text, names = []) {
   return clean.replace(/\s+/g, ' ').trim().slice(0, 600)
 }
 
-module.exports = { redact }
+module.exports = { escaped, redact }

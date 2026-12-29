@@ -7,6 +7,7 @@ import { CategoryTile } from '@/components/entries'
 import { Field, Form, Input, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
+import { entryCount } from '@/components/words'
 import { categoryLook, guessIcon, iconChoices, newCategory, rankCategories } from '@/domain/categories.js'
 import { addCategoryCommand, editCategoryCommand } from '@/domain/commands.js'
 import { levels, uid } from '@/domain/model.js'
@@ -135,7 +136,7 @@ export function Categories() {
               first={!i}
               lead={<CategoryTile cat={cat} />}
               title={cat.name}
-              text={`${cat.count === 1 ? '1 entry' : cat.count + ' entries'}, ${levels[cat.level].toLowerCase()}`}
+              text={`${entryCount(cat.count)}, ${levels[cat.level].toLowerCase()}`}
               onPress={() => open('category', { id: cat.id })}
               end={
                 <TextButton label={'Archive ' + cat.name} onPress={() => setArchived(cat, true)}>

@@ -339,6 +339,34 @@ test('connected API in isolated replica set', async (t) => {
     assert.equal((await send('imports/validate', 3000000)).status, 401)
     assert.equal((await send('auth/sessions', 100000)).status, 413)
   })
+  await t.test('a request that cannot be read is the mistake of whoever sent it', async () => {
+    const send = async (body, headers) => {
+      const response = await fetch(config.origin + '/api/v1/auth/sessions', {
+        method: 'POST',
+        headers: { 'X-Client': 'native', 'Content-Type': 'application/json', ...headers },
+        body,
+      })
+      const { error } = await response.json()
+      return [response.status, error.code, error.retryable]
+    }
+    const unreadable = [400, 'MALFORMED', false]
+    assert.deepEqual(await send('{"email":'), unreadable)
+    assert.deepEqual(await send('not compressed', { 'Content-Encoding': 'gzip' }), unreadable)
+    const unknown = [415, 'MEDIA_TYPE', false]
+    assert.deepEqual(await send('{}', { 'Content-Encoding': 'unknown' }), unknown)
+    assert.deepEqual(await send('{}', { 'Content-Type': 'application/json; charset=unknown' }), unknown)
+  })
+  await t.test('a database that says nothing does not keep a host waiting', async () => {
+    const silent = { db: { db: { admin: () => ({ command: () => new Promise(() => {}) }) } } }
+    const server = createApp(silent, config).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    try {
+      const response = await fetch('http://127.0.0.1:' + server.address().port + '/api/v1/health/ready')
+      assert.deepEqual([response.status, await response.json()], [503, { ready: false }])
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+    }
+  })
   await t.test('pages only run what belongs to them', async () => {
     const website = fs.mkdtempSync(path.join(os.tmpdir(), 'money-website-'))
     const index = path.join(website, 'index.html')
@@ -405,6 +433,24 @@ test('connected API in isolated replica set', async (t) => {
       )
     assert.deepEqual([found.filter((x) => x === 401).length, found.filter((x) => x === 429).length], [50, 2])
     assert.equal(await attempt('another@example.test', 90), 401)
+  })
+  await t.test('whoever is signed in is counted alone, wherever they ask from', async () => {
+    const { token } = (await client()('auth/sessions', { email, password }, { status: 201 })).data
+    const attempt = async (i) => {
+      const { status } = await fetch(config.origin + '/api/v1/me/password', {
+        method: 'PUT',
+        headers: {
+          ...{ 'X-Client': 'native', 'Content-Type': 'application/json' },
+          Authorization: 'Bearer ' + token,
+          'X-Forwarded-For': '192.0.2.' + i,
+        },
+        body: JSON.stringify({ password: 'another-password', currentPassword: 'not-the-password' }),
+      })
+      return status
+    }
+    const found = await Promise.all(Array.from({ length: 27 }, (_, i) => attempt(i)))
+    assert.deepEqual([...new Set(found)].sort(), [403, 429])
+    assert.equal(await attempt(99), 429)
   })
   await t.test('guessing a password is slowed down, signing in is not', async () => {
     const attempt = (word) =>

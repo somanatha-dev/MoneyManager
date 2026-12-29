@@ -7,6 +7,7 @@ import { CategoryTile } from '@/components/entries'
 import { FindField } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
+import { entryCount } from '@/components/words'
 import { exactCategory, iconChoices, matchCategories, newCategory, rankCategories } from '@/domain/categories.js'
 import { uid } from '@/domain/model.js'
 import { useApp } from '@/state/app'
@@ -19,8 +20,6 @@ import type { Category } from '@/types'
 /** `kept` are typed words that become the note. */
 type Choose = (category: Category, kept?: string) => void
 type Fresh = ReturnType<typeof newCategory>
-
-const entryCount = (n: number) => (n === 1 ? '1 entry' : `${n} entries`)
 
 /** A name that is not used yet. The icon follows the name. AI or the person can choose another one. */
 function NewCategory({ category, choose }: { category: Fresh; choose: Choose }) {

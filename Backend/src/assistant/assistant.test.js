@@ -482,8 +482,10 @@ test('the assistant on a real server', async (t) => {
       ]
     )
     assert.deepEqual(data.items[1].figures[0].how[1], ' × ')
-    // The page can be opened as often as someone likes. The rest of the month is not there yet.
+    // The page can be opened as often as someone likes, and that reads no entries. The rest of the month is not there yet.
+    t.mock.method(store.entries, 'find', () => assert.fail('The entries were read.'))
     assert.deepEqual((await asha('assistant/insights', period)).data, data)
+    t.mock.restoreAll()
     assert.deepEqual(
       (await asha('assistant/insights', { ...period, to: '2026-12-27', ask: true })).data,
       data

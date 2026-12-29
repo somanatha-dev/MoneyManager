@@ -1,6 +1,7 @@
 import { View } from 'react-native'
 import { RowItem, Tile } from '@/components/cards'
 import { Text } from '@/components/Text'
+import { entryCount } from '@/components/words'
 import { sum, twelve } from '@/domain/model.js'
 import { dayHints } from '@/domain/observe.js'
 import { useApp, type Assist } from '@/state/app'
@@ -25,7 +26,7 @@ export function SearchHelp({ text, found, rows }: Parameters<NonNullable<Assist[
         <Offer
           icon="sliders"
           title={found.chips.map(({ label }) => label).join(', ')}
-          text={`${rows.length === 1 ? '1 entry' : rows.length + ' entries'}, ${fmt(sum(rows))}. Open in Activity`}
+          text={`${entryCount(rows.length)}, ${fmt(sum(rows))}. Open in Activity`}
           onPress={() => showEntries(found.filters)}
         />
       )}

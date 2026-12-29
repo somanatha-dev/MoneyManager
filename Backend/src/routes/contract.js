@@ -1,29 +1,29 @@
-// Build the OpenAPI route list directly from the Express routers. Run with npm run contract.
-const { createApp } = require('../app')
+// Every request of the API, what it may say and what comes back. The list comes from the routes themselves.
+// `npm run contract` writes it to openapi.json, and the tests check every single answer with `checkAnswer`.
 const { writeFileSync } = require('node:fs')
 const { resolve } = require('node:path')
+const { createApp } = require('../app')
 const { z, strict } = require('../services/validation')
 const { rules, startLedger } = require('../services/money')
-const { password, email, name, phone } = require('../services/identity')
+const { password } = require('../services/identity')
 const { bodies: people } = require('../services/people')
 const { bodies: assistant } = require('../controllers/assistant')
+const { bodies: accounts } = require('./accounts')
+const { answers, plain, schemas } = require('./answers')
+
 const token = z.string().length(43)
+/** What each request may say, by method and path. */
 const bodies = {
-  'post /auth/sessions': strict({ email, password }),
+  'post /auth/sessions': accounts.login,
   'post /auth/email/confirm': strict({ token }),
-  'post /auth/recovery': strict({ email }),
-  'post /auth/recovery/check': strict({ email, code: z.string().regex(/^\d{6}$/) }),
+  'post /auth/recovery': accounts.recovery,
+  'post /auth/recovery/check': accounts.code,
   'post /auth/recovery/complete': strict({ token, password }),
-  'post /me/email-verifications': strict({ email, currentPassword: password }),
-  'put /me/first-password': strict({ password }),
-  'put /me/password': strict({ password, currentPassword: password }),
-  'patch /me': strict({ name, phone }).partial(),
-  'patch /me/preferences': strict({
-    dayFirst: z.boolean(),
-    showDay: z.boolean(),
-    showInsights: z.boolean(),
-    chart: z.enum(['Pace', 'Priority', 'Money flow']),
-  }).partial(),
+  'post /me/email-verifications': accounts.address,
+  'put /me/first-password': accounts.firstPassword,
+  'put /me/password': accounts.newPassword,
+  'patch /me': accounts.me,
+  'patch /me/preferences': accounts.preferences,
   'post /admin/people': people.create,
   'patch /admin/people/:id': people.edit,
   'put /admin/people/:id/access': people.access,
@@ -45,84 +45,153 @@ const bodies = {
   'post /imports/validate': z.object({}).loose(),
   'post /imports/:importId/commit': strict({ confirmed: z.literal(true) }),
 }
-const paths = {}
-const app = createApp({}, { origin: 'http://127.0.0.1:4080' })
-const stack = app.router.stack.find((s) => s.handle.stack).handle.stack
 const queries = {
-  '/bootstrap': 'since',
-  '/ledger/changes': 'since',
-  '/assistant/conversations/:id': 'before',
+  '/bootstrap': ['since'],
+  '/ledger/changes': ['since'],
+  '/assistant/conversations/:id': ['before'],
 }
+const statuses = {
+  'post /auth/sessions': 201,
+  'post /auth/recovery': 202,
+  'post /admin/people': 201,
+  'post /ledger': 201,
+  'post /imports/:importId/commit': 201,
+}
+const isFree = (method, path) =>
+  path.startsWith('/health/') || path === '/auth/csrf' || (method === 'post' && path.startsWith('/auth/'))
 /** What changes a ledger needs its revision and a key. The rest of the assistant does not. */
-const outside = (path) => path.startsWith('/assistant') && !path.endsWith('/confirm')
-for (const { route } of stack.filter((s) => s.route)) {
-  for (const raw of [route.path].flat()) {
-    const method = Object.keys(route.methods)[0],
-      path = raw.replace(/:(\w+)/g, '{$1}')
-    const op = method + ' ' + raw,
-      schema = bodies[op]
-    const free =
-      raw.startsWith('/health/') || raw === '/auth/csrf' || (method === 'post' && raw.startsWith('/auth/'))
-    const mutation =
-      method !== 'get' && !/^\/(me|admin|auth)\b/.test(raw) && raw !== '/imports/validate' && !outside(raw)
-    const params = []
-    function param(name, where = 'header', required = true) {
-      params.push({ name, in: where, required, schema: { type: 'string' } })
-    }
-    for (const match of raw.matchAll(/:(\w+)/g)) param(match[1], 'path')
-    if (method === 'get' && queries[raw]) for (const q of queries[raw].split(' ')) param(q, 'query', false)
-    if (method !== 'get') param('X-CSRF-Token', 'header', false)
-    if (
-      mutation ||
-      raw === '/imports/validate' ||
-      op === 'patch /me' ||
-      (method !== 'get' && raw.startsWith('/admin/people/'))
-    )
-      param('If-Match')
-    if (mutation) param('Idempotency-Key')
-    const data = schema ? z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) : null
-    if (data) delete data.$schema
-    const created = [
-      'post /auth/sessions',
-      'post /admin/people',
-      'post /ledger',
-      'post /imports/:importId/commit',
-    ]
-    const status = created.includes(op) ? 201 : op === 'post /auth/recovery' ? 202 : 200
-    paths[path] ??= {}
-    paths[path][method] = {
-      tags: [raw.split('/')[1]],
+const isSave = (method, path) =>
+  method !== 'get' &&
+  !/^\/(me|admin|auth)\b/.test(path) &&
+  path !== '/imports/validate' &&
+  (!path.startsWith('/assistant') || path.endsWith('/confirm'))
+
+/** All requests, as the server itself knows them. */
+function listRequests() {
+  const app = createApp({}, { origin: 'http://127.0.0.1:4080' })
+  const api = app.router.stack.find((layer) => layer.handle.stack).handle.stack
+  return api.flatMap(({ route }) =>
+    [route?.path ?? []].flat().map((path) => {
+      const [method] = Object.keys(route.methods)
+      const name = method + ' ' + path
+      const save = isSave(method, path)
+      return {
+        ...{ name, method, path, save, free: isFree(method, path) },
+        /** A change of a record that says which version of it was seen. */
+        versioned:
+          save ||
+          ['post /imports/validate', 'patch /me'].includes(name) ||
+          (method !== 'get' && path.startsWith('/admin/people/')),
+        params: [...path.matchAll(/:(\w+)/g)].map(([, param]) => param),
+        body: bodies[name],
+        answer: answers[name] ?? (save ? schemas.News : undefined),
+        plain: plain[name],
+        status: statuses[name] ?? 200,
+      }
+    })
+  )
+}
+const requests = listRequests()
+
+// ---- Checking an answer
+
+const expectedOf = ({ plain, answer }) => plain ?? strict({ data: answer, meta: schemas.Meta })
+const refused = strict({ error: schemas.Error })
+const patterns = requests
+  .map((request) => ({ ...request, pattern: new RegExp('^' + request.path.replace(/:\w+/g, '[^/]+') + '$') }))
+  // "/bills/batch" before "/bills/:id".
+  .sort((a, b) => a.params.length - b.params.length)
+
+/** Throws if an answer is not what `openapi.json` promises. `path` comes without "/api/v1". */
+function checkAnswer(method, path, status, body) {
+  const [address] = path.split('?')
+  const request = patterns.find((x) => x.method === method.toLowerCase() && x.pattern.test(address))
+  const good = status < 400
+  const { success, error } = (good && request ? expectedOf(request) : refused).safeParse(body)
+  const problem =
+    good && !request
+      ? 'is not in the list of requests'
+      : good && status !== request.status
+        ? `answers with ${status} instead of ${request.status}`
+        : !success && 'answers with something else than promised: ' + z.prettifyError(error)
+  if (problem) throw Error(`${method.toUpperCase()} ${address} ${problem}`)
+}
+
+// ---- Writing the list
+
+/** Shapes that several answers share are written down once, and named everywhere else. */
+const known = z.registry()
+for (const [id, schema] of Object.entries(schemas)) known.add(schema, { id })
+const place = '#/components/schemas/'
+function shared() {
+  const all = z.toJSONSchema(known, { unrepresentable: 'any', uri: (id) => place + id }).schemas
+  return Object.fromEntries(
+    Object.entries(all).map(([name, { $schema: _, $id: __, id: ___, ...shape }]) => [name, shape])
+  )
+}
+function content(schema, io = 'output') {
+  const all = z.toJSONSchema(schema, { io, unrepresentable: 'any', metadata: known })
+  const { $schema: _, $defs: __, ...shape } = all
+  const text = JSON.stringify(shape).replaceAll('"#/$defs/', `"${place}`)
+  return { 'application/json': { schema: JSON.parse(text) } }
+}
+
+function parameters({ method, path, params, save, versioned }) {
+  const list = params.map((name) => ({ name, in: 'path', required: true }))
+  if (method === 'get')
+    for (const name of queries[path] ?? []) list.push({ name, in: 'query', required: false })
+  else list.push({ name: 'X-CSRF-Token', in: 'header', required: false })
+  if (versioned) list.push({ name: 'If-Match', in: 'header', required: true })
+  if (save) list.push({ name: 'Idempotency-Key', in: 'header', required: true })
+  return list.map((parameter) => ({ ...parameter, schema: { type: 'string' } }))
+}
+function describe() {
+  const paths = {}
+  for (const request of requests) {
+    const { method, path, free, save, body, status } = request
+    const address = path.replace(/:(\w+)/g, '{$1}')
+    paths[address] ??= {}
+    paths[address][method] = {
+      tags: [path.split('/')[1]],
       security: free ? [] : [{ session: [] }, { native: [] }],
-      parameters: params,
-      ...(data ? { requestBody: { required: true, content: { 'application/json': { schema: data } } } } : {}),
+      parameters: parameters(request),
+      ...(body ? { requestBody: { required: true, content: content(body, 'input') } } : {}),
       responses: {
         [status]: {
-          description: mutation ? 'What changed, the new revision, and a mark to catch up from' : 'Success',
+          description: save ? 'What changed, the new revision, and a mark to catch up from' : 'Success',
+          content: content(expectedOf(request)),
         },
-        default: { description: 'Structured error with code, message and request ID' },
+        default: {
+          description: 'Structured error with code, message and request ID',
+          content: content(refused),
+        },
       },
     }
   }
-}
-const spec = {
-  openapi: '3.1.0',
-  info: {
-    title: 'MoneyManager REST API',
-    version: '1.0.0',
-    description:
-      'Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native. Admin routes require an admin, and some of them the super admin. See Backend/README.md for permissions and retry rules.',
-  },
-  servers: [{ url: '/api/v1' }],
-  components: {
-    securitySchemes: {
-      session: { type: 'apiKey', in: 'cookie', name: 'mm_sid' },
-      native: { type: 'http', scheme: 'bearer' },
+  return {
+    openapi: '3.1.0',
+    info: {
+      title: 'MoneyManager REST API',
+      version: '1.0.0',
+      description:
+        'Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native. Admin routes require an admin, and some of them the super admin. See Backend/README.md for permissions and retry rules.',
     },
-  },
-  paths,
+    servers: [{ url: '/api/v1' }],
+    components: {
+      securitySchemes: {
+        session: { type: 'apiKey', in: 'cookie', name: 'mm_sid' },
+        native: { type: 'http', scheme: 'bearer' },
+      },
+      schemas: shared(),
+    },
+    paths,
+  }
 }
-writeFileSync(resolve(__dirname, '../../openapi.json'), JSON.stringify(spec, null, 2) + '\n')
-console.log(
-  Object.values(paths).reduce((n, r) => n + Object.keys(r).length, 0),
-  'operations documented'
-)
+const written = () => JSON.stringify(describe(), null, 2) + '\n'
+const file = resolve(__dirname, '../../openapi.json')
+
+if (require.main === module) {
+  writeFileSync(file, written())
+  console.log(requests.length, 'operations documented')
+}
+module.exports = { checkAnswer, file, requests, written }

@@ -7,7 +7,7 @@ One Express server and one MongoDB database for the website in `../Frontend` and
 You need Node 22.17 or newer. On a fresh checkout run `npm ci` in each folder once.
 
 1. Copy `.env.example` to `.env` and fill in `MONGODB_URI`. Without it, the server starts a private MongoDB on this computer instead.
-2. In `Backend`, run `npx nodemon server.js`, or `node server.js` for a single run. The first start creates the collections, their rules and their indexes.
+2. In `Backend`, run `npm.cmd run dev`, which starts again after every change, or `npm.cmd start` for a single run. The first start creates the collections, their rules and their indexes.
 3. In `Frontend`, run `npm run dev` and open [MoneyManager](http://127.0.0.1:5173/). The website always uses port 5173, so nothing else may be running there.
 4. For the phone, see the [app's guide](../Frontend-Mobile/README.md).
 
@@ -28,7 +28,7 @@ It asks for a password, which does not show while you type. If there are admin a
 | `npm.cmd run e2e`           | The same on the built website. Run `npm run build` in Frontend first                                              |
 | `npm.cmd run e2e:assistant` | Uses the assistant in Chrome, with a stand-in for the AI                                                          |
 | `npm.cmd run ai -- status`  | Whether AI is ready and how much it was used. `off` and `on` are its switch. See [the assistant](AI-ASSISTANT.md) |
-| `npm.cmd run contract`      | Writes `openapi.json`, the list of all requests                                                                   |
+| `npm.cmd run contract`      | Writes `openapi.json`: every request, what it may say and what comes back. See [Tests](#tests)                    |
 
 The browser tests need `PLAYWRIGHT_PATH` (where Playwright is) and `CHROME_PATH` (where Chrome is).
 
@@ -55,43 +55,44 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `recovery.js` and `messages.js` codes for forgotten passwords, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
-| `src/routes`, `src/controllers` | The addresses of the API, and the sign-in pages                                                                                                                                                                                |
-| `src/middlewares`               | Who is asking, and whether they may                                                                                                                                                                                            |
+| `src/routes`, `src/controllers` | The addresses of the API, and the sign-in pages. `answers.js` and `contract.js` say exactly what each request accepts and answers                                                                                              |
+| `src/middlewares`               | Who is asking, whether they may, and how often. Every error becomes an answer here                                                                                                                                             |
 | `src/pages`                     | Style and script of the sign-in pages                                                                                                                                                                                          |
+| `tests/browser`                 | The checks that use the website in Chrome. The other tests are next to what they test, as `*.test.js`                                                                                                                          |
 
 ## The database
 
-| Collection      | One document is                                                                               | Found by (indexes, besides `_id`)                                                                       |
-| --------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| `users`         | A person who can sign in                                                                      | Email, unique. The one super admin. Deleted accounts                                                    |
-| `sessions`      | One signed-in browser or phone. Only a hash of its key is stored                              | Person. Deleted by itself when it ends                                                                  |
-| `tokens`        | One proof that works once: a right code, or a link to check an address. Only a hash is stored | Person and purpose, unique. Deleted by itself when it ends                                              |
-| `codes`         | The last code someone was sent, scrambled, and how often they asked and guessed               | Person. Deleted by itself after a day                                                                   |
-| `ledgers`       | One person's settings, plans, salary and counters                                             | Person, only one active. End date, for the clean-up                                                     |
-| `entries`       | One entry                                                                                     | Id. Last change. Moment. Loan, salary month and bill date, only for the few entries that have them      |
-| `categories`    | One category                                                                                  | Id. Name, unique                                                                                        |
-| `bills`         | One bill schedule with its changed dates                                                      | Id                                                                                                      |
-| `reviews`       | The checked days of one month, in a single number                                             | Month                                                                                                   |
-| `goals`         | One savings goal                                                                              | Id                                                                                                      |
-| `hints`         | The category someone asked to remember for a description                                      | Id. Description, unique                                                                                 |
-| `removals`      | What was deleted, so that other devices delete it too                                         | Change. Deleted by itself after 90 days                                                                 |
-| `operations`    | One save: proof that it was done, and how to undo it                                          | Person and key, unique. Deleted by itself after 24 hours                                                |
-| `conversations` | One chat with the assistant: its title and subject, never entries or totals                   | Person and last change                                                                                  |
-| `turns`         | One question and its answer                                                                   | Person and key, unique. Chat and moment. Ledger. Deleted by itself after a day when chats are not saved |
-| `proposals`     | One change the assistant prepared. It can be saved once                                       | Chat. Deleted by itself after a day when it has no chat                                                 |
-| `dismissals`    | One observation somebody does not want to see again                                           | Person and key, unique                                                                                  |
-| `aibudget`      | One document that counts what AI used. Numbers only                                           |                                                                                                         |
-| `audit`         | What an admin did with whose account                                                          | Person and moment. Deleted by itself after a year                                                       |
-| `locks`         | One document that keeps two changes of admins apart                                           |                                                                                                         |
+| Collection      | One document is                                                                               | Found by (indexes, besides `_id`)                                                                           |
+| --------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
+| `users`         | A person who can sign in                                                                      | Email, unique. The one super admin. Deleted accounts                                                        |
+| `sessions`      | One signed-in browser or phone. Only a hash of its key is stored                              | Person. Deleted by itself when it ends                                                                      |
+| `tokens`        | One proof that works once: a right code, or a link to check an address. Only a hash is stored | Person and purpose, unique. Deleted by itself when it ends                                                  |
+| `codes`         | The last code someone was sent, scrambled, and how often they asked and guessed               | Person. Deleted by itself after a day                                                                       |
+| `ledgers`       | One person's settings, plans, salary and counters                                             | Person, only one active. End date, for the clean-up                                                         |
+| `entries`       | One entry                                                                                     | Id. Last change. Moment. Lenders, loan, salary month and bill date, only for the few entries that have them |
+| `categories`    | One category                                                                                  | Id. Name, unique                                                                                            |
+| `bills`         | One bill schedule with its changed dates                                                      | Id                                                                                                          |
+| `reviews`       | The checked days of one month, in a single number                                             | Month                                                                                                       |
+| `goals`         | One savings goal                                                                              | Id                                                                                                          |
+| `hints`         | The category someone asked to remember for a description                                      | Id. Description, unique                                                                                     |
+| `removals`      | What was deleted, so that other devices delete it too                                         | Change. Deleted by itself after 90 days                                                                     |
+| `operations`    | One save: proof that it was done, and how to undo it                                          | Person and key, unique. Deleted by itself after 24 hours                                                    |
+| `conversations` | One chat with the assistant: its title and subject, never entries or totals                   | Person and last change                                                                                      |
+| `turns`         | One question and its answer                                                                   | Person and key, unique. Chat and moment. Ledger. Deleted by itself after a day when chats are not saved     |
+| `proposals`     | One change the assistant prepared. It can be saved once                                       | Chat. Deleted by itself after a day when it has no chat                                                     |
+| `dismissals`    | One observation somebody does not want to see again                                           | Person and key, unique                                                                                      |
+| `aibudget`      | One document that counts what AI used. Numbers only                                           |                                                                                                             |
+| `audit`         | What an admin did with whose account                                                          | Person and moment. Deleted by itself after a year                                                           |
+| `locks`         | One document that keeps two changes of admins apart                                           |                                                                                                             |
 
 - **Types.** Money is whole paise as a 64-bit integer, so sums never drift. Dates and moments are real dates. Links between collections are ObjectIds. MongoDB checks every document against the schema too, so nothing malformed gets in by another way.
 - **Every index on a person's records starts with their ledger.** A question therefore only ever touches the records of one person, however many people there are. `npm test` checks that the main reads use an index and look at no more documents than they return.
 - **A save writes only what changed.** The counters in `ledgers` change with it in one transaction. Its cost does not grow with the length of the history.
-- **A restore is written beside the old ledger** and takes its place in one step, so a broken connection never leaves half of it. The old one is kept for 48 hours, for Undo, and then cleared away.
+- **A restore is written beside the old ledger** and takes its place in one step, so a broken connection never leaves half of it. The old one is kept for Undo, for 48 hours or until the next restore, and then cleared away.
 
 ## How the apps stay the same
 
-Amounts are whole paise and dates are India's. `openapi.json` lists every request. The base address is `/api/v1`.
+Amounts are whole paise and dates are India's. `openapi.json` lists every request with everything it accepts and answers. The base address is `/api/v1`.
 
 1. An app asks `GET /bootstrap` once and keeps the whole ledger. The answer has a `mark`.
 2. After that it asks `GET /bootstrap?since=<mark>` or `GET /ledger/changes?since=<mark>`. The answer holds only what changed since then, which is mostly nothing.
@@ -108,7 +109,7 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 - Turning off access, deleting an account and every new password end every session of that person at once.
 - Signing in is the only way in. There is no sign-up, and no link that opens an account.
 - Everything an admin does with other people, changing your own mobile number and restoring a backup need a password that was typed in the last 15 minutes.
-- An address may fail to sign in 25 times in 15 minutes. One account may ask 300 things in a minute.
+- An address may fail to sign in 25 times in 15 minutes, and one account 50 times in an hour. Once someone is signed in, only their own requests count for them: 300 in a minute, and 25 changes of a password in 15 minutes.
 
 ### Who may do what
 
@@ -140,6 +141,23 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 | `window`               | The code appears in the window of the server. Only for trying it out, and refused in production                                                                         |
 | empty, or not finished | The code goes by email if `SMTP_URL` and `MAIL_FROM` are set. Otherwise the page says that codes are not set up, and an admin can give a new password                   |
 
+## Tests
+
+`npm.cmd test` needs the private MongoDB (`npm.cmd run localdb`). It makes collections of its own and deletes them afterwards. No real record is ever touched, and nothing is sent to Groq or anyone else.
+
+| File                                            | What it makes sure of                                                                                                                                                                                     |
+| ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `routes/contract.test.js`                       | `openapi.json` is what the server really does, and everything the apps send is accepted. **Every answer in every other test is checked against it too**                                                   |
+| `services/security.test.js`                     | Every request is tried by nobody, by another website, by a member, with an ended session, with a password from an admin and with the ids of somebody else. A request that is added later is tried as well |
+| `services/negative.test.js`                     | Odd values in every field, header and address, damaged backups, and questions about impossible dates. Nothing may be called a mistake of the server                                                       |
+| `services/usage.test.js`                        | Hundreds of changes in any order on two devices, repeated and taken back, and several at the same moment. `$env:SEED=5` and `$env:STEPS=500` try another order                                            |
+| `services/{api,account,people,storage}.test.js` | Each feature by itself, what the database keeps, and its indexes                                                                                                                                          |
+| `assistant/*.test.js`, `ai/*.test.js`           | Answers, privacy and limits of the assistant, with a stand-in for Groq                                                                                                                                    |
+
+If `contract.test.js` fails after a change, an answer or a request is not what it was. The phone app of someone who has not updated expects the old one, so add to answers and never remove or rename. When the change is meant, describe it in `src/routes/answers.js` and run `npm.cmd run contract`.
+
 ## Before it goes online
 
-Set `NODE_ENV=production` and an `https` address in `PUBLIC_APP_URL`. Give the server a database user that can only read and write this one database, plus `collMod` for changes to the schemas. One server process handles about 100 saves a second. The database can take far more, so add processes first when that is not enough.
+Set `NODE_ENV=production` and an `https` address in `PUBLIC_APP_URL`. Give the server a database user that can only read and write this one database, plus `collMod` for changes to the schemas. Run one copy of the server, because it counts attempts in its own memory. It handles about 100 saves a second.
+
+**When something is wrong**, the log of the server has one line for it: the id that the app was told, the kind of error, and for a mistake in the code the place. It never has what someone typed. `/api/v1/health/ready` answers within three seconds, also when the database does not.

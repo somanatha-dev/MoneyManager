@@ -9,6 +9,7 @@ const {
   readSubject,
   nameMonth,
 } = require('../../../Frontend/src/domain/language.js')
+const { firstDay, lastDay } = require('../services/validation')
 const { readGoal } = require('../../../Frontend/src/domain/describe.js')
 const { words } = require('../../../Frontend/src/domain/suggest.js')
 const { templateFor } = require('../../../Frontend/src/domain/billCards.js')
@@ -484,12 +485,22 @@ function isPlain(question, db, today) {
 const settled = new Set(['refuse', 'hello', 'help', 'hint', 'goal', 'budget', 'setup', 'purchase'])
 const planning = /^(?:make|give|help|suggest|plan|tell)\b|\b(?:tips?|ideas?|advice)\b/
 
+/** "The last 999 years" and "May 1700" begin before there can be an entry. */
+const within = (date) => (date < firstDay ? firstDay : date > lastDay ? lastDay : date)
+function inReach(scope) {
+  const near = { ...scope }
+  for (const key of ['from', 'to', 'point']) if (near[key]) near[key] = within(near[key])
+  if (near.base) near.base = inReach(near.base)
+  return near
+}
+
 /**
  * `{ topic, scope, sure }`. `beyond` says that rules cannot answer this at all. A question that is only not `sure`
  * has an answer that may miss the point, so the AI is asked first when it can be.
  */
 function understand(question, before, db, today) {
-  const found = byRules(question, before, db, today)
+  const { scope, ...rest } = byRules(question, before, db, today)
+  const found = { ...rest, scope: inReach(scope) }
   const s = tidy(question)
   const open = beyond.some((pattern) => pattern.test(s))
   // "How can I spend less" has the words of "can I spend 5,000", but no price.

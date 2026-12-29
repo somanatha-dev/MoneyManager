@@ -41,12 +41,16 @@ export function Standout({
   ground = 'flip',
   children,
   strip,
-  style,
   cardStyle,
-}: Box & { ground?: 'flip' | 'paper'; strip?: ReactNode; cardStyle?: StyleProp<ViewStyle> }) {
+}: {
+  ground?: 'flip' | 'paper'
+  children: ReactNode
+  strip?: ReactNode
+  cardStyle?: StyleProp<ViewStyle>
+}) {
   const Ground = ground === 'paper' ? PaperColors : StandoutColors
   return (
-    <View style={style}>
+    <View>
       <Ground>
         <StarCard joined={!!strip} style={cardStyle}>
           {children}
@@ -183,7 +187,6 @@ export function Tile({
   iconSize = 20,
   weight,
   round,
-  style,
 }: {
   icon: string
   tone?: TileTone
@@ -191,7 +194,6 @@ export function Tile({
   iconSize?: number
   weight?: number
   round?: boolean
-  style?: StyleProp<ViewStyle>
 }) {
   const c = useColors()
   const tint = tone.startsWith('tint-') ? c.tints[tone.slice(5) as keyof typeof c.tints] : null
@@ -211,7 +213,6 @@ export function Tile({
       style={[
         shapes.tile,
         { width: size, height: size, borderRadius: round ? size / 2 : size * 0.357, backgroundColor: background },
-        style,
       ]}
     >
       <Icon name={icon} size={iconSize} weight={weight} color={ink} />
@@ -230,7 +231,6 @@ type RowProps = {
   end?: ReactNode
   arrow?: boolean
   first?: boolean
-  label?: string
   onPress?: () => void
   style?: StyleProp<ViewStyle>
 }
@@ -245,7 +245,6 @@ export function RowItem({
   end,
   arrow,
   first,
-  label: name,
   onPress,
   style,
 }: RowProps) {
@@ -274,7 +273,7 @@ export function RowItem({
         {end}
       </View>
     )
-  const press = { shrink: 1, onPress, label: name || [title, text, amount].filter(Boolean).join(', ') }
+  const press = { shrink: 1, onPress, label: [title, text, amount].filter(Boolean).join(', ') }
   if (!end)
     return (
       <Press {...press} style={shape}>

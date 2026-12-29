@@ -1,34 +1,51 @@
 const { z } = require('zod')
-const { rateLimit } = require('express-rate-limit')
 const { token, check, fail, conflict, digest, revision, send, lifetimes } = require('../middlewares/access')
-const { active, audit, cancelCode, consume, email, endAccess, hash } = require('../services/identity')
-const { issue, matches, name, password, phone, profile, verify } = require('../services/identity')
+const { byPerson, limiter } = require('../middlewares/limits')
+const {
+  active,
+  audit,
+  cancelCode,
+  consume,
+  email,
+  endAccess,
+  hash,
+  issue,
+  matches,
+  name,
+  password,
+  phone,
+  profile,
+  verify,
+} = require('../services/identity')
 const { isSuper } = require('../../../Frontend/src/domain/people.js')
 const people = require('../services/people')
 const { checkCode, limits, sendCode } = require('../services/recovery')
-const login = z.strictObject({ email, password })
-const preferences = z
-  .strictObject({
-    chart: z.enum(['Pace', 'Priority', 'Money flow']),
-    dayFirst: z.boolean(),
-    showDay: z.boolean(),
-    showInsights: z.boolean(),
-  })
-  .partial()
-const slow = (options) =>
-  rateLimit({
-    windowMs: 15 * 60000,
-    limit: 25,
-    standardHeaders: true,
-    legacyHeaders: false,
-    handler: () => fail(429, 'RATE_LIMIT', 'Wait before trying again.'),
-    ...options,
-  })
+
+/** What each request may say. */
+const bodies = {
+  login: z.strictObject({ email, password }),
+  recovery: z.strictObject({ email }),
+  code: z.strictObject({ email, code: z.string().regex(/^\d{6}$/) }),
+  firstPassword: z.strictObject({ password }),
+  newPassword: z.strictObject({ password, currentPassword: password }),
+  me: z.strictObject({ name, phone }).partial(),
+  address: z.strictObject({ email, currentPassword: password }),
+  preferences: z
+    .strictObject({
+      dayFirst: z.boolean(),
+      showDay: z.boolean(),
+      showInsights: z.boolean(),
+      chart: z.enum(['Pace', 'Priority', 'Money flow']),
+    })
+    .partial(),
+}
+const slow = (options) => limiter({ windowMs: 15 * 60000, limit: 25, standardHeaders: true, ...options })
+
 function routes(r, s, config, p) {
   // Account maintenance should not exhaust sign-in attempts.
   const enroll = slow()
-  const sensitive = slow()
-  const administrative = slow({ limit: 100 })
+  const sensitive = slow({ keyGenerator: byPerson })
+  const administrative = slow({ limit: 100, keyGenerator: byPerson })
   const mailReady = () =>
     check(config.deliver, 'Email delivery has not been configured.', 503, 'MAIL_DISABLED')
   r.get('/auth/csrf', p.csrf)
@@ -43,7 +60,7 @@ function routes(r, s, config, p) {
     keyGenerator: ({ body }) => digest(String(body?.email).trim().toLowerCase()).toString('base64'),
   })
   r.post('/auth/sessions', perAddress, perAccount, async (req) => {
-    const input = login.parse(req.body)
+    const input = bodies.login.parse(req.body)
     const u = await s.users.findOne({ email: input.email }).select('+password').lean()
     const ok = await matches(u?.password, input.password)
     check(ok && u.on && !u.removed, 'Email or password is incorrect.', 401, 'SIGN_IN')
@@ -63,7 +80,7 @@ function routes(r, s, config, p) {
   })
   // The answer is the same with and without an account, and does not wait to find out which it is.
   r.post('/auth/recovery', slow({ limit: () => config.codesPerAddress ?? 10 }), (req) => {
-    const input = z.strictObject({ email }).parse(req.body)
+    const input = bodies.recovery.parse(req.body)
     check(
       config.codes,
       'Codes are not set up on this server yet. An admin can give you a new password.',
@@ -77,8 +94,7 @@ function routes(r, s, config, p) {
     send(req, { by: config.codes.by, wait: limits.wait / 1000 }, {}, 202)
   })
   r.post('/auth/recovery/check', enroll, async (req) => {
-    const input = z.strictObject({ email, code: z.string().regex(/^\d{6}$/) }).parse(req.body)
-    send(req, await checkCode(s, input))
+    send(req, await checkCode(s, bodies.code.parse(req.body)))
   })
   for (const [path, purpose] of [
     ['recovery/complete', 'recover'],
@@ -87,13 +103,12 @@ function routes(r, s, config, p) {
     r.post('/auth/' + path, enroll, async (req) => send(req, await consume(s, purpose, req.body)))
   r.use(p.authenticated)
   r.use(
-    rateLimit({
+    limiter({
       windowMs: 60000,
-      limit: 300,
+      limit: () => config.requestsPerMinute ?? 300,
       standardHeaders: true,
-      legacyHeaders: false,
-      keyGenerator: (req) => String(req.me._id),
-      handler: () => fail(429, 'RATE_LIMIT', 'Too many requests. Try again shortly.'),
+      keyGenerator: byPerson,
+      message: 'Too many requests. Try again shortly.',
     })
   )
   r.get('/auth/session', (req) => send(req, { me: profile(req.me) }))
@@ -107,7 +122,7 @@ function routes(r, s, config, p) {
   })
   // Instead of the one from an admin. Other devices are signed out, and this one carries on.
   r.put('/me/first-password', sensitive, async (req) => {
-    const body = z.strictObject({ password }).parse(req.body)
+    const body = bodies.firstPassword.parse(req.body)
     const { _id, epoch } = req.me
     check(req.me.temporary, 'You already have your own password.', 409)
     const { password: old } = await s.users.findById(_id).select('+password').lean()
@@ -149,12 +164,12 @@ function routes(r, s, config, p) {
   }
   r.delete('/auth/sessions', (req) => revoke(req))
   r.put('/me/password', sensitive, async (req) => {
-    const body = z.strictObject({ password, currentPassword: password }).parse(req.body)
+    const body = bodies.newPassword.parse(req.body)
     await verify(s, req.me, body.currentPassword)
     return revoke(req, { password: await hash(body.password) })
   })
   r.patch('/me', async (req) => {
-    const body = z.strictObject({ name, phone }).partial().parse(req.body)
+    const body = bodies.me.parse(req.body)
     const moved = body.phone !== undefined && body.phone !== req.me.phone
     // Codes for a new password go to this number, so it matters who changes it.
     check(!moved || p.isRecent(req), 'Confirm your password to change your number.', 403, 'REAUTH')
@@ -171,7 +186,7 @@ function routes(r, s, config, p) {
   })
   r.post('/me/email-verifications', sensitive, async (req) => {
     mailReady()
-    const body = z.strictObject({ email, currentPassword: password }).parse(req.body)
+    const body = bodies.address.parse(req.body)
     await verify(s, req.me, body.currentPassword)
     check(!(await s.users.exists({ _id: { $ne: req.me._id }, email: body.email })), 'Email unavailable.', 409)
     const raw = await s.transaction((session) => issue(s, session, req.me._id, 'verify', body.email))
@@ -185,7 +200,7 @@ function routes(r, s, config, p) {
   })
   r.get('/me/preferences', (req) => send(req, req.me.prefs || {}))
   r.patch('/me/preferences', async (req) => {
-    const input = preferences.parse(req.body)
+    const input = bodies.preferences.parse(req.body)
     const patch = Object.fromEntries(Object.entries(input).map(([k, v]) => ['prefs.' + k, v]))
     const u = await s.users.findByIdAndUpdate(req.me._id, { $set: patch }, { returnDocument: 'after' }).lean()
     send(req, u.prefs)
@@ -219,3 +234,4 @@ function routes(r, s, config, p) {
     )
 }
 module.exports = routes
+module.exports.bodies = bodies

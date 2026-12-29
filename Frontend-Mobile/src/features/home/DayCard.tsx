@@ -8,8 +8,11 @@ import { reviewCommand } from '@/domain/commands.js'
 import { during, expenses, label, sum } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 
+/** More than these are behind “See all”. */
+const limit = 5
+
 /** One day's entries, with a single tap to say the list is complete. */
-export function DayCard({ limit = 5 }: { limit?: number }) {
+export function DayCard() {
   const { db, date, today, fmt, save, open } = useApp()
   const rows = during(db.rows, date, date)
   const checked = db.reviewed[date]

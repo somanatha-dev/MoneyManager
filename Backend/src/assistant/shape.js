@@ -1,5 +1,5 @@
 // What a question may bring with it, and what an answer may contain. Both are checked before they are used.
-const { z, strict, id, day, level, positive } = require('../services/validation')
+const { z, strict, text, id, day, level, positive } = require('../services/validation')
 
 const topics = [
   ...['spending', 'list', 'compare', 'selection', 'top', 'largest', 'average', 'chart'],
@@ -16,25 +16,25 @@ const scope = strict({
   from: day,
   to: day,
   unit: z.enum(['day', 'week', 'month', 'year', 'custom']),
-  period: z.string().max(60),
+  period: text().max(60),
   cats: z.array(id).max(50),
-  name: z.string().max(200),
+  name: text().max(200),
   level,
   over: positive,
   atLeast: positive,
   under: positive,
   atMost: positive,
-  text: z.string().max(60),
+  text: text().max(60),
   fixed: z.boolean(),
   /** Entries or a filter that was on the screen, and what that screen called it. */
-  label: z.string().max(160),
+  label: text().max(160),
   ids: z.array(id).max(300),
   types: z.array(z.enum(['expense', 'income', 'salary', 'invest', 'borrow', 'repay'])).max(6),
   /** A day someone picked in a chart. */
   point: day,
   bill: id,
   /** The stretch of time to compare with, when the question names one. */
-  base: strict({ from: day, to: day, period: z.string().max(60) }),
+  base: strict({ from: day, to: day, period: text().max(60) }),
   /** What someone assumed in "what if" and "can I spend". */
   cost: positive,
 }).partial()
@@ -115,4 +115,11 @@ const answer = strict({
   refused: z.boolean().optional(),
 })
 
-module.exports = { scope, answer }
+/** An answer of our own, ready to be sent. A wrong one is a mistake in here, and not of whoever asked. */
+function complete(made) {
+  const { data, error } = answer.safeParse(made)
+  if (error) throw Error('An answer has the wrong shape.')
+  return data
+}
+
+module.exports = { answer, complete, parts, scope }

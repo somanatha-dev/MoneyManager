@@ -1,6 +1,6 @@
 const express = require('express')
-const { rateLimit } = require('express-rate-limit')
-const { check, fail, send, revision, conflict } = require('../middlewares/access')
+const { check, send, revision, conflict } = require('../middlewares/access')
+const { byPerson, limiter } = require('../middlewares/limits')
 const { validateLedger } = require('../services/validation')
 const { profile } = require('../services/identity')
 const { rules, startLedger } = require('../services/money')
@@ -65,14 +65,7 @@ module.exports = function ledger(r, s, p) {
   // ---- Restoring a backup
 
   // Checking a backup is the most work anyone can ask for.
-  const seldom = rateLimit({
-    windowMs: 15 * 60000,
-    limit: 20,
-    standardHeaders: false,
-    legacyHeaders: false,
-    keyGenerator: (req) => String(req.me._id),
-    handler: () => fail(429, 'RATE_LIMIT', 'Wait before trying again.'),
-  })
+  const seldom = limiter({ windowMs: 15 * 60000, limit: 20, keyGenerator: byPerson })
   function recent(req, res, next) {
     check(p.isRecent(req), 'Sign in again before restoring a backup.', 403, 'REAUTH')
     next()

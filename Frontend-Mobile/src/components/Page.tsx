@@ -274,30 +274,17 @@ type HeadProps = {
   children?: ReactNode
   /** Leaves out Ask, Hide and Profile, for screens opened from there. */
   plain?: boolean
-  color?: string
 }
 
-export function PageHead({ title, back, children, plain, color }: HeadProps) {
+export function PageHead({ title, back, children, plain }: HeadProps) {
   // Large tablets have these actions in the bar at the side.
   const { wide } = useLayout()
   return (
     <View style={styles.head}>
       {back && (
-        <IconButton
-          icon="left"
-          label={'Back to ' + back}
-          color={color}
-          onPress={() => goBack(title, back)}
-          style={styles.back}
-        />
+        <IconButton icon="left" label={'Back to ' + back} onPress={() => goBack(title, back)} style={styles.back} />
       )}
-      <Text
-        kind="title"
-        accessibilityRole="header"
-        numberOfLines={1}
-        adjustsFontSizeToFit
-        style={[styles.fill, color ? { color } : null]}
-      >
+      <Text kind="title" accessibilityRole="header" numberOfLines={1} adjustsFontSizeToFit style={styles.fill}>
         {title}
       </Text>
       {!plain && <AskButton />}

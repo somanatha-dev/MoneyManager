@@ -5,7 +5,6 @@ import { apply } from '@/domain/apply.js'
 import type { Command } from '@/domain/commands.js'
 import { useApp } from '@/state/app'
 import { useConnected } from '../connected'
-import type { ProposalState } from '../types'
 
 /** What is saved, how that is announced, and the same change as an ordinary request. */
 type Prepared = [body: object, message: string, command: Command]
@@ -14,7 +13,7 @@ type Prepared = [body: object, message: string, command: Command]
  * Saves a change that was read from a sentence, once, however often the button is pressed. One from the chat goes
  * to the server under its own id. One that was typed into a form is an ordinary change.
  */
-export function useConfirm({ id }: { id?: string; state?: ProposalState } = {}) {
+export function useConfirm({ id }: { id?: string } = {}) {
   const { db, today, save, close } = useApp()
   const { chats } = useConnected()
   const [problem, warn] = useState('')

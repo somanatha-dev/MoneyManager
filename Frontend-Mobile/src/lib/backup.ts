@@ -16,6 +16,12 @@ export function readBackup(text: string): LedgerData {
   return migrateLedger(ledger)
 }
 
+function discard(file: File) {
+  try {
+    file.delete()
+  } catch {}
+}
+
 const started = 'moneymanager-'
 /** Removes the files that were made for sharing. They hold every entry, and whoever wanted one has their own copy. */
 export function clearBackups() {
@@ -37,11 +43,24 @@ export async function shareBackup(ledger: LedgerData, today: string) {
   })
 }
 
+/** The server takes no more than this. A backup of many years is far smaller. */
+const largest = 40 * 1024 * 1024
+
 /** The text of the file the person chose, or null when they changed their mind. */
 export async function chooseBackup() {
   const result = await DocumentPicker.getDocumentAsync({
     type: ['application/json', 'text/plain', 'application/octet-stream'],
+    copyToCacheDirectory: true,
   })
   if (result.canceled) return null
-  return new File(result.assets[0].uri).text()
+  const { uri, size = 0 } = result.assets[0]
+  const file = new File(uri)
+  try {
+    // Opening a huge file by mistake would stop the app.
+    if (size > largest) throw Error('Too large')
+    return await file.text()
+  } finally {
+    // What was read is a copy that the phone made for the app. It holds every entry too, so it goes again.
+    if (uri.includes('/DocumentPicker/')) discard(file)
+  }
 }

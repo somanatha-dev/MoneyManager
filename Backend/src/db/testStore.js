@@ -4,6 +4,7 @@ const { uri } = require('./local')
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const { createApp } = require('../app')
+const { checkAnswer } = require('../routes/contract')
 const { makeSuperAdmin } = require('../services/identity')
 const { createGroq } = require('../ai/groq')
 const fake = require('../ai/fake')
@@ -53,7 +54,10 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
   }
   return { store, owner: { ...owner, ...who }, config, messages, groq, close }
 }
-/** An app in a test. It follows every answer the way the real ones do, and checks that nothing is missed. */
+/**
+ * An app in a test. It follows every answer the way the real ones do, and checks that nothing is missed and that the
+ * answer is exactly what openapi.json promises.
+ */
 function createClient(config) {
   let auth,
     mark,
@@ -73,6 +77,7 @@ function createClient(config) {
       body: body ? JSON.stringify(body) : undefined,
     })
     const value = await response.json()
+    checkAnswer(method, '/' + path, response.status, value)
     assert.ok(
       [].concat(status).includes(response.status),
       path + ' ' + response.status + ' ' + JSON.stringify(value.error)
@@ -96,6 +101,8 @@ function createClient(config) {
   /** Catches up from the last answer, like an app that was in the background. */
   request.sync = () => request('ledger/changes?since=' + mark)
   request.mark = () => mark
+  /** For a request that a test makes by itself. */
+  request.headers = () => ({ 'X-Client': 'native', Authorization: 'Bearer ' + auth })
   return request
 }
 /** Creates an account, and lets its owner sign in for the first time like a new person would. */

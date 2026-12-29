@@ -3,7 +3,7 @@ import assert from 'node:assert/strict'
 import { sum } from '../../../Frontend/src/domain/model.js'
 import { demoBills, sample } from '../../../Frontend/tests/fixtures/ledger.js'
 import { openStage } from './stage.mjs'
-import { reply } from '../ai/fake.js'
+import { reply } from '../../src/ai/fake.js'
 
 let waiting = false
 /** What was sent along of earlier questions. */

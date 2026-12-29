@@ -176,7 +176,7 @@ async function aroundBill(find, _, { id: key }) {
   return { rows: await find.rows({ 'bill.group': group }) }
 }
 function occurrence(db, bill, original, today) {
-  const item = unpaid(db, today).find((x) => x.b.id === bill.id && x.original === original)
+  const item = unpaid({ ...db, bills: [bill] }, today).find((x) => x.original === original)
   check(item, 'Bill already paid, skipped or changed.', 409, 'OCCURRENCE_CHANGED')
   return item
 }
