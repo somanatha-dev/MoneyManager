@@ -1,6 +1,12 @@
 import { validDate } from './bills.js'
-export const migrateLedger = (value) => ({ ...value, bills: value.bills ?? [], version: 2 })
-export const migratePrefs = (value) => ({ ...value, version: 2 })
+/** Savings goals and remembered categories came later, so older ledgers and backups have none. */
+export const migrateLedger = (value) => ({
+  ...value,
+  bills: value.bills ?? [],
+  goals: value.goals ?? [],
+  hints: value.hints ?? [],
+  version: 2,
+})
 function validBills(value) {
   const keys = new Set()
   return (
@@ -17,13 +23,9 @@ function validBills(value) {
             b.changes &&
             typeof b.changes === 'object' &&
             Object.keys(b.changes).every(
-              (day) =>
-                validDate(day) &&
-                b.changes[day] &&
-                (!b.changes[day].due || validDate(b.changes[day].due))
+              (day) => validDate(day) && b.changes[day] && (!b.changes[day].due || validDate(b.changes[day].due))
             ) &&
-            (b.interval === null ||
-              (Number.isSafeInteger(b.interval) && b.interval >= 0 && validDate(b.start)))
+            (b.interval === null || (Number.isSafeInteger(b.interval) && b.interval >= 0 && validDate(b.start)))
         ))) &&
     value.rows.every((r) => {
       if (!r.bill) return true
@@ -40,6 +42,17 @@ function validBills(value) {
     })
   )
 }
+const isGoal = (goal) =>
+  goal &&
+  typeof goal.id === 'string' &&
+  typeof goal.name === 'string' &&
+  [goal.target, goal.monthly].every((amount) => Number.isSafeInteger(amount) && amount > 0) &&
+  Number.isSafeInteger(goal.saved) &&
+  goal.saved >= 0 &&
+  (!goal.last || /^\d{4}-\d{2}$/.test(goal.last))
+const isHint = (hint) => hint && ['id', 'words', 'cat'].every((key) => typeof hint[key] === 'string')
+const optional = (list, isItem) => list === undefined || (Array.isArray(list) && list.every(isItem))
+
 const prefix = 'moneymanager:salary:1:'
 
 export function readLocal(name, fallback, isValid = () => true) {
@@ -78,6 +91,8 @@ export function isLedger(value) {
         ['expense', 'income', 'salary', 'invest', 'borrow', 'repay'].includes(row.type)
     ) &&
     validBills(value) &&
+    optional(value.goals, isGoal) &&
+    optional(value.hints, isHint) &&
     value.cats.every((cat) => cat && typeof cat.id === 'string' && typeof cat.name === 'string') &&
     [...value.rates, ...value.plans].every((plan) => plan && /^\d{4}-\d{2}$/.test(plan.since))
   )
@@ -89,7 +104,7 @@ export function isPreferences(value) {
     typeof value === 'object' &&
     !Array.isArray(value) &&
     (!value.version || value.version <= 2) &&
-    ['dayFirst', 'showDay', 'showInsights', 'hidden', 'exploring'].every(
+    ['dayFirst', 'showDay', 'showInsights', 'hidden'].every(
       (k) => !(k in value) || typeof value[k] === 'boolean'
     ) &&
     (!value.theme || ['dark', 'light'].includes(value.theme)) &&

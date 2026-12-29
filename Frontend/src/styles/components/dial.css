@@ -56,6 +56,12 @@
   text-align: center;
   pointer-events: none;
 }
+/* On phones the first card lies over this place. */
+@media (max-width: 699px) {
+  .dial-foot .with-room {
+    display: none;
+  }
+}
 .dial-foot b {
   display: block;
   color: var(--hero-ink);

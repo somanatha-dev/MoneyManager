@@ -1,18 +1,14 @@
-import { reminderCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { CardHead, Standout, Strip } from '../../components/cards.jsx'
 import { IconButton, Switch } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { rankCategories } from '../../domain/categories.js'
+import { reminderCommand } from '../../domain/commands.js'
 import { effective, twelve } from '../../domain/model.js'
-import { initials } from '../../domain/people.js'
+import { ordinal } from '../../domain/observe.js'
+import { accessText, initials, isAdmin, showMobile } from '../../domain/people.js'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow.jsx'
 import { Ring } from './Ring.jsx'
-
-const ordinal = (n) => {
-  const ending = n % 100 > 10 && n % 100 < 14 ? 'th' : { 1: 'st', 2: 'nd', 3: 'rd' }[n % 10] || 'th'
-  return n + ending
-}
 
 function Hero() {
   const { accounts, navigate } = useApp()
@@ -74,7 +70,7 @@ function Contact() {
             <Icon name={prefs.hidden ? 'eyeOff' : 'eye'} />
             {prefs.hidden ? 'Show ₹' : 'Hide ₹'}
           </button>
-          <button type="button" onClick={() => accounts.setSignedOut(true)}>
+          <button type="button" onClick={accounts.signOut}>
             <Icon name="signout" />
             Sign out
           </button>
@@ -82,7 +78,7 @@ function Contact() {
       }
     >
       <Detail icon="mail" name="Email" value={me.email} />
-      <Detail icon="phone" name="Phone" value={me.phone || 'Not added'} />
+      <Detail icon="phone" name="Mobile number" value={showMobile(me.phone) || 'Not added'} />
       <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
     </Standout>
   )
@@ -93,21 +89,13 @@ const shown = 5
 
 function PeopleCard() {
   const { accounts, navigate, open } = useApp()
-  const { people } = accounts
-  const on = people.filter((person) => person.on).length
-  const off = people.length - on
+  const people = accounts.people.filter((person) => !person.erasedOn)
   return (
     <section className="card profile-people">
       <CardHead title="People">
-        <span className="sub rail-only people-count">
-          {on} of {people.length} can sign in
-        </span>
-        <button
-          type="button"
-          className={people.length > shown ? 'text-button' : 'text-button dock-only'}
-          onClick={() => navigate('People')}
-        >
-          See all {people.length}
+        <span className="sub rail-only people-count">{accessText(people)}</span>
+        <button type="button" className="text-button" onClick={() => navigate('People')}>
+          {people.length ? 'See all ' + people.length : 'Open'}
         </button>
         <button type="button" className="btn primary small rail-only" onClick={() => open('invite')}>
           <Icon name="userPlus" size={19} />
@@ -116,9 +104,7 @@ function PeopleCard() {
       </CardHead>
       <div className="people-short dock-only">
         <Faces people={people} />
-        <span className="sub">
-          {on} can sign in{off ? `, ${off} ${off === 1 ? 'is' : 'are'} switched off` : ''}
-        </span>
+        <span className="sub">{accessText(people)}</span>
       </div>
       <div className="rail-only">
         {people.slice(0, shown).map((person) => (
@@ -174,47 +160,33 @@ function Setup() {
           on={db.enabled}
           label="Nightly review"
           change={() =>
-            save({ ...db, enabled: !db.enabled }, 'Nightly review is ' + (db.enabled ? 'off.' : 'on.'),
-              reminderCommand({ ...db, enabled: !db.enabled }))
+            save(
+              { ...db, enabled: !db.enabled },
+              'Nightly review is ' + (db.enabled ? 'off.' : 'on.'),
+              reminderCommand({ ...db, enabled: !db.enabled })
+            )
           }
         />
       </Setting>
       <Setting icon="sliders" name="Home page" text="Choose what it shows" onClick={() => open('custom')} />
-      <Setting icon="download" name="Backup" text="Save or restore a file" onClick={() => open('backup')} />
+      <Setting icon="download" name="Backup" text="Save, restore or start again" onClick={() => open('backup')} />
     </section>
   )
 }
 
 function Account() {
-  const { online, demo, assist, begin, open, resetDemo, switchProfile } = useApp()
+  const { assist, open } = useApp()
   return (
     <section className="card">
       <h2 className="heading">Signing in</h2>
       <Setting icon="lock" name="Password" text="Change it any time" onClick={() => open('password')} />
-      {!assist && (
-        <Setting
-          icon="user"
-          name={demo ? 'Demo workspace' : 'Your workspace'}
-          text={demo ? 'Sample data only' : online ? 'Private account' : 'Saved on this device'}
-          onClick={demo ? begin : () => switchProfile('demo')}
-        >
-          <button type="button" className="btn soft small" onClick={demo ? begin : () => switchProfile('demo')}>
-            {demo ? 'Use mine' : 'See demo'}
-          </button>
-        </Setting>
-      )}
-      {demo && resetDemo && (
-        <Setting icon="repeat" name="Start the demo over" text="Puts the sample data back" onClick={resetDemo} />
-      )}
-      {!demo && <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onClick={() => open('setup')} />}
-      {!assist && (
-        <Setting
-          icon="spark"
-          name="Assistant preview"
-          text="Try it with sample data"
-          onClick={() => location.assign('#Preview/Home')}
-        />
-      )}
+      <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onClick={() => open('setup')} />
+      <Setting
+        icon="spark"
+        name="Assistant"
+        text="Chat, suggestions and privacy"
+        onClick={() => assist.panel('settings')}
+      />
     </section>
   )
 }
@@ -228,7 +200,7 @@ export function Profile() {
         <Contact />
       </div>
       <div className="page-column profile-cards">
-        {accounts.me.role === 'Admin' && <PeopleCard />}
+        {isAdmin(accounts.me) && <PeopleCard />}
         <Setup />
         <Account />
       </div>

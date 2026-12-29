@@ -3,7 +3,7 @@
   "info": {
     "title": "MoneyManager REST API",
     "version": "1.0.0",
-    "description": "Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native. Admin routes require Admin. See Backend/README.md for permissions and retry rules."
+    "description": "Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native. Admin routes require an admin, and some of them the super admin. See Backend/README.md for permissions and retry rules."
   },
   "servers": [
     {
@@ -160,7 +160,55 @@
         }
       }
     },
-    "/auth/setup": {
+    "/auth/recovery": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "security": [],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "email": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  }
+                },
+                "required": [
+                  "email"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "202": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/auth/recovery/check": {
       "post": {
         "tags": [
           "auth"
@@ -189,80 +237,14 @@
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
-                  "name": {
+                  "code": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 60
-                  },
-                  "password": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 128
-                  },
-                  "token": {
-                    "type": "string",
-                    "minLength": 43,
-                    "maxLength": 43
+                    "pattern": "^\\d{6}$"
                   }
                 },
                 "required": [
                   "email",
-                  "name",
-                  "password",
-                  "token"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success"
-          },
-          "default": {
-            "description": "Structured error with code, message and request ID"
-          }
-        }
-      }
-    },
-    "/auth/invitations/accept": {
-      "post": {
-        "tags": [
-          "auth"
-        ],
-        "security": [],
-        "parameters": [
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "token": {
-                    "type": "string",
-                    "minLength": 43,
-                    "maxLength": 43
-                  },
-                  "password": {
-                    "type": "string",
-                    "minLength": 8,
-                    "maxLength": 128
-                  }
-                },
-                "required": [
-                  "token",
-                  "password"
+                  "code"
                 ],
                 "additionalProperties": false
               }
@@ -424,6 +406,60 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/me/first-password": {
+      "put": {
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
         "responses": {
           "200": {
             "description": "Success"
@@ -738,16 +774,7 @@
             "native": []
           }
         ],
-        "parameters": [
-          {
-            "name": "q",
-            "in": "query",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Success"
@@ -786,28 +813,38 @@
               "schema": {
                 "type": "object",
                 "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
                   "email": {
                     "type": "string",
                     "maxLength": 120,
                     "format": "email",
                     "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
                   },
-                  "name": {
+                  "phone": {
                     "type": "string",
-                    "minLength": 1,
-                    "maxLength": 60
+                    "maxLength": 20
                   },
                   "role": {
+                    "default": "Member",
                     "type": "string",
                     "enum": [
                       "Admin",
                       "Member"
                     ]
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
                   }
                 },
                 "required": [
-                  "email",
-                  "name"
+                  "name",
+                  "email"
                 ],
                 "additionalProperties": false
               }
@@ -847,6 +884,185 @@
             }
           }
         ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "phone": {
+                    "type": "string",
+                    "maxLength": 20
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/admin/people/{id}/history": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/admin/history": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [],
         "responses": {
           "200": {
             "description": "Success"
@@ -997,7 +1213,123 @@
         }
       }
     },
-    "/admin/people/{id}/invitations": {
+    "/admin/people/{id}/password": {
+      "put": {
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/admin/people/{id}/sessions": {
+      "delete": {
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/admin/people/{id}/restore": {
       "post": {
         "tags": [
           "admin"
@@ -1046,7 +1378,7 @@
         }
       }
     },
-    "/admin/people/{id}/recovery": {
+    "/admin/people/{id}/erase": {
       "post": {
         "tags": [
           "admin"
@@ -1501,6 +1833,216 @@
                   "amount",
                   "date",
                   "time"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/entries/batch": {
+      "post": {
+        "tags": [
+          "entries"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "entries": {
+                    "minItems": 1,
+                    "maxItems": 20,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "type": {
+                          "type": "string",
+                          "enum": [
+                            "expense",
+                            "income",
+                            "salary",
+                            "invest",
+                            "borrow",
+                            "repay"
+                          ]
+                        },
+                        "amount": {
+                          "type": "integer",
+                          "minimum": 1,
+                          "maximum": 999999999999
+                        },
+                        "date": {
+                          "type": "string"
+                        },
+                        "time": {
+                          "type": "string",
+                          "pattern": "^([01]\\d|2[0-3]):[0-5]\\d$"
+                        },
+                        "note": {
+                          "default": "",
+                          "type": "string",
+                          "maxLength": 1000
+                        },
+                        "cat": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                        },
+                        "level": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "fixed": {
+                          "type": "boolean"
+                        },
+                        "due": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string",
+                              "const": ""
+                            }
+                          ]
+                        },
+                        "loan": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                        },
+                        "newCategory": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                            },
+                            "name": {
+                              "type": "string",
+                              "minLength": 1,
+                              "maxLength": 160
+                            },
+                            "level": {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 2
+                            },
+                            "icon": {
+                              "type": "string",
+                              "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                            },
+                            "tint": {
+                              "type": "string",
+                              "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                            },
+                            "fixed": {
+                              "type": "boolean"
+                            },
+                            "archived": {
+                              "type": "boolean"
+                            },
+                            "pinned": {
+                              "type": "boolean"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "name",
+                            "level"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "allowDuplicate": {
+                          "type": "boolean"
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                        },
+                        "bill": {
+                          "type": "object",
+                          "properties": {
+                            "id": {
+                              "type": "string",
+                              "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                            },
+                            "original": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "id",
+                            "original"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "existing": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                        },
+                        "separate": {
+                          "type": "boolean"
+                        }
+                      },
+                      "required": [
+                        "type",
+                        "amount",
+                        "date",
+                        "time"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "entries"
                 ],
                 "additionalProperties": false
               }
@@ -2405,6 +2947,203 @@
         }
       }
     },
+    "/bills/batch": {
+      "post": {
+        "tags": [
+          "bills"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "bills": {
+                    "minItems": 1,
+                    "maxItems": 12,
+                    "type": "array",
+                    "items": {
+                      "type": "object",
+                      "properties": {
+                        "name": {
+                          "type": "string",
+                          "minLength": 1,
+                          "maxLength": 160
+                        },
+                        "template": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 7
+                        },
+                        "start": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string",
+                              "const": ""
+                            }
+                          ]
+                        },
+                        "interval": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 120000
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "variable": {
+                          "type": "boolean"
+                        },
+                        "amount": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 999999999999
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "level": {
+                          "type": "integer",
+                          "minimum": 0,
+                          "maximum": 2
+                        },
+                        "lead": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 0,
+                              "maximum": 365
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "cat": {
+                          "anyOf": [
+                            {
+                              "type": "string",
+                              "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                            },
+                            {
+                              "type": "string",
+                              "const": ""
+                            }
+                          ]
+                        },
+                        "anchor": {
+                          "anyOf": [
+                            {
+                              "type": "integer",
+                              "minimum": 1,
+                              "maximum": 31
+                            },
+                            {
+                              "type": "null"
+                            }
+                          ]
+                        },
+                        "end": {
+                          "anyOf": [
+                            {
+                              "type": "string"
+                            },
+                            {
+                              "type": "string",
+                              "const": ""
+                            }
+                          ]
+                        },
+                        "notes": {
+                          "type": "string",
+                          "maxLength": 200
+                        },
+                        "id": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                        },
+                        "replaces": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                        }
+                      },
+                      "required": [
+                        "name",
+                        "template",
+                        "interval",
+                        "variable",
+                        "amount",
+                        "level",
+                        "lead"
+                      ],
+                      "additionalProperties": false
+                    }
+                  }
+                },
+                "required": [
+                  "bills"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
     "/bills/{id}/occurrences/{original}": {
       "patch": {
         "tags": [
@@ -3089,6 +3828,387 @@
         }
       }
     },
+    "/goals": {
+      "post": {
+        "tags": [
+          "goals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                  },
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "target": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999999999999
+                  },
+                  "monthly": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999999999999
+                  },
+                  "saved": {
+                    "default": 0,
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999999999999
+                  }
+                },
+                "required": [
+                  "name",
+                  "target",
+                  "monthly"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/goals/{id}": {
+      "patch": {
+        "tags": [
+          "goals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "target": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999999999999
+                  },
+                  "monthly": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999999999999
+                  },
+                  "saved": {
+                    "type": "integer",
+                    "minimum": 0,
+                    "maximum": 999999999999
+                  },
+                  "add": {
+                    "type": "integer",
+                    "minimum": 1,
+                    "maximum": 999999999999
+                  },
+                  "done": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "goals"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/hints": {
+      "post": {
+        "tags": [
+          "hints"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "id": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                  },
+                  "words": {
+                    "type": "string",
+                    "minLength": 2,
+                    "maxLength": 60
+                  },
+                  "cat": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                  }
+                },
+                "required": [
+                  "words",
+                  "cat"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/hints/{id}": {
+      "delete": {
+        "tags": [
+          "hints"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
     "/operations/{operation}/undo": {
       "post": {
         "tags": [
@@ -3269,6 +4389,1120 @@
         "responses": {
           "201": {
             "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/settings": {
+      "patch": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "on": {
+                    "type": "boolean"
+                  },
+                  "cloud": {
+                    "type": "boolean"
+                  },
+                  "automatic": {
+                    "type": "boolean"
+                  },
+                  "history": {
+                    "type": "boolean"
+                  },
+                  "suggest": {
+                    "type": "boolean"
+                  },
+                  "observe": {
+                    "type": "boolean"
+                  },
+                  "repeats": {
+                    "type": "boolean"
+                  }
+                },
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/turns": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "key": {
+                    "type": "string",
+                    "pattern": "^[a-zA-Z0-9_-]{12,100}$"
+                  },
+                  "question": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 600
+                  },
+                  "conversation": {
+                    "type": "string",
+                    "minLength": 24,
+                    "maxLength": 24
+                  },
+                  "scope": {
+                    "type": "object",
+                    "properties": {
+                      "topic": {
+                        "type": "string",
+                        "enum": [
+                          "spending",
+                          "list",
+                          "compare",
+                          "selection",
+                          "top",
+                          "largest",
+                          "average",
+                          "chart",
+                          "savings",
+                          "income",
+                          "invest",
+                          "cash",
+                          "flow",
+                          "debt",
+                          "limit",
+                          "pace",
+                          "review",
+                          "since",
+                          "days",
+                          "times",
+                          "part",
+                          "sides",
+                          "due",
+                          "bill",
+                          "regular",
+                          "goals",
+                          "purchase",
+                          "whatif",
+                          "entries",
+                          "bills",
+                          "goal",
+                          "budget",
+                          "setup",
+                          "hint",
+                          "help",
+                          "hello",
+                          "refuse",
+                          "unclear",
+                          "open"
+                        ]
+                      },
+                      "from": {
+                        "type": "string"
+                      },
+                      "to": {
+                        "type": "string"
+                      },
+                      "unit": {
+                        "type": "string",
+                        "enum": [
+                          "day",
+                          "week",
+                          "month",
+                          "year",
+                          "custom"
+                        ]
+                      },
+                      "period": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "cats": {
+                        "maxItems": 50,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                        }
+                      },
+                      "name": {
+                        "type": "string",
+                        "maxLength": 200
+                      },
+                      "level": {
+                        "type": "integer",
+                        "minimum": 0,
+                        "maximum": 2
+                      },
+                      "over": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999999
+                      },
+                      "atLeast": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999999
+                      },
+                      "under": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999999
+                      },
+                      "atMost": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999999
+                      },
+                      "text": {
+                        "type": "string",
+                        "maxLength": 60
+                      },
+                      "fixed": {
+                        "type": "boolean"
+                      },
+                      "label": {
+                        "type": "string",
+                        "maxLength": 160
+                      },
+                      "ids": {
+                        "maxItems": 300,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                        }
+                      },
+                      "types": {
+                        "maxItems": 6,
+                        "type": "array",
+                        "items": {
+                          "type": "string",
+                          "enum": [
+                            "expense",
+                            "income",
+                            "salary",
+                            "invest",
+                            "borrow",
+                            "repay"
+                          ]
+                        }
+                      },
+                      "point": {
+                        "type": "string"
+                      },
+                      "bill": {
+                        "type": "string",
+                        "pattern": "^[a-zA-Z0-9_-]{1,100}$"
+                      },
+                      "base": {
+                        "type": "object",
+                        "properties": {
+                          "from": {
+                            "type": "string"
+                          },
+                          "to": {
+                            "type": "string"
+                          },
+                          "period": {
+                            "type": "string",
+                            "maxLength": 60
+                          }
+                        },
+                        "required": [
+                          "from",
+                          "to",
+                          "period"
+                        ],
+                        "additionalProperties": false
+                      },
+                      "cost": {
+                        "type": "integer",
+                        "minimum": 1,
+                        "maximum": 999999999999
+                      }
+                    },
+                    "additionalProperties": false
+                  },
+                  "ai": {
+                    "type": "boolean",
+                    "const": true
+                  }
+                },
+                "required": [
+                  "key",
+                  "question"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/turns/{id}/explanation": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/insights": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "from": {
+                    "type": "string"
+                  },
+                  "to": {
+                    "type": "string"
+                  },
+                  "ask": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "from",
+                  "to"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/turns/{id}/feedback": {
+      "put": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "useful": {
+                    "type": [
+                      "boolean",
+                      "null"
+                    ]
+                  }
+                },
+                "required": [
+                  "useful"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/conversations": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/conversations/search": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/conversations/{id}": {
+      "get": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "before",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "title": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  }
+                },
+                "required": [
+                  "title"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/proposals/{id}/confirm": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "If-Match",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "Idempotency-Key",
+            "in": "header",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {},
+                "additionalProperties": {}
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "What changed, the new revision, and a mark to catch up from"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/proposals/{id}/cancel": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/dismissals/{key}": {
+      "put": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "key",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string"
+            }
+          },
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/category": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 100
+                  },
+                  "automatic": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "text"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/icon": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 80
+                  },
+                  "automatic": {
+                    "default": false,
+                    "type": "boolean"
+                  }
+                },
+                "required": [
+                  "name"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID"
+          }
+        }
+      }
+    },
+    "/assistant/read": {
+      "post": {
+        "tags": [
+          "assistant"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "text": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 1000
+                  },
+                  "kind": {
+                    "type": "string",
+                    "enum": [
+                      "entries",
+                      "bills"
+                    ]
+                  }
+                },
+                "required": [
+                  "text",
+                  "kind"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Success"
           },
           "default": {
             "description": "Structured error with code, message and request ID"

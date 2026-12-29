@@ -1,4 +1,4 @@
-import { datePart, days, during, earlier, expenses, label, lastDay, ofType, outstanding, periods, sum, unreviewedDates } from './model.js'
+import { byDate, datePart, days, during, earlier, expenses, label, lastDay, ofType, outstanding, periods, sum, unreviewedDates } from './model.js'
 
 export const spentByCategory = (db, rows) =>
   db.cats
@@ -36,7 +36,7 @@ export const openLoans = (db) =>
   ofType(db.rows, 'borrow')
     .map((loan) => ({ ...loan, rest: outstanding(db, loan) }))
     .filter((loan) => loan.rest > 0)
-    .sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999'))
+    .sort((a, b) => byDate(a.due || '9999', b.due || '9999'))
 
 // Things worth fixing first. Each one names the dialog that settles it.
 export function notices({ db, data, month, today, salaryDue, fmt }) {

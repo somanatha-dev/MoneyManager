@@ -1,15 +1,15 @@
 // Home, Plan, Reports, Profile, People, backups and moving between screens.
 import assert from 'node:assert/strict'
 import { readFileSync } from 'node:fs'
-import { demo, desktop, run } from './harness.mjs'
+import { book, desktop, owner, run } from './harness.mjs'
 
 run({
   'plan-limit': {
     hash: '#Plan',
     async run({ p, click, see, load }) {
-      const budget = async () => (await load())?.plans.at(-1).budget
+      const budget = async () => (await load()).plans.at(-1).budget
       const strip = p.locator('.plan-limit .strip')
-      const before = demo().plans.at(-1).budget
+      const before = book().plans.at(-1).budget
       await strip.getByRole('button').nth(1).click()
       await click('Save', strip)
       await see('Your limit is now')
@@ -42,7 +42,7 @@ run({
 
   'salary-arrived': {
     hash: '#Plan',
-    store: { demo: (() => ({ ...demo(), rows: demo().rows.filter((row) => row.id !== 's2') }))() },
+    ledger: { ...book(), rows: book().rows.filter((row) => row.id !== 's2') },
     async run({ click, see, load }) {
       await click('It arrived')
       await see('Salary added, ₹50,000')
@@ -99,7 +99,7 @@ run({
   },
 
   'home-layout': {
-    async run({ p, click, tap, closed, load }) {
+    async run({ p, click, tap, closed, ask }) {
       const top = async (name) => (await p.locator(name).boundingBox()).y
       assert.ok((await top('.home-due')) < (await top('.home-today')))
       await click('Change this page')
@@ -107,7 +107,8 @@ run({
       await tap('Save')
       await closed()
       assert.ok((await top('.home-today')) < (await top('.home-due')))
-      assert.equal((await load('preferences')).dayFirst, true)
+      await p.waitForResponse((answer) => answer.url().endsWith('/me/preferences')).catch(() => {})
+      assert.equal((await ask('/me/preferences')).dayFirst, true)
       await click('Change this page')
       await p.getByRole('switch', { name: 'Today’s entries' }).click()
       await tap('Save')
@@ -116,77 +117,126 @@ run({
     },
   },
 
-  'own-ledger': {
-    async run({ p, click, fill, tap, sheet, see, go, load }) {
-      await click('Use my own numbers')
+  // Someone new finds nothing but their own numbers.
+  'new-account': {
+    ledger: null,
+    async run({ p, fill, tap, sheet, see, go, closed, load }) {
+      await sheet().getByText('Start with your numbers').waitFor()
+      assert.equal(await load(), null)
       await fill('Money you have now', '20000')
       await fill('Monthly salary', '50000')
       await fill('Monthly spending limit', '30000')
       await sheet().getByRole('checkbox').check()
       await tap('Start')
+      await closed()
       await see('₹20,000')
-      const personal = await load('personal')
-      assert.deepEqual([personal.opening, personal.plans[0].budget], [2000000, 3000000])
-      assert.equal(await load(), null)
+      const db = await load()
+      assert.deepEqual([db.opening, db.plans[0].budget, db.rates[0].salary], [2000000, 3000000, 5000000])
+      assert.deepEqual([db.rows, db.bills, db.goals], [[], [], []])
       await p.reload()
       await see('₹20,000')
-      await click('Your profile')
-      await click('See demo')
       await go('Activity')
-      await see('₹13,000')
-      await click('Add an entry')
-      await tap('Close')
-      assert.deepEqual(await load('personal'), personal)
+      assert.equal(await p.locator('.activity-list .entry').count(), 0)
     },
   },
 
-  people: {
-    size: desktop,
+  // Nothing is filled in for someone who starts without any numbers.
+  'empty-account': {
+    ledger: null,
+    async run({ p, tap, click, see, go, closed, load }) {
+      await tap('Fill this in later')
+      await closed()
+      await see('Three numbers and you’re set')
+      const db = await load()
+      assert.deepEqual([db.opening, db.rows, db.bills, db.plans, db.rates], [0, [], [], [], []])
+      for (const name of ['Home', 'Activity', 'Plan', 'Reports']) {
+        await go(name)
+        await p.waitForTimeout(400)
+        const words = await p.locator('main').innerText()
+        assert.doesNotMatch(words, /₹[1-9]|sample data|\bdemo\b/i, name)
+      }
+      await go('Home')
+      await click('Add an expense')
+      await p.locator('dialog[open] .entry-form').waitFor()
+    },
+  },
+
+  // It has been a while since the password was typed, and this puts a whole ledger in the place of another.
+  'needs-the-password': {
     hash: '#Profile',
-    async run({ p, click, tap, fill, sheet, see, load }) {
-      await click('Create account')
-      await fill('Name', 'Test Person')
-      await fill('Email', 'nope')
-      await tap('Create account')
-      await sheet().getByText('Enter an email like').waitFor()
-      await fill('Email', 'test@example.com')
-      await tap('Create account')
-      await sheet().getByText('Test’s account is ready').waitFor()
-      await tap('Done')
-      const people = async () => (await load('accounts')).people
-      assert.equal((await people()).at(-1).email, 'test@example.com')
-      const access = p.getByRole('switch', { name: 'Test Person can sign in' })
-      await access.click()
-      assert.equal(await access.getAttribute('aria-checked'), 'false')
+    async run({ p, click, tap, fill, sheet, see, closed, load, signedInLongAgo }) {
+      await signedInLongAgo()
+      const erase = async () => {
+        await tap('Erase everything and start again')
+        await tap('Erase everything')
+        await sheet().getByText('Confirm it’s you').waitFor()
+      }
+      await click(/^Backup/)
+      await erase()
+      await fill('Password', 'not the password')
+      await tap('Continue')
+      await sheet().getByText('Email or password is incorrect.').waitFor()
+      await p.keyboard.press('Escape')
+      await sheet().getByText('Nothing was changed.').waitFor()
+      assert.equal((await load()).rows.length, book().rows.length)
+      await tap('Erase everything')
+      await fill('Password', owner.password)
+      await tap('Continue')
+      await see('Everything is erased.')
+      await closed()
+      assert.deepEqual((await load()).rows, [])
+    },
+  },
+
+  'start-again': {
+    hash: '#Profile',
+    async run({ click, tap, sheet, see, closed, load }) {
+      await click(/^Backup/)
+      await tap('Erase everything and start again')
+      await sheet().getByText('Then you start from nothing.').waitFor()
+      assert.equal((await load()).rows.length, book().rows.length)
+      await tap('Erase everything')
+      await closed()
+      await see('Everything is erased.')
+      const db = await load()
+      assert.deepEqual([db.opening, db.rows, db.bills, db.goals], [0, [], [], []])
       await click('Undo')
-      assert.equal(await access.getAttribute('aria-checked'), 'true')
-      await click(/^Test Person/)
-      await tap('Admin')
-      await tap('Close')
-      assert.equal((await people()).at(-1).role, 'Admin')
-      await see('Their entries and balances stay private to them.')
+      await see('Change undone.')
+      assert.equal((await load()).rows.length, book().rows.length)
     },
   },
 
   profile: {
     hash: '#Profile',
-    async run({ p, click, tap, fill, see, closed, load }) {
+    async run({ p, click, tap, fill, see, closed, ask, origin }) {
       await click('Edit')
-      await fill('Name', 'Sample Name')
+      await fill('Name', 'Another Name')
       await tap('Save')
       await closed()
-      assert.equal((await load('accounts')).me.name, 'Sample Name')
+      assert.equal((await ask('/me')).name, 'Another Name')
       await click(/^Password/)
-      const change = p.locator('dialog[open]').getByRole('button', { name: 'Change password' })
-      assert.ok(await change.isDisabled())
+      const next = p.locator('dialog[open]').getByRole('button', { name: 'Continue' })
+      assert.ok(await next.isDisabled())
       await fill('New password', 'made-up words here')
-      await change.click()
-      await see('No password was saved.')
-      assert.doesNotMatch(await p.evaluate(() => JSON.stringify(localStorage)), /made-up/)
+      await next.click()
+      await fill('Current password', owner.password)
+      await tap('Change password')
+      // A new password ends every sign-in, this one too.
+      await p.waitForURL('**/account/login**')
+      const kept = () => p.evaluate(() => JSON.stringify([localStorage, sessionStorage]))
+      assert.doesNotMatch(await kept(), /made-up/)
+      await p.getByLabel('Email').fill(owner.email)
+      await p.getByLabel('Password', { exact: true }).fill('made-up words here')
+      await click('Sign in')
+      await p.locator('main').waitFor()
+      await click('Your profile')
+      await see('Another Name')
       await click('Sign out')
-      await see('See you soon, Sample')
-      await click('Sign in again')
-      await see('Sample Name')
+      await p.waitForURL('**/account/login**')
+      assert.doesNotMatch(await kept(), /amount|rows/)
+      // Going back does not show the figures again.
+      await p.goto(origin + '/#Home')
+      await p.waitForURL('**/account/login**')
     },
   },
 
@@ -223,7 +273,7 @@ run({
       const choose = (file) => sheet().locator('input[type=file]').setInputFiles(file)
       await choose({ name: 'x.json', mimeType: 'application/json', buffer: Buffer.from('{"a":1}') })
       await sheet().getByText('not a MoneyManager backup').waitFor()
-      const smaller = { ...saved, rows: saved.rows.slice(0, 5) }
+      const smaller = { ...saved, rows: saved.rows.filter((row) => row.type === 'expense').slice(0, 5) }
       await choose({ name: 'y.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(smaller)) })
       await sheet().getByText('This file has 5 entries').waitFor()
       await tap('Replace')
@@ -277,6 +327,22 @@ run({
       await tap('Close')
       await closed()
       assert.ok(await search.evaluate((button) => button === document.activeElement))
+    },
+  },
+
+  'after-an-update': {
+    async run({ p, click, see, errors }) {
+      // A new version is online, so the files of the one in this tab are gone.
+      const gone = '**/assets/ChatPage-*.js'
+      await p.route(gone, (route) => route.fulfill({ status: 404 }))
+      await p.reload()
+      await click('Ask')
+      await see('Something went wrong')
+      await p.unroute(gone)
+      await click('Try again')
+      await p.getByLabel('Ask a question').waitFor()
+      // React reports what the page was able to catch.
+      errors.length = 0
     },
   },
 

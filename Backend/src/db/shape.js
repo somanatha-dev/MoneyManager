@@ -95,11 +95,35 @@ const bill = {
   },
 }
 
-/** The three lists in a ledger: what the apps call each one, and the collection that holds it. */
+const goal = {
+  store: (x) =>
+    filled({
+      ...x,
+      target: paise(x.target),
+      monthly: paise(x.monthly),
+      saved: paise(x.saved),
+      last: month(x.last),
+    }),
+  show({ id, name, target, monthly, saved, last, done }) {
+    const goal = { id, name, target: Number(target), monthly: Number(monthly), saved: Number(saved) }
+    if (last) goal.last = monthText(last)
+    if (done != null) goal.done = done
+    return goal
+  },
+}
+
+const hint = {
+  store: ({ id, words, cat }) => ({ id, words, cat }),
+  show: ({ id, words, cat }) => ({ id, words, cat }),
+}
+
+/** The lists in a ledger: what the apps call each one, and the collection that holds it. */
 const lists = {
   rows: { name: 'entries', ...entry },
   cats: { name: 'categories', ...category },
   bills: { name: 'bills', ...bill },
+  goals: { name: 'goals', ...goal },
+  hints: { name: 'hints', ...hint },
 }
 
 const settings = {

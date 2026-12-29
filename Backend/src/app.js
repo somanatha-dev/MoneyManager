@@ -6,14 +6,28 @@ const path = require('node:path')
 const fs = require('node:fs')
 const { clock } = require('../../Frontend/src/domain/model.js')
 const { policies, errors, randomUUID, fail } = require('./middlewares/access')
+const keep = (res) => res.set('Cache-Control', 'public, max-age=31536000, immutable')
+const keepForADay = (res) => res.set('Cache-Control', 'public, max-age=86400')
+/** What a page may load and do. Whatever is not named is refused. Tags inside the page itself need the `nonce`. */
+function rules(nonce) {
+  const own = "'self'" + (nonce ? ` 'nonce-${nonce}'` : '')
+  return [
+    "default-src 'none'",
+    'script-src ' + own,
+    'style-src ' + own,
+    "img-src 'self' data:",
+    ...["font-src 'self'", "connect-src 'self'", "manifest-src 'self'", "form-action 'self'"],
+    ...["object-src 'none'", "frame-ancestors 'none'", "base-uri 'none'"],
+  ].join('; ')
+}
 function createApp(s, config) {
   const app = express(),
     p = policies(s, config)
   app.disable('x-powered-by')
   app.disable('etag')
   app.enable('strict routing')
-  // The server only listens on this computer, so a proxy here is the only one it believes.
-  app.set('trust proxy', 'loopback')
+  // Whose word counts for the address of a caller. While developing that is only a proxy on this computer.
+  app.set('trust proxy', config.trustProxy ?? 'loopback')
   app.use(
     helmet({
       contentSecurityPolicy: false,
@@ -28,21 +42,15 @@ function createApp(s, config) {
     res.set({
       'Cache-Control': 'no-store',
       'X-Request-ID': req.requestId,
-      'Content-Security-Policy':
-        "default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; font-src 'self' data:; frame-ancestors 'none'; base-uri 'none'",
+      'Content-Security-Policy': rules(),
+      'Permissions-Policy': 'camera=(), microphone=(), geolocation=(), payment=()',
     })
     next()
   })
   const api = express.Router({ strict: true, caseSensitive: true })
   app.use('/api/v1', api)
-  api.get('/health/live', (req, res) => res.json({ live: true }))
-  api.get('/health/ready', async (req, res) => {
-    let ready = false
-    try {
-      ready = (await s.db.db.admin().command({ hello: 1 })).isWritablePrimary === true
-    } catch {}
-    res.status(ready ? 200 : 503).json({ ready })
-  })
+  // It also tells callers their own address. If that is not theirs, TRUST_PROXY is wrong.
+  api.get('/health/live', (req, res) => res.json({ live: true, you: req.ip }))
   // A long ledger is about a tenth of its size this way. Small answers are sent as they are.
   api.use(compression({ threshold: 4096 }))
   // By address, for callers who are not signed in. Many people can share one address, so once they are
@@ -58,33 +66,49 @@ function createApp(s, config) {
       handler: () => fail(429, 'RATE_LIMIT', 'Too many requests. Try again shortly.'),
     })
   )
+  api.get('/health/ready', async (req, res) => {
+    let ready = false
+    try {
+      ready = (await s.db.db.admin().command({ hello: 1 })).isWritablePrimary === true
+    } catch {}
+    res.status(ready ? 200 : 503).json({ ready })
+  })
   api.use(p.guard)
-  // Room for a backup of the largest ledger.
-  api.use('/imports/validate', express.json({ limit: '40mb' }))
-  api.use(express.json({ limit: '64kb' }))
+  // A backup is much larger, so it is only read once it is known who sends it. See controllers/ledger.js.
+  const small = express.json({ limit: '64kb' })
+  api.use((req, res, next) => (req.path === '/imports/validate' ? next() : small(req, res, next)))
   require('./routes/accounts')(api, s, config, p)
-  require('./controllers/ledger')(api, s)
+  require('./controllers/ledger')(api, s, p)
+  require('./controllers/assistant')(api, s, config)
   api.use(() => fail(404, 'NOT_FOUND', 'Unknown API route.'))
   require('./controllers/accountPages')(app)
-  const dist = path.resolve(__dirname, '../../Frontend/dist')
-  app.get(['/', '/index.html', '/demo'], (req, res) => {
-    if (!fs.existsSync(path.join(dist, 'index.html'))) return res.status(503).send('Build Frontend first.')
+  const dist = config.website ?? path.resolve(__dirname, '../../Frontend/dist')
+  const readPage = () => {
+    try {
+      return fs.readFileSync(path.join(dist, 'index.html'), 'utf8')
+    } catch {
+      return ''
+    }
+  }
+  // On a host it never changes while the server runs. Here, the website may be built again at any time.
+  const page = config.production && readPage()
+  app.use(compression())
+  app.get(['/', '/index.html'], (req, res) => {
+    const html = page || readPage()
+    if (!html) return res.status(503).send('Build Frontend first.')
     const nonce = randomUUID()
-    res.set(
-      'Content-Security-Policy',
-      res
-        .get('Content-Security-Policy')
-        .replace("script-src 'self'", "script-src 'self' 'nonce-" + nonce + "'")
-    )
-    const mode = req.path === '/demo' ? 'demo' : 'personal'
-    res.send(
-      fs
-        .readFileSync(path.join(dist, 'index.html'), 'utf8')
-        .replace('<html ', '<html data-server="' + mode + '" ')
-        .replaceAll('<script>', '<script nonce="' + nonce + '">')
-    )
+    res.set('Content-Security-Policy', rules(nonce))
+    res.send(html.replace(/<(script|style)>/g, `<$1 nonce="${nonce}">`))
   })
-  app.use(express.static(dist, { index: false, redirect: false, dotfiles: 'deny' }))
+  // The name of a built file says what is in it, and the fonts never change. A browser asks for each only once.
+  for (const name of ['assets', 'fonts'])
+    app.use(
+      '/' + name,
+      express.static(path.join(dist, name), { cacheControl: false, setHeaders: keep, redirect: false })
+    )
+  // The icon and robots.txt keep their names when they change.
+  const oneDay = { cacheControl: false, setHeaders: keepForADay }
+  app.use(express.static(dist, { ...oneDay, index: false, redirect: false, dotfiles: 'deny' }))
   app.use(errors)
   return app
 }

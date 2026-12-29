@@ -1,4 +1,4 @@
-import { expenses, newest } from './model.js'
+import { byDate, expenses, newest } from './model.js'
 
 // The five starting categories keep a look of their own. Others store an icon and a tint, or get
 // one from their name. Both fields are optional, so ledgers saved earlier need no change.
@@ -11,7 +11,7 @@ const builtIn = {
 }
 const tints = ['n1', 'n2', 'n3', 'n4']
 
-// Stands in for the AI icon picker until there is a backend: first match wins.
+// Icons for names people often use, first match wins. The AI can choose a better one where it is switched on.
 const iconWords = [
   ['toy|doll|lego|teddy|kid', 'toy'],
   ['gym|fitness|yoga|workout|protein', 'gym'],
@@ -49,6 +49,22 @@ const iconWords = [
   ['loan|emi|bank|tax|fine|credit', 'bank'],
   ['maid|cook|help|salary|friend|family', 'user'],
   ['rent|house|society', 'home'],
+  ['baby|diaper|infant', 'baby'],
+  ['bicycle|bike|cycle|scooter', 'bike'],
+  ['camera|photo', 'camera'],
+  ['key|locker', 'key'],
+  ['bed|mattress|pillow|sleep', 'bed'],
+  ['paint|craft|art|draw', 'brush'],
+  ['umbrella|rain|monsoon', 'umbrella'],
+  ['office|work|business', 'briefcase'],
+  ['visa|passport|abroad', 'globe'],
+  ['parcel|courier|delivery|moving', 'box'],
+  ['pooja|candle|puja|festival|incense', 'flame'],
+  ['prize|contest|award', 'trophy'],
+  ['glasses|spectacle|lens|optic', 'glasses'],
+  ['lamp|bulb|light', 'bulb'],
+  ['wine|beer|alcohol|pub|bar', 'glass'],
+  ['fish|meat|chicken|mutton|egg', 'fish'],
 ]
 // Everyday words that belong to a starting category.
 const synonyms = [
@@ -58,6 +74,12 @@ const synonyms = [
   ['sabzi|veg|vegg|vegetable|onion|tomato|potato', 'veg'],
   ['landlord', 'house'],
 ]
+/** Every picture a category can have, with what it stands for. */
+export const pictures = Object.fromEntries([
+  ...Object.values(builtIn).map(({ icon }) => [icon, icon]),
+  ...iconWords.map(([words, icon]) => [icon, words.split('|').slice(0, 2).join(', ')]),
+  ['tag', 'anything else'],
+])
 const spareIcons = ['gift', 'heart', 'ball', 'book', 'game', 'tag', 'cup']
 
 // Longer words also match their endings, so "medic" finds medicine. Short ones must stand alone, or
@@ -72,8 +94,7 @@ const [icons, meanings] = [iconWords, synonyms].map((list) => list.map(matcher))
 const lookup = (list, text) => list.find(([words]) => words.test(text.trim().toLowerCase()))?.[1]
 const tintFor = (id) => tints[[...id].reduce((n, c) => n + c.charCodeAt(0), 0) % tints.length]
 
-export const guessIcon = (name) =>
-  lookup(icons, name) || builtIn[lookup(meanings, name)]?.icon || 'tag'
+export const guessIcon = (name) => lookup(icons, name) || builtIn[lookup(meanings, name)]?.icon || 'tag'
 
 export function categoryLook(cat) {
   if (!cat) return { icon: 'tag', tint: 'rent' }
@@ -100,7 +121,7 @@ export function rankCategories(db) {
   return db.cats
     .filter((cat) => !cat.archived)
     .map((cat) => ({ ...cat, count: 0, last: '', ...stats.get(cat.id) }))
-    .sort((a, b) => b.count - a.count || b.last.localeCompare(a.last))
+    .sort((a, b) => b.count - a.count || byDate(b.last, a.last))
 }
 
 // Existing categories for typed text: a matching name first, then a word that means the same.
@@ -108,7 +129,11 @@ export function matchCategories(db, text) {
   const word = text.trim().toLowerCase()
   if (!word) return []
   const same = lookup(meanings, word)
-  const named = (cat) => cat.name.toLowerCase().split(/\s+/).some((part) => part.startsWith(word))
+  const named = (cat) =>
+    cat.name
+      .toLowerCase()
+      .split(/\s+/)
+      .some((part) => part.startsWith(word))
   return rankCategories(db)
     .filter((cat) => cat.name.toLowerCase().startsWith(word) || named(cat) || cat.id === same)
     .slice(0, 2)
@@ -134,7 +159,11 @@ export function parseQuick(text) {
   const match = text.replaceAll(',', '').match(/(?:^|\s)₹?\s*(\d+(?:\.\d{1,2})?)(?=\s|$)/)
   return {
     amount: match?.[1] || '',
-    words: text.replaceAll(',', '').replace(match?.[0] ?? '', ' ').replace(/\s+/g, ' ').trim(),
+    words: text
+      .replaceAll(',', '')
+      .replace(match?.[0] ?? '', ' ')
+      .replace(/\s+/g, ' ')
+      .trim(),
   }
 }
 

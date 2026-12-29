@@ -1,12 +1,13 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
-import { Button, IconButton } from '@/components/buttons'
+import { Button, Chip, Chips, IconButton } from '@/components/buttons'
 import { Card, Empty, Standout, Strip } from '@/components/cards'
 import { Swatch } from '@/components/charts/parts'
 import { DayGroup } from '@/components/entries'
 import { ListPage, MonthButton, PageHead } from '@/components/Page'
 import { Text } from '@/components/Text'
+import { clearFilters, filterChips } from '@/domain/filters.js'
 import { spentByCategory } from '@/domain/insights.js'
 import { during, earlier, expenses, findMatches, lastDay, sum } from '@/domain/model.js'
 import { initialFilters, useApp } from '@/state/app'
@@ -55,6 +56,10 @@ export function Activity() {
   const [highest] = groupByDay(everyday).sort((a, b) => sum(b.rows) - sum(a.rows))
   // Picking another month makes the picked day stale.
   const day = picked?.startsWith(month) ? picked : null
+  // A category that has its own button above needs no second one here.
+  const applied = filterChips({ ...filters, ...((filters.from || filters.to) && { from, to }) }, db, today).filter(
+    ({ drop }) => drop[0] !== 'cat' || !top.some(({ id }) => id === cat)
+  )
   const oneDay = !!day && !filtered
 
   function pick(next: string) {
@@ -100,7 +105,21 @@ export function Activity() {
       </Standout>
     </Animated.View>
   )
-  const tools = assist?.activity(rows, from, to)
+  const tools = assist?.activity({ rows, from, to, filters })
+  const chips = applied.length > 0 && (
+    <Chips>
+      {applied.map(({ label, drop }) => (
+        <Chip
+          key={drop[0]}
+          after="close"
+          label={'Remove ' + label}
+          onPress={() => setFilters(clearFilters(filters, drop))}
+        >
+          {label}
+        </Chip>
+      ))}
+    </Chips>
+  )
   const found = filtered && (
     <Text kind="sub" style={styles.found}>
       {rows.length === 1 ? '1 entry' : rows.length + ' entries'}
@@ -116,8 +135,9 @@ export function Activity() {
       }
       intro={calendar}
       note={
-        (tools || found) && (
+        (chips || tools || found) && (
           <>
+            {chips}
             {tools}
             {found}
           </>

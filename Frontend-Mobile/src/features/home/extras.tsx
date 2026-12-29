@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import { Button, TextButton } from '@/components/buttons'
+import { TextButton } from '@/components/buttons'
 import { Card, Note, Tile } from '@/components/cards'
 import { Icon } from '@/components/Icon'
 import { Press } from '@/components/Press'
@@ -8,23 +8,6 @@ import { openLoans } from '@/domain/insights.js'
 import { useApp } from '@/state/app'
 import { useColors } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
-
-export function WelcomeBanner() {
-  const { changePrefs, begin, own } = useApp()
-  return (
-    <Card style={styles.banner}>
-      <Text kind="sub" color="ink">
-        You’re looking at sample data.
-      </Text>
-      <View style={styles.actions}>
-        <TextButton onPress={() => changePrefs({ exploring: true })}>Keep exploring</TextButton>
-        <Button tone="soft" size="small" onPress={begin}>
-          {own ? 'Open my money' : 'Sign in'}
-        </Button>
-      </View>
-    </Card>
-  )
-}
 
 function Balance({
   icon,
@@ -86,10 +69,12 @@ export function Balances() {
 }
 
 export function HomeFoot() {
-  const { open, assist } = useApp()
+  const { open, unsent } = useApp()
   return (
     <View style={styles.foot}>
-      <Note icon="lock">{assist ? 'Sample only. Clears when you leave.' : 'Saved on this phone.'}</Note>
+      <Note icon="lock">
+        {unsent ? 'Saved on this phone, and on its way to your account.' : 'Saved to your account.'}
+      </Note>
       <TextButton icon="sliders" onPress={() => open('custom')}>
         Change this page
       </TextButton>
@@ -99,8 +84,6 @@ export function HomeFoot() {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  banner: { paddingVertical: 12, paddingRight: 12, gap: 2, borderRadius: 26 },
-  actions: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 4, columnGap: 14 },
   pair: { flexDirection: 'row', gap: 12 },
   balance: { padding: 16, paddingVertical: 16 },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: 14 },

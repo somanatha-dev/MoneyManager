@@ -35,7 +35,10 @@
   --key: #f0f4f9;
 
   /* Hero and dial */
-  --hero: radial-gradient(78% 50% at 88% 66%, #2f97e65c 0%, #37a3f000 100%), radial-gradient(80% 50% at 0% 0%, #02103a 0%, #02103a00 100%), linear-gradient(172deg, #011647 0%, #06346f 48%, #0c56a0 100%);
+  --hero:
+    radial-gradient(78% 50% at 88% 66%, #2f97e65c 0%, #37a3f000 100%),
+    radial-gradient(80% 50% at 0% 0%, #02103a 0%, #02103a00 100%),
+    linear-gradient(172deg, #011647 0%, #06346f 48%, #0c56a0 100%);
   --hero-solid: #04285c;
   --hero-ink: #ffffff;
   --hero-muted: #cfe3f8;
@@ -136,7 +139,9 @@
   /* Ground and text */
   --canvas: #052c63;
   --sheet: #052c63;
-  --card: radial-gradient(90% 90% at 96% 100%, #2f97e658 0%, #37a3f000 100%), linear-gradient(168deg, #021850 0%, #073a7c 100%);
+  --card:
+    radial-gradient(90% 90% at 96% 100%, #2f97e658 0%, #37a3f000 100%),
+    linear-gradient(168deg, #021850 0%, #073a7c 100%);
   --raised: #ffffff1c;
   --raised-2: #ffffff30;
   --line: #ffffff2e;

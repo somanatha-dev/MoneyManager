@@ -9,7 +9,7 @@ import { SpendingCard } from './SpendingCard'
 import type { Kind } from './story'
 
 export function Reports() {
-  const { db, today, date, reportFrom } = useApp()
+  const { db, today, date, reportFrom, assist } = useApp()
   const { insets } = useLayout()
   const page = useRef<ComponentRef<typeof ScrollView>>(null)
   const needs = useRef<ComponentRef<typeof View>>(null)
@@ -53,6 +53,7 @@ export function Reports() {
             side: 'both',
             node: <SpendingCard {...{ data, period, kind, setKind, step, setCustom }} />,
           },
+          { key: 'insights', side: 'both', node: assist?.insights?.(range) },
           {
             key: 'needs',
             node: (

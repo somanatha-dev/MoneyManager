@@ -9,7 +9,9 @@ const { checked, echo, lists, month, monthText, reviewed, settings } = require('
 
 const hour = 3600000
 const largestLedger = 100000
-const inOrder = { rows: { rev: 1, _id: 1 }, cats: { _id: 1 }, bills: { _id: 1 } }
+/** Entries in the order they were saved. Everything else in the order it was made. */
+const inOrder = (kind) => (kind === 'rows' ? { rev: 1, _id: 1 } : { _id: 1 })
+const kinds = Object.keys(lists)
 
 // ---- Reading
 
@@ -33,28 +35,24 @@ async function read(s, owner, today, mark) {
     const list = (kind) =>
       s[lists[kind].name]
         .find(news)
-        .sort(inOrder[kind])
+        .sort(inOrder(kind))
         .batchSize(5000)
         .session(session)
         .lean()
         .then((found) => found.map(lists[kind].show))
-    const [rows, cats, bills, reviews, gone] = await Promise.all([
-      list('rows'),
-      list('cats'),
-      list('bills'),
+    const [reviews, gone, ...found] = await Promise.all([
       s.reviews.find(news).session(session).lean(),
       since ? s.removals.find(news).session(session).lean() : [],
+      ...kinds.map(list),
     ])
+    const contents = Object.fromEntries(kinds.map((kind, i) => [kind, found[i]]))
     const meta = { revision: head.revision, mark: markOf(head, today) }
-    if (!since)
-      return { meta, ledger: { ...settings.show(head), rows, cats, bills, reviewed: reviewed(reviews) } }
+    if (!since) return { meta, ledger: { ...settings.show(head), ...contents, reviewed: reviewed(reviews) } }
     const removed = {}
     for (const { kind, id } of gone) (removed[kind] ??= []).push(id)
     const changes = {
       ...(head.settled > since ? { settings: settings.show(head) } : {}),
-      rows,
-      cats,
-      bills,
+      ...contents,
       removed,
       reviewed: Object.fromEntries(reviews.map((x) => [monthText(x.month), checked.show(x)])),
     }
@@ -70,7 +68,7 @@ function finder(s, head) {
   const all = (kind) =>
     s[lists[kind].name]
       .find({ ledger })
-      .sort(inOrder[kind])
+      .sort(inOrder(kind))
       .lean()
       .then((found) => found.map(lists[kind].show))
   const base = Promise.all([all('cats'), all('bills')])
@@ -79,6 +77,8 @@ function finder(s, head) {
   return {
     cats: async () => (await base)[0],
     bills: async () => (await base)[1],
+    goals: () => all('goals'),
+    hints: () => all('hints'),
     async rows(...filters) {
       if (!filters.length) return []
       const found = await s.entries.find({ $or: filters.map((filter) => ({ ledger, ...filter })) }).lean()
@@ -111,7 +111,7 @@ const settingsOf = ({ start, opening, included, reminder, enabled, rates, plans 
 /** What is different, as pairs of before and after. Undo is the same list the other way round. */
 function compare(before, after) {
   const items = []
-  for (const kind of Object.keys(lists)) {
+  for (const kind of kinds) {
     const old = new Map(before[kind].map((x) => [x.id, x]))
     for (const is of after[kind]) {
       const was = old.get(is.id)
@@ -204,15 +204,19 @@ async function saveTogether(s, writes) {
         throw error.cause && !error.writeErrors?.size ? error.cause : error
       })
     // Someone else was first, so none of this may stay.
-    for (const [i, { model, name }] of writes.entries())
-      if (model === 'Ledger' && name === 'updateOne' && !result.updateResults.get(i)?.matchedCount) conflict()
+    for (const [i, { model, name, filter }] of writes.entries()) {
+      if (name !== 'updateOne' || result.updateResults.get(i)?.matchedCount) continue
+      if (model === 'Ledger') conflict()
+      if (model === 'Proposal' && filter.state === 'open')
+        fail(409, 'PROPOSAL_USED', 'This was already saved, cancelled, or is too old. Ask again.')
+    }
   })
 }
 
 /** What the device needs in order to follow a change it just made. */
 function answer({ items, months, settings: changed }) {
   const removed = {}
-  const changes = { rows: [], cats: [], bills: [], removed, reviewed: months || {} }
+  const changes = { ...Object.fromEntries(kinds.map((kind) => [kind, []])), removed, reviewed: months || {} }
   for (const { kind, id, is } of items) {
     if (is) changes[kind].push(echo(lists[kind], is))
     else (removed[kind] ??= []).push(id)
@@ -286,25 +290,55 @@ async function commit(s, req, change) {
 }
 
 /** A change made by one of the rules in services/money.js. It works on the few records it can affect. */
-const byRule = (s, req, rule) => async (head, operation) => {
-  check(head, 'Start a ledger first.', 404, 'NO_LEDGER')
-  const input = rule.input ? rule.input.parse(req.body ?? {}) : {}
-  const find = finder(s, head)
-  const { rows = [], reviewed = {}, ...around } = (await rule.read?.(find, input, req.params)) || {}
-  const before = {
-    ...settings.show(head),
-    rows: [...new Map(rows.map((row) => [row.id, row])).values()],
-    cats: await find.cats(),
-    bills: await find.bills(),
-    reviewed,
+const byRule =
+  (s, req, rule, params = req.params) =>
+  async (head, operation) => {
+    check(head, 'Start a ledger first.', 404, 'NO_LEDGER')
+    const input = rule.input ? rule.input.parse(req.body ?? {}) : {}
+    const find = finder(s, head)
+    // Goals and hints are only read by the rules that change them.
+    const {
+      rows = [],
+      goals = [],
+      hints = [],
+      reviewed = {},
+      ...around
+    } = (await rule.read?.(find, input, params)) || {}
+    const before = {
+      ...settings.show(head),
+      rows: [...new Map(rows.map((row) => [row.id, row])).values()],
+      cats: await find.cats(),
+      bills: await find.bills(),
+      goals,
+      hints,
+      reviewed,
+    }
+    const after = validateLedger(rule.run(before, input, { ...around, params, today: req.today }), req.now)
+    const change = compare(before, after)
+    const writes = writesFor(s, head, change, reviewed)
+    return { undo: true, writes: [...writes, operation(change)], changes: answer(change) }
   }
-  const after = validateLedger(
-    rule.run(before, input, { ...around, params: req.params, today: req.today }),
-    req.now
-  )
-  const change = compare(before, after)
-  const writes = writesFor(s, head, change, reviewed)
-  return { undo: true, writes: [...writes, operation(change)], changes: answer(change) }
+
+/**
+ * A change the assistant prepared and the person confirmed. The proposal is used up in the same save, so that a
+ * double click, a second tab or a retry can never save it twice.
+ */
+const byProposal = (s, req, rule, proposal) => async (head, operation) => {
+  // The id in the address is the proposal's. The rule must not take it for a record of its own.
+  const prepared = await byRule(s, req, rule, {})(head, operation)
+  const used = {
+    model: 'Proposal',
+    name: 'updateOne',
+    filter: {
+      _id: proposal._id,
+      owner: req.me._id,
+      ledger: head._id,
+      state: 'open',
+      until: { $gt: new Date() },
+    },
+    update: { $set: { state: 'done', operation: req.get('idempotency-key') } },
+  }
+  return { ...prepared, writes: [...prepared.writes, used] }
 }
 
 /** Puts back what the last save changed. */
@@ -323,7 +357,14 @@ const undo = (s, req) => async (head, operation) => {
   const change = opposite(last.undo)
   const checkedDays = await finder(s, head).reviewed(...change.days.map(({ date }) => date))
   const writes = writesFor(s, head, change, checkedDays)
-  return { writes: [...writes, operation()], changes: answer(change) }
+  // What came from a proposal can be confirmed again after it was undone.
+  const reopen = {
+    model: 'Proposal',
+    name: 'updateOne',
+    filter: { ledger: head._id, owner: req.me._id, state: 'done', operation: last.key },
+    update: { $set: { state: 'open' }, $unset: { operation: 1 } },
+  }
+  return { writes: [...writes, reopen, operation()], changes: answer(change) }
 }
 
 // ---- Starting, and restoring a backup
@@ -411,4 +452,4 @@ const restore = (s, req) => async (head, operation) => {
   return { whole: true, undo, writes: [...swapLedgers(head, staged._id, 'staged'), operation(undo, true)] }
 }
 
-module.exports = { byRule, commit, read, restore, stage, start, undo }
+module.exports = { byProposal, byRule, commit, read, restore, stage, start, undo }

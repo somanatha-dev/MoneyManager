@@ -35,12 +35,6 @@
     transform: translateX(7px);
   }
 }
-@keyframes think {
-  50% {
-    opacity: 0.35;
-    transform: scale(0.86);
-  }
-}
 @keyframes stamp {
   0% {
     transform: rotate(-9deg) scale(2.1);

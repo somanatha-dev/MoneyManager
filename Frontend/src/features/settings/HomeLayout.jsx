@@ -1,12 +1,11 @@
 import { useState } from 'react'
 import { chartModes, homeDefaults, useApp } from '../../app/context.js'
-import { FormError } from '../../components/fields.jsx'
 import { Segments, Switch } from '../../components/controls.jsx'
 
 const positions = ['Next bills', 'Today’s entries']
 
 export function HomeLayout() {
-  const { prefs, changePrefs, close, online, error } = useApp()
+  const { prefs, changePrefs, close } = useApp()
   const { chart, dayFirst, showDay, showInsights } = prefs
   const [draft, setDraft] = useState({ chart, dayFirst, showDay, showInsights })
   const change = (patch) => setDraft({ ...draft, ...patch })
@@ -17,9 +16,10 @@ export function HomeLayout() {
   return (
     <form
       className="form"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault()
-        if ((await changePrefs(draft)) !== false) close()
+        changePrefs(draft)
+        close()
       }}
     >
       <div className="field">
@@ -46,7 +46,6 @@ export function HomeLayout() {
           select={(value) => change({ dayFirst: value === positions[1] })}
         />
       </div>
-      {online && <FormError>{error}</FormError>}
       <div className="buttons">
         <button className="btn primary">Save</button>
         <button type="button" className="btn" onClick={() => setDraft(homeDefaults)}>

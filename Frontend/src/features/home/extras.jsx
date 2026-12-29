@@ -2,23 +2,6 @@ import { useApp } from '../../app/context.js'
 import { Icon } from '../../components/icons.jsx'
 import { openLoans } from '../../domain/insights.js'
 
-export function WelcomeBanner() {
-  const { changePrefs, begin, hasLedger } = useApp()
-  return (
-    <div className="banner home-banner">
-      <span>You’re looking at sample data.</span>
-      <span>
-        <button type="button" className="text-button" onClick={() => changePrefs({ exploring: true })}>
-          Keep exploring
-        </button>
-        <button type="button" className="btn soft small" onClick={begin}>
-          {hasLedger ? 'Open my money' : 'Use my own numbers'}
-        </button>
-      </span>
-    </div>
-  )
-}
-
 function Balance({ icon, tone, name, value, onClick }) {
   return (
     <button type="button" className="card" onClick={onClick}>
@@ -68,7 +51,7 @@ const keys = [
   ['T', 'Theme'],
 ]
 export function HomeFoot() {
-  const { open, assist, online } = useApp()
+  const { open } = useApp()
   return (
     <footer className="home-foot">
       <div className="keys">
@@ -81,7 +64,7 @@ export function HomeFoot() {
       </div>
       <span className="note">
         <Icon name="lock" size={15} />
-        {assist ? 'Sample only. Clears when you reload.' : online ? 'Saved to your account.' : 'Saved on this device.'}
+        Saved to your account.
       </span>
       <button type="button" className="text-button" onClick={() => open('custom')}>
         <Icon name="sliders" size={18} />

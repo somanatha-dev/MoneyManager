@@ -1,8 +1,12 @@
 // What must hold on every screen: both themes, every size, hidden amounts, readable text.
 import assert from 'node:assert/strict'
-import { desktop, phone, run } from './harness.mjs'
+import { book, desktop, phone, run } from './harness.mjs'
 
-const screens = ['Home', 'Activity', 'Plan', 'Reports', 'Bills', 'Profile', 'People']
+const screens = ['Home', 'Activity', 'Plan', 'Reports', 'Bills', 'Profile', 'People', 'Ask']
+const people = [
+  { name: 'Ravi Kumar', email: 'ravi@example.test', role: 'Member' },
+  { name: 'Meenakshi Sundaram Venkataraman', email: 'meenakshi.sundaram@example.test', role: 'Admin' },
+]
 const widths = [320, 360, 390, 430, 560, 699, 700, 820, 959, 960, 1100, 1199, 1200, 1440, 1639, 1640, 1920]
 
 const visit = async (p, name) => {
@@ -20,16 +24,16 @@ const themeOf = (p) => p.evaluate(() => document.documentElement.dataset.theme)
 const boxes = (p) =>
   p.evaluate(() =>
     [...document.querySelectorAll('main *, dialog[open] *')]
-      .filter((element) => !element.closest('svg'))
+      // Pages that were open before are kept ready, out of sight.
+      .filter((element) => !element.closest('svg') && element.checkVisibility())
       .map((element) => {
         const { x, y, width, height } = element.getBoundingClientRect()
         return [element.tagName, ...[x, y, width, height].map(Math.round)].join(' ')
       })
   )
 
-// Every word and label on screen. One example question names a price that is nobody's money.
-const words = async (p, area = 'body') =>
-  (await p.locator(area).last().ariaSnapshot()).replaceAll('Can I buy a ₹5,000 smartwatch', '')
+// Every word and label on screen.
+const words = (p, area = 'body') => p.locator(area).last().ariaSnapshot()
 const anAmount = /₹\s?[\d,]+\d/
 
 // Runs in the page, inside `inspect`. Finds words printed over each other, or squeezed so far that
@@ -86,7 +90,7 @@ function inspect() {
     a: 1,
   })
   const light = ({ r, g, b }) => {
-    const [x, y, z] = [r, g, b].map((v) => (v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4)
+    const [x, y, z] = [r, g, b].map((v) => ((v /= 255) <= 0.04045 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4))
     return 0.2126 * x + 0.7152 * y + 0.0722 * z
   }
   const contrast = (one, two) => {
@@ -138,15 +142,20 @@ function inspect() {
 
 const look = (p) => p.evaluate(`(() => { ${collisions}; ${inspect}; return inspect() })()`)
 
+/** Looks at the page in every width, and gives back what is wrong. */
+async function lookEverywhere(p, name) {
+  const found = []
+  for (const width of widths) {
+    await p.setViewportSize({ width, height: 860 })
+    for (const problem of await look(p)) found.push(name + ' ' + width + ' ' + problem)
+  }
+  return found
+}
 const everySize = (screen) => ({
   hash: '#' + screen,
+  people,
   async run({ p }) {
-    const found = []
-    for (const width of widths) {
-      await p.setViewportSize({ width, height: 860 })
-      for (const problem of await look(p)) found.push(width + ' ' + problem)
-    }
-    assert.deepEqual([...new Set(found)].slice(0, 12), [])
+    assert.deepEqual((await lookEverywhere(p, screen)).slice(0, 12), [])
   },
 })
 
@@ -163,7 +172,12 @@ const sheets = {
   history: ['Bills', 'History'],
   bill: ['Bills', 'Add a bill'],
   invite: ['People', 'Create account'],
-  person: ['People', /./, '.person'],
+  person: ['People', /./, '.person:visible'],
+  // The last word is tapped in the sheet that opens first.
+  details: ['People', /./, '.person:visible', /^Details/],
+  newPassword: ['People', /./, '.person:visible', /^New password/],
+  changes: ['People', /./, '.person:visible', /^Changes/],
+  remove: ['People', /./, '.person:visible', 'Delete account'],
   password: ['Profile', /^Password/],
   categories: ['Profile', /^Categories/],
   backup: ['Profile', /^Backup/],
@@ -171,12 +185,14 @@ const sheets = {
 }
 const sheetLooks = (size) => ({
   size,
-  async run({ p, click, sheet, closed }) {
+  people,
+  async run({ p, click, tap, sheet, closed }) {
     const found = []
-    for (const [name, [screen, opener, area]] of Object.entries(sheets)) {
+    for (const [name, [screen, opener, area, inner]] of Object.entries(sheets)) {
       if (!p.url().endsWith('#' + screen)) await visit(p, screen)
       await click(opener, p.locator(area || 'body').first())
       await sheet().waitFor()
+      if (inner) await tap(inner)
       for (const problem of await look(p)) found.push(name + ' ' + problem)
       const fits = await sheet().evaluate((dialog) => {
         const { top, bottom } = dialog.getBoundingClientRect()
@@ -184,6 +200,7 @@ const sheetLooks = (size) => ({
         return top >= -1 && bottom <= innerHeight + 1 && body.scrollWidth <= body.clientWidth + 1
       })
       if (!fits) found.push(name + ' does not fit')
+      if (inner) await tap('Back')
       await p.keyboard.press('Escape')
       await closed()
     }
@@ -196,6 +213,26 @@ run({
   'sheets-small': sheetLooks({ width: 320, height: 640 }),
   'sheets-phone': sheetLooks(phone),
   'sheets-desktop': sheetLooks(desktop),
+
+  // Someone new sees empty pages first, and they have to look right as well.
+  'every-size-of-a-new-account': {
+    ledger: null,
+    async run({ p, tap, closed }) {
+      await tap('Fill this in later')
+      await closed()
+      const found = []
+      for (const screen of ['Home', 'Activity', 'Plan', 'Reports', 'Bills', 'Profile']) {
+        await visit(p, screen)
+        found.push(...(await lookEverywhere(p, screen)))
+      }
+      await p.route('**/api/**', (route) => route.abort())
+      await p.reload()
+      await p.locator('.trouble').waitFor()
+      found.push(...(await lookEverywhere(p, 'Not connected')))
+      assert.ok((await p.locator('.trouble svg').boundingBox()).width < 100)
+      assert.deepEqual(found.slice(0, 12), [])
+    },
+  },
 
   // Hidden means hidden: nothing on screen, in labels or in messages may show an amount.
   'hidden-amounts': {
@@ -234,7 +271,7 @@ run({
 
   'theme-keeps-the-form': {
     motion: 'no-preference',
-    async run({ p, click, fill, sheet, theme, load }) {
+    async run({ p, click, fill, sheet, theme, local, load }) {
       await click('Add an entry')
       await fill('Amount', '557')
       await sheet().locator('.top-categories button').nth(1).click()
@@ -251,8 +288,8 @@ run({
       await toggle(p, 5)
       await settled(p)
       assert.equal(await themeOf(p), theme)
-      assert.equal((await load('preferences')).theme, theme)
-      assert.equal(await load(), null)
+      assert.equal((await local('preferences')).theme, theme)
+      assert.equal((await load()).rows.length, book().rows.length)
     },
   },
 
@@ -261,6 +298,8 @@ run({
     async run({ p }) {
       for (const screen of screens) {
         await visit(p, screen)
+        // Whether AI is on is the last thing to arrive.
+        await p.waitForLoadState('networkidle')
         const before = await boxes(p)
         await toggle(p)
         await settled(p)

@@ -1,11 +1,10 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { useAnimatedStyle, useSharedValue, withRepeat, withTiming } from 'react-native-reanimated'
-import { Button, IconButton } from '@/components/buttons'
+import Animated from 'react-native-reanimated'
+import { Button, Chip, Chips, IconButton } from '@/components/buttons'
 import { RowItem, Tag, Tile } from '@/components/cards'
 import { CategoryTile } from '@/components/entries'
 import { FindField } from '@/components/fields'
-import { Icon } from '@/components/Icon'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { exactCategory, iconChoices, matchCategories, newCategory, rankCategories } from '@/domain/categories.js'
@@ -17,89 +16,70 @@ import { useColors } from '@/theme/ThemeProvider'
 import { useLayout } from '@/theme/useLayout'
 import type { Category } from '@/types'
 
-type Choose = (category: Category) => void
+/** `kept` are typed words that become the note. */
+type Choose = (category: Category, kept?: string) => void
 type Fresh = ReturnType<typeof newCategory>
 
 const entryCount = (n: number) => (n === 1 ? '1 entry' : `${n} entries`)
 
-function Thinking({ size }: { size: number }) {
-  const beat = useSharedValue(0)
-  useEffect(() => {
-    beat.set(withRepeat(withTiming(1, { duration: 225 }), -1, true))
-  }, [beat])
-  const shape = useAnimatedStyle(() => ({
-    opacity: 1 - beat.get() * 0.45,
-    transform: [{ scale: 1 - beat.get() * 0.06 }],
-  }))
-  return (
-    <Animated.View style={shape}>
-      <Tile icon="spark" tone="accent" size={size} iconSize={size / 2 + 1} weight={1.8} />
-    </Animated.View>
-  )
-}
-
-/** A name that is not used yet. The icon follows the name and can be swapped. */
+/** A name that is not used yet. The icon follows the name. AI or the person can choose another one. */
 function NewCategory({ category, choose }: { category: Fresh; choose: Choose }) {
+  const { assist } = useApp()
   const c = useColors()
-  const [picked, pick] = useState<string | null>(null)
-  const [thinking, think] = useState(true)
-  useEffect(() => {
-    const timer = setTimeout(() => think(false), 450)
-    return () => clearTimeout(timer)
-  }, [])
+  const [picked, setPicked] = useState<{ name?: string; icon?: string; byHand?: boolean }>({})
   // On a small phone the button has to stay above the keyboard.
   const { narrow, short } = useLayout()
   const size = short ? 48 : 64
-  const icon = picked || category.icon
+  const { name } = category
+  // Another name needs another icon.
+  const mine = picked.name === name ? picked : {}
+  const icon = mine.icon || category.icon
   return (
     <View style={[styles.fresh, short && styles.freshShort, { backgroundColor: c.raised }]}>
       <View style={styles.freshName}>
-        {thinking ? (
-          <Thinking size={size} />
-        ) : (
-          <Animated.View key={icon} entering={pop}>
-            <Tile icon={icon} tone={'tint-' + category.tint} size={size} iconSize={size / 2 + 1} weight={1.8} />
-          </Animated.View>
-        )}
+        <Animated.View key={icon} entering={pop}>
+          <Tile icon={icon} tone={'tint-' + category.tint} size={size} iconSize={size / 2 + 1} weight={1.8} />
+        </Animated.View>
         <View style={styles.fill}>
           <Text kind="name" style={{ fontSize: 19, lineHeight: 25 }}>
-            {category.name}
+            {name}
           </Text>
-          <View style={styles.freshNote}>
-            <Icon name="spark" size={16} color={c.accentText} />
-            <Text kind="sub" accessibilityLiveRegion="polite">
-              {thinking ? 'Picking an icon' : picked ? 'New, with your icon' : 'New, icon picked for you'}
-            </Text>
-          </View>
+          <Text kind="sub">New category</Text>
         </View>
       </View>
+      {assist?.icon?.({
+        ...{ name, shown: icon, byItself: !mine.byHand },
+        choose: (icon) => setPicked({ name, icon }),
+      })}
       <View style={styles.swaps}>
         {!narrow && <Text kind="sub">Or use</Text>}
-        {iconChoices(category.name, category.icon)
-          .filter((name) => name !== icon)
+        {iconChoices(name, category.icon)
+          .filter((choice) => choice !== icon)
           .slice(0, 5)
-          .map((name) => (
+          .map((choice) => (
             <IconButton
-              key={name}
-              icon={name}
+              key={choice}
+              icon={choice}
               size={20}
-              label={'Use the ' + name + ' icon'}
+              label={'Use the ' + choice + ' icon'}
               background={c.card}
               style={{ borderRadius: 16 }}
               haptic="select"
-              onPress={() => pick(name)}
+              onPress={() => setPicked({ name, icon: choice, byHand: true })}
             />
           ))}
       </View>
       <Button tone="primary" onPress={() => choose({ ...category, icon })}>
-        {'Use ' + category.name}
+        {'Use ' + name}
       </Button>
     </View>
   )
 }
 
-function Suggestions({ text, id, choose }: { text: string; id: string; choose: Choose }) {
-  const { db } = useApp()
+type SuggestionsProps = { text: string; id: string; choose: Choose }
+
+function Suggestions({ text, id, choose }: SuggestionsProps) {
+  const { assist, db } = useApp()
   const ranked = rankCategories(db)
   if (!text.trim())
     return (
@@ -120,9 +100,27 @@ function Suggestions({ text, id, choose }: { text: string; id: string; choose: C
   const exact = exactCategory(db, text)
   const found = exact ? ranked.filter((cat) => cat.id === exact.id) : matchCategories(db, text)
   const fresh = newCategory(db, id, text)
-  if (!found.length) return <NewCategory key={fresh.icon + fresh.id} category={fresh} choose={choose} />
+  const guess = assist?.guess?.({ text, found, choose: (cat) => choose(cat, text) })
+  if (!found.length)
+    return (
+      <View style={{ gap: 12 }}>
+        {guess}
+        <NewCategory key={fresh.icon + fresh.id} category={fresh} choose={choose} />
+        <Text kind="sub">Or add it to</Text>
+        <Chips>
+          {ranked.slice(0, 5).map((cat) => (
+            <Chip key={cat.id} label={'Add it to ' + cat.name} onPress={() => choose(cat, text)}>
+              {cat.name}
+            </Chip>
+          ))}
+        </Chips>
+      </View>
+    )
+  // Several words say more than the category does, so they stay as the note.
+  const words = !exact && /\S\s+\S/.test(text.trim()) ? text : ''
   return (
     <View>
+      {guess}
       {found.map((cat, i) => (
         <RowItem
           key={cat.id}
@@ -131,7 +129,7 @@ function Suggestions({ text, id, choose }: { text: string; id: string; choose: C
           title={cat.name}
           text={'You already have this. ' + entryCount(cat.count)}
           end={<Tag tone="good">Use it</Tag>}
-          onPress={() => choose(cat)}
+          onPress={() => choose(cat, words)}
         />
       ))}
       {!exact && (
@@ -152,9 +150,9 @@ export function CategorySheet({ choose }: SheetOptions['chooseCategory']) {
   const { db, close } = useApp()
   const [text, setText] = useState('')
   const [id] = useState(uid)
-  function accept(category: Category) {
+  function accept(category: Category, kept = '') {
     // Only the stored fields travel on. Counts are worked out when they are needed.
-    choose(db.cats.find((item) => item.id === category.id) || category)
+    choose(db.cats.find((item) => item.id === category.id) || category, kept.trim())
     close()
   }
   function submit() {
@@ -187,6 +185,5 @@ const styles = StyleSheet.create({
   fresh: { gap: 14, marginTop: 4, padding: 16, borderRadius: 26 },
   freshShort: { gap: 10, padding: 12 },
   freshName: { flexDirection: 'row', alignItems: 'center', gap: 14 },
-  freshNote: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   swaps: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 6 },
 })

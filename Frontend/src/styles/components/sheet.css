@@ -55,6 +55,13 @@
   overflow-y: auto;
   scrollbar-width: thin;
 }
+/* Other ways on, below the main button. */
+.start-other {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  column-gap: 24px;
+}
 /* Keeps the main action in reach while a long form scrolls */
 .commit {
   position: sticky;

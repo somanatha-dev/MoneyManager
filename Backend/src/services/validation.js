@@ -88,6 +88,16 @@ const setup = strict({
   included: month.nullish(),
 })
 const reminder = strict({ reminder: time, enabled: bool })
+const goal = strict({
+  id,
+  name: z.string().trim().min(1).max(60),
+  target: positive,
+  monthly: positive,
+  saved: cash.default(0),
+  last: month.optional(),
+  done: bool.optional(),
+})
+const hint = strict({ id, words: z.string().trim().toLowerCase().min(2).max(60), cat: id })
 const ledger = setup.extend({
   ...reminder.shape,
   version: z.literal(2),
@@ -95,8 +105,10 @@ const ledger = setup.extend({
   bills: z.array(bill).max(1000),
   reviewed: z.record(day, bool),
   cats: z.array(cat).max(5000),
-  rates: z.array(rate),
-  plans: z.array(plan),
+  rates: z.array(rate).max(2400),
+  plans: z.array(plan).max(2400),
+  goals: z.array(goal).max(200).default([]),
+  hints: z.array(hint).max(1000).default([]),
 })
 function unique(list, key) {
   check(new Set(list.map(key)).size === list.length, 'Duplicate record in this ledger.', 409, 'DUPLICATE')
@@ -106,7 +118,7 @@ function validateLedger(input, now) {
     today = now.slice(0, 10)
   check(isLedger(db) && db.start <= today, 'Check the ledger structure, dates or bill links.')
   check(!db.included || db.included <= today.slice(0, 7), 'Invalid opening salary month.')
-  for (const list of [db.rows, db.cats, db.bills]) unique(list, (r) => r.id)
+  for (const list of [db.rows, db.cats, db.bills, db.goals, db.hints]) unique(list, (r) => r.id)
   for (const list of [db.rates, db.plans]) unique(list, (r) => r.since)
   unique(db.cats, (c) => c.name.toLowerCase())
   unique(
@@ -117,8 +129,13 @@ function validateLedger(input, now) {
     Object.keys(db.reviewed).every((d) => d <= today),
     'Review date is in the future.'
   )
+  unique(db.hints, (h) => h.words)
   const cats = new Set(db.cats.map((c) => c.id)),
     bills = new Map(db.bills.map((b) => [b.id, b]))
+  check(
+    db.hints.every((h) => cats.has(h.cat)),
+    'Unknown category.'
+  )
   for (const b of db.bills) {
     check(!b.cat || cats.has(b.cat), 'Unknown bill category.')
     check(b.interval === null || slot(b, 0), 'Check the schedule dates.')
@@ -181,6 +198,8 @@ module.exports = {
   reminder,
   billInput,
   entry,
+  goal,
+  hint,
   override,
   validateLedger,
 }

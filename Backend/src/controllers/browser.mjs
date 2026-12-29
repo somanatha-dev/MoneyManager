@@ -1,112 +1,26 @@
 import assert from 'node:assert/strict'
-import { createRequire } from 'node:module'
-import { randomUUID } from 'node:crypto'
+import { demoBills, sample } from '../../../Frontend/tests/fixtures/ledger.js'
 import { readFileSync } from 'node:fs'
-import { fileURLToPath, pathToFileURL } from 'node:url'
-import { startTest } from '../db/testStore.js'
-import { sample } from '../../../Frontend/src/domain/model.js'
-import { demoBills } from '../../../Frontend/src/domain/bills.js'
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
-const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
-const { config, secret, close } = await startTest()
-let vite
-async function devServer() {
-  const root = new URL('../../../Frontend/', import.meta.url)
-  const { createServer } = await import(pathToFileURL(createRequire(root).resolve('vite')))
-  // Both servers use ephemeral ports and the same disposable database as the built-app checks.
-  const proxy = { '/api/': config.origin, '/account/': config.origin }
-  vite = await createServer({ root: fileURLToPath(root), server: { port: 0, proxy } })
-  await vite.listen()
-  config.origin = 'http://127.0.0.1:' + vite.httpServer.address().port
-}
-let origin = config.origin
-const password = randomUUID()
-const email = 'admin@example.test'
-const errors = []
-async function page(phone = false) {
-  const context = await browser.newContext({
-    viewport: phone ? { width: 390, height: 844 } : { width: 1440, height: 900 },
-    hasTouch: phone,
-    reducedMotion: 'reduce',
-  })
-  const p = await context.newPage()
-  p.setDefaultTimeout(12000)
-  await p.route('**/*', (r) =>
-    r
-      .request()
-      .url()
-      .startsWith(origin + '/') || r.request().url().startsWith('blob:')
-      ? r.continue()
-      : r.abort()
-  )
-  p.on('pageerror', (e) => {
-    errors.push(e.message)
-    console.error(e.message)
-  })
-  p.on('response', async (r) => {
-    if (r.status() >= 400 && r.url().includes('/api/'))
-      console.log('API', r.status(), new URL(r.url()).pathname)
-  })
-  return p
-}
+import { openStage } from './stage.mjs'
+
+const { origin, email, errors, page, stored, tools, close } = await openStage()
 const p = await page()
-const d = () => p.locator('dialog[open]').last()
-const click = (name, root = p) =>
-  root
-    .getByRole('button', { name, exact: typeof name === 'string' })
-    .filter({ visible: true })
-    .first()
-    .click()
-const tap = (name) => click(name, d())
-const fill = (name, value) => d().getByLabel(name, { exact: true }).fill(value)
-const closed = () => p.locator('dialog[open]').waitFor({ state: 'hidden' })
-const see = (text) => p.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor()
-const stored = (tab) => tab.request.get(origin + '/api/v1/ledger/changes?since=')
-const snapshot = async (tab = p) => (await (await stored(tab)).json()).data.ledger
-async function visit(name) {
-  await p.goto(origin + '/?test=' + randomUUID() + '#' + name)
-  await p.locator('.app[data-page="' + name + '"]').waitFor()
-}
-async function login(tab = p, address = email) {
-  await tab.goto(origin + '/account/login')
-  await tab.getByLabel('Email').fill(address)
-  await tab.getByLabel('Password', { exact: true }).fill(password)
-  await click('Sign in', tab)
-  await tab.locator('.app').waitFor()
-}
-try {
-  if (process.argv.includes('--vite')) {
-    await devServer()
-    origin = config.origin
-  }
-  const demo = await page()
-  const requests = []
-  demo.on('request', (r) => {
-    if (r.url().includes('/api/')) requests.push(r.url())
+const { d, click, tap, fill, closed, see, snapshot, visit, login: signIn } = tools(p)
+/** The bill is in front again, and at rest. */
+const rested = () =>
+  p.waitForFunction(() => {
+    const name = document.querySelector('.bill-card:not([data-back]) h2')
+    return name?.textContent === 'Home Wi-Fi' && name.checkVisibility({ visibilityProperty: true })
   })
-  await demo.goto(origin + '/demo')
-  const quick = demo.getByLabel('Add an expense on one line')
-  await quick.fill('18 snack')
-  await quick.press('Enter')
-  await demo.waitForFunction(
-    () => JSON.parse(localStorage.getItem('moneymanager:salary:1:demo'))?.rows.at(-1)?.amount === 1800
-  )
-  assert.deepEqual(requests, [])
-  await demo.context().close()
-  console.log('PASS hosted demo stays browser-local')
-  await p.goto(origin + '/account/setup#' + secret)
-  await p.getByLabel('Your name').fill('Test owner')
-  await p.getByLabel('Email').fill(email)
-  await p.getByLabel('Password', { exact: true }).fill(password)
-  await click('Create account')
-  await p.waitForURL('**/account/login?ready')
+const login = (tab = p, address = email, given = '') => signIn(address, tab, given)
+try {
   await login()
   await fill('Monthly salary', '50000')
   await fill('Monthly spending limit', '25000')
   await tap('Start')
   await closed()
   assert.equal((await snapshot()).rates[0].salary, 5000000)
-  console.log('PASS enrollment login and setup')
+  console.log('PASS sign-in and setup')
   await click('Add an entry')
   await fill('Amount', '9.50')
   await d().locator('.top-categories button').first().click()
@@ -139,11 +53,10 @@ try {
   await p.route('**/api/v1/me/preferences', (r) => r.abort())
   await tap('Priority')
   await tap('Save')
-  await see('Could not connect')
-  assert.equal(await d().count(), 1)
-  await p.unroute('**/api/v1/me/preferences')
-  await tap('Save')
   await closed()
+  await see('Not connected.')
+  await p.unroute('**/api/v1/me/preferences')
+  await p.getByText('Not connected.').waitFor({ state: 'hidden' })
   const layout = await p.request.get(origin + '/api/v1/me/preferences')
   assert.equal((await layout.json()).data.chart, 'Priority')
   console.log('PASS Home preferences survive an interrupted save')
@@ -175,6 +88,7 @@ try {
   assert.equal((await snapshot()).rows.at(-1).bill.due, '2026-12-29')
   await click('Undo')
   await see('Change undone.')
+  await rested()
   await click('Mark as paid')
   await tap('I already added this expense')
   await d().locator('.link-list button').first().click()
@@ -186,14 +100,17 @@ try {
   assert.equal(linked.rows.filter((x) => x.bill).length, 1)
   await click('Undo')
   await see('Change undone.')
+  await rested()
   await click('Skip once')
   await see('skipped once')
   await click('Undo')
   await see('Change undone.')
+  await rested()
   await click('Pause')
   await see('paused.')
   await click('Undo')
   await see('Change undone.')
+  await rested()
   await click('Add a bill')
   await fill('Name', 'Gym')
   await fill('Bill amount', '1500')
@@ -223,13 +140,13 @@ try {
   await d().locator('.top-categories button').first().click()
   await p.route('**/api/v1/entries', (r) => r.abort())
   await tap('Save')
-  await see('Could not connect')
-  assert.equal(await d().getByLabel('Amount', { exact: true }).inputValue(), '546.36')
-  await p.unroute('**/api/v1/entries')
-  await tap('Save')
   await closed()
+  await see('Not connected. 1 change will be sent')
+  assert.equal((await stored(p)).status(), 200)
+  await p.unroute('**/api/v1/entries')
+  await p.getByText('Not connected.').waitFor({ state: 'hidden' })
   assert.equal((await snapshot()).rows.filter((r) => r.amount === 54636).length, 1)
-  console.log('PASS edit, repayment and offline draft retry')
+  console.log('PASS edit, repayment and an entry that waited for the connection')
   console.log('PASS plan, bills, link, report and activity')
   await visit('People')
   await click('Create account')
@@ -237,16 +154,11 @@ try {
   await fill('Email', 'member@example.test')
   await tap('Create account')
   await see('account is ready')
-  const link = await d().locator('.link-field span').innerText()
-  assert.ok(link.startsWith(origin + '/account/invite#'))
+  const given = await d().locator('.given dd').last().innerText()
   await tap('Done')
   await closed()
   const member = await page()
-  await member.goto(link)
-  await member.getByLabel('Password', { exact: true }).fill(password)
-  await click('Accept invitation', member)
-  await member.waitForURL('**/account/login?ready')
-  await login(member, 'member@example.test')
+  await login(member, 'member@example.test', given)
   const setup = member.locator('dialog[open]').last()
   await setup.getByLabel('Monthly salary', { exact: true }).fill('25000')
   await setup.getByLabel('Monthly spending limit', { exact: true }).fill('10000')
@@ -260,9 +172,9 @@ try {
   const access = p.getByRole('switch', { name: 'Test Member can sign in' })
   await access.click()
   await click('Undo')
-  await p.locator('[role=switch][aria-checked=true]').first().waitFor()
+  await p.getByRole('switch', { name: 'Test Member can sign in', checked: true }).waitFor()
   assert.equal((await stored(member)).status(), 401)
-  console.log('PASS invite, member permissions and revoked session after access Undo')
+  console.log('PASS new account, member permissions and revoked session after access Undo')
   await visit('Home')
   const phone = await page(true)
   await login(phone)
@@ -296,7 +208,5 @@ try {
   )
   process.exitCode = 1
 } finally {
-  await browser.close()
-  await vite?.close()
   await close()
 }

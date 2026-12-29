@@ -4,14 +4,21 @@ const { define, int, text } = require('./fields')
 const schema = define({
   name: text(60, { required: true }),
   email: text(120, { required: true, lowercase: true }),
+  /** Ten digits. Codes for a forgotten password go here. */
   phone: text(20, { default: '' }),
-  role: { type: String, enum: ['Admin', 'Member'], required: true },
+  /** Who may do what is written down in Frontend/src/domain/people.js. */
+  role: { type: String, enum: ['Super admin', 'Admin', 'Member'], required: true },
   tint: text(20, { required: true }),
   /** Argon2id. Left out of every read that does not ask for it. */
   password: text(300, { select: false }),
   on: { type: Boolean, required: true },
+  /** Has never chosen a password of their own, so nobody has used this account yet. */
   invited: { type: Boolean, required: true },
+  /** Someone else chose the password. It only opens the page to choose another one. */
+  temporary: Boolean,
   verified: { type: Boolean, required: true },
+  /** When the account was deleted. It is erased for good 30 days later. */
+  removed: Date,
   /** Goes up when the password or access changes, which ends every session made before. */
   epoch: int(0, undefined, { required: true }),
   revision: int(1, undefined, { required: true }),
@@ -22,8 +29,25 @@ const schema = define({
     showDay: Boolean,
     showInsights: Boolean,
   },
+  /** How the assistant may help. Sending anything to the AI service is off until the person turns it on. */
+  assistant: {
+    on: Boolean,
+    cloud: Boolean,
+    /** When they agreed to that, and to which wording. */
+    agreed: Date,
+    terms: Number,
+    automatic: Boolean,
+    history: Boolean,
+    suggest: Boolean,
+    observe: Boolean,
+    repeats: Boolean,
+  },
 })
 // Signing in, and one account for each address.
 schema.index({ email: 1 }, { unique: true })
+// The database itself keeps a second super admin out.
+schema.index({ role: 1 }, { unique: true, partialFilterExpression: { role: 'Super admin' } })
+// The cleaner's list of accounts to erase.
+schema.index({ removed: 1 }, { partialFilterExpression: { removed: { $exists: true } } })
 
 module.exports = { name: 'User', collection: 'users', schema }

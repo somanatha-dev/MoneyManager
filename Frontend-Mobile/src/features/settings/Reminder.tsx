@@ -11,13 +11,11 @@ import { allowReminders, canRemind } from '@/lib/reminders'
 import { useApp } from '@/state/app'
 
 export function Reminder() {
-  const { db, today, demo, prefs, changePrefs, open, save, close, error } = useApp()
+  const { db, today, prefs, changePrefs, open, save, close, error } = useApp()
   const [time, setTime] = useState(db.reminder)
   const [enabled, setEnabled] = useState(db.enabled)
   const [notify, setNotify] = useState(!!prefs.notify)
   const [blocked, setBlocked] = useState(false)
-  // Sample data never sends real notifications.
-  const offered = canRemind && !demo
 
   async function toggleNotify() {
     setBlocked(false)
@@ -29,7 +27,7 @@ export function Reminder() {
   function submit() {
     const next = { ...db, reminder: time, enabled }
     if (!save(next, 'Nightly review saved.', reminderCommand(next))) return
-    if (offered && notify !== !!prefs.notify) changePrefs({ notify })
+    if (canRemind && notify !== !!prefs.notify) changePrefs({ notify })
     close()
   }
 
@@ -58,7 +56,7 @@ export function Reminder() {
             text="Is anything missing from today?"
             end={<Switch on={enabled} label="Ask me every night" change={() => setEnabled(!enabled)} />}
           />
-          {offered && enabled && (
+          {canRemind && enabled && (
             <RowItem
               title="Send a notification"
               text="Reaches you when the app is closed"
@@ -75,13 +73,7 @@ export function Reminder() {
         <Field label="Time (IST)">
           <TimeField label="Time" value={time} change={setTime} />
         </Field>
-        {!(offered && enabled && notify) && (
-          <Text color="muted">
-            {demo
-              ? 'It shows while MoneyManager is open. Your own workspace can also send a notification.'
-              : 'It shows while MoneyManager is open.'}
-          </Text>
-        )}
+        {!(canRemind && enabled && notify) && <Text color="muted">It shows while MoneyManager is open.</Text>}
       </Form>
     </Sheet>
   )

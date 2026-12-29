@@ -19,13 +19,11 @@ export function NeedsCard({ data, range }) {
     .slice(0, 3)
   return (
     <section className="card report-needs" id="report-needs">
-      <h2 className="heading">
-        {leak ? `${fmt(leak.total)} you marked unnecessary` : 'Nothing marked unnecessary'}
-      </h2>
+      <h2 className="heading">{leak ? `${fmt(leak.total)} you marked unnecessary` : 'Nothing marked unnecessary'}</h2>
       {leak && !prefs.hidden && <p className="sub">{avoidableStory(rows, leak)}</p>}
       <NeedsSplit data={data} range={range} />
       {biggest.length > 0 && <Entries rows={biggest} brief />}
-      {assist?.reports({ period: range, rows })}
+      {assist.reports({ period: range, rows })}
     </section>
   )
 }

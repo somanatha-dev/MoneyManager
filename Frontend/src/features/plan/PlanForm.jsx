@@ -1,7 +1,7 @@
-import { planCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { AmountInput, Field, FormError } from '../../components/fields.jsx'
+import { planCommand } from '../../domain/commands.js'
 import { datePart, effective, label, parseAmount, toInput, upsert } from '../../domain/model.js'
 
 const isDay = (text) => /^\d+$/.test(text) && +text >= 1 && +text <= 31
@@ -26,7 +26,7 @@ export function PlanForm({ modal }) {
   const [start, setStart] = useState(db.start)
   const [message, setMessage] = useState('')
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
     const salary = pay ? parseAmount(pay) : 0
     const budget = limit ? parseAmount(limit) : null
@@ -59,7 +59,7 @@ export function PlanForm({ modal }) {
       plan: asksBudget ? next.plans.at(-1) : undefined,
       rate: asksSalary ? next.rates.at(-1) : undefined,
     })
-    if (await save(next, 'Your plan is saved.', command)) close()
+    if (save(next, 'Your plan is saved.', command)) close()
   }
 
   return (
@@ -70,13 +70,7 @@ export function PlanForm({ modal }) {
             <AmountInput label="Monthly salary" value={pay} change={setPay} />
           </Field>
           <Field label="Payday">
-            <input
-              type="number"
-              min="1"
-              max="31"
-              value={payday}
-              onChange={(event) => setPayday(event.target.value)}
-            />
+            <input type="number" min="1" max="31" value={payday} onChange={(event) => setPayday(event.target.value)} />
           </Field>
         </div>
       )}

@@ -1,5 +1,9 @@
+const { keptFor } = require('../../../Frontend/src/domain/people.js')
 const { lists } = require('./shape')
-const contents = [...Object.values(lists).map((list) => list.name), 'reviews', 'removals']
+const contents = [
+  ...Object.values(lists).map((list) => list.name),
+  ...['reviews', 'removals', 'conversations', 'turns', 'proposals', 'dismissals'],
+]
 
 /** Deletes ledgers that were replaced, or staged and never confirmed, once their time is up. */
 async function clean(s) {
@@ -18,13 +22,46 @@ async function clean(s) {
   }
 }
 
+const lastDay = () => Date.now() - keptFor * 86400000
+/** Whether a deleted account can no longer be brought back. */
+const gone = (u) => u.removed && u.removed.getTime() < lastDay()
+
+/**
+ * Deletes everything a person has. Their account goes last, so that this carries on the next time if it stops halfway.
+ * An account that was not deleted before is left alone.
+ */
+async function eraseAccount(s, id) {
+  if (
+    !gone(
+      await s.users
+        .findById(id)
+        .lean()
+        .then((u) => u ?? {})
+    )
+  )
+    return
+  await s.ledgers.updateMany({ owner: id }, { $set: { state: 'deleting', expires: new Date(0) } })
+  await clean(s)
+  for (const name of ['sessions', 'tokens']) await s[name].deleteMany({ user: id })
+  await s.operations.deleteMany({ owner: id })
+  await s.codes.deleteOne({ _id: id })
+  await s.users.deleteOne({ _id: id })
+}
+async function eraseAccounts(s) {
+  const people = await s.users.find({ removed: { $lt: new Date(lastDay()) } }, { _id: 1 }).lean()
+  for (const { _id } of people) await eraseAccount(s, _id)
+}
+
 /** Cleans now and every ten minutes. */
 function keepClean(s) {
-  const run = () => clean(s).catch((error) => console.error('Cleaning failed', error.name, error.code || ''))
+  const run = () =>
+    clean(s)
+      .then(() => eraseAccounts(s))
+      .catch((error) => console.error('Cleaning failed', error.name, error.code || ''))
   const timer = setInterval(run, 600000)
   timer.unref()
   run()
   return () => clearInterval(timer)
 }
 
-module.exports = { clean, keepClean }
+module.exports = { clean, eraseAccount, eraseAccounts, gone, keepClean }

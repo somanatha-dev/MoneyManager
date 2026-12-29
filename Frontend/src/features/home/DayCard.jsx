@@ -1,12 +1,15 @@
-import { reviewCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { CardHead } from '../../components/cards.jsx'
 import { Entries } from '../../components/entries.jsx'
 import { Icon } from '../../components/icons.jsx'
+import { reviewCommand } from '../../domain/commands.js'
 import { during, expenses, label, sum } from '../../domain/model.js'
 
+/** More than these are behind “See all”. */
+const limit = 5
+
 // One day's entries, with a single tap to say the list is complete.
-export function DayCard({ limit = 5 }) {
+export function DayCard() {
   const { db, date, today, fmt, save, open } = useApp()
   const rows = during(db.rows, date, date)
   const checked = db.reviewed[date]
@@ -41,7 +44,7 @@ export function DayCard({ limit = 5 }) {
             save(
               { ...db, reviewed: { ...db.reviewed, [date]: true } },
               rows.length ? 'Day checked.' : 'Nothing spent that day.',
-              reviewCommand(date),
+              reviewCommand(date)
             )
           }
         >

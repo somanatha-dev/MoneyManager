@@ -165,7 +165,7 @@ export function LimitCard() {
         />
       }
     >
-      <Between style={{ alignItems: 'flex-start' }}>
+      <Between style={styles.head}>
         <Press label={'Spending limit, ' + fmt(value) + ', type an amount'} onPress={edit}>
           <Text kind="sub">Spending limit</Text>
           <Text kind="figure" style={narrow && display(33, -0.045)}>
@@ -185,7 +185,9 @@ export function LimitCard() {
 }
 
 const styles = StyleSheet.create({
-  gives: { alignItems: 'flex-end' },
+  // Very large amounts take a line each.
+  head: { alignItems: 'flex-start', flexWrap: 'wrap', rowGap: 6 },
+  gives: { alignItems: 'flex-end', marginLeft: 'auto' },
   scale: { height: 108, marginTop: 6, marginHorizontal: 10, marginBottom: 6 },
   ticks: {
     position: 'absolute',

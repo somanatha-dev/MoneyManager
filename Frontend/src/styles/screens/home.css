@@ -50,6 +50,9 @@
 .home-today {
   order: 4;
 }
+.home-noticed {
+  order: 5;
+}
 .home-pair {
   order: 6;
 }
@@ -237,6 +240,7 @@
     align-self: center;
     margin: 56px 6px 0 0;
   }
+  .home-noticed,
   .home-pair,
   .home-foot {
     grid-column: 1 / -1;
@@ -306,6 +310,12 @@
   .home-week {
     grid-row: 6;
   }
+  .home-noticed {
+    grid-row: 7;
+  }
+  .home-foot {
+    grid-row: 8;
+  }
   .home-week .bars {
     --chart-height: 206px;
   }
@@ -334,6 +344,10 @@
     grid-column: 1 / -1;
   }
   .quick-add {
+    grid-row: auto;
+  }
+  .home-noticed,
+  .home-foot {
     grid-row: auto;
   }
   .home-trend {

@@ -1,10 +1,11 @@
 import './setup'
+import { createAccount } from '@/domain/account.js'
+import { changesBetween } from '@/domain/changes.js'
 import { deleteEntryCommand, entryCommand, reviewCommand, startCommand, type Command } from '@/domain/commands.js'
 import { changeEntry, fresh } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
 import { ApiError, type Options } from '@/lib/api'
-import { createAccount } from '@/state/account'
-import { changesBetween } from '@/state/changes'
+import { disk } from '@/state/store'
 import type { LedgerData, Row } from '@/types'
 
 const owner = { id: 'u1', name: 'Asha', email: 'asha@example.com', phone: '', role: 'Member' as const }
@@ -67,6 +68,7 @@ function createServer(db: LedgerData | null = blank()) {
       return { data: { me: server.person, token: made }, meta: meta() }
     }
     if (!server.tokens.has(token!)) throw new ApiError('Sign in again.', 401)
+    if (path.startsWith('/ledger/changes')) return { data: {}, meta: meta() }
     if (path.startsWith('/bootstrap')) {
       const since = Number(path.split('.')[1] ?? -1)
       const before = history.get(since)
@@ -105,7 +107,7 @@ const vaultOf = () => {
   let value: string | null = null
   return { read: () => value, write: (next: string) => void (value = next), remove: () => void (value = null) }
 }
-const phone = (server: Server, secret = vaultOf()) => createAccount({ request: server.request as any, secret })
+const phone = (server: Server, secret = vaultOf()) => createAccount({ request: server.request as any, secret, disk })
 async function signedIn(server: Server, vault = vaultOf()) {
   const account = phone(server, vault)
   await account.signIn(owner.email, 'right')
@@ -252,6 +254,25 @@ test('takes back only the change the server refuses', async () => {
   expect(account.get().problem).toBe('')
 })
 
+test('tells whoever made a change when it is refused or undone, and once', async () => {
+  const server = createServer()
+  const account = await signedIn(server)
+  const told = jest.fn()
+  const save = (row: Row) =>
+    account.save(entryCommand(row, { allowDuplicate: true }), changeEntry(account.get().db!, row), 'Dining, ₹1.', () =>
+      told(row.id)
+    )
+  save(entry('a', 13))
+  save(entry('b', 40))
+  await account.sync()
+  expect(told.mock.calls).toEqual([['a']])
+  const before = account.get().db!
+  const key = save(entry('c', 50))
+  account.undo(key, account.get().db!, before)
+  account.undo(key, account.get().db!, before)
+  expect(told.mock.calls).toEqual([['a'], ['c']])
+})
+
 test('undo works before and after a change was sent', async () => {
   const server = createServer()
   const account = await signedIn(server)
@@ -290,13 +311,34 @@ test('when access ends, unsent changes wait for the same person', async () => {
   const vault = vaultOf()
   const account = await signedIn(server, vault)
   server.tokens.clear()
+  account.flush()
+  expect(localStorage.getItem('moneymanager:salary:1:account:u1')).not.toBeNull()
   add(account, entry('a'))
   await account.sync()
   expect(account.get().me).toBeNull()
   expect(vault.read()).toBeNull()
+  // The phone may be in other hands now. Only what the server does not have is still here.
+  await jest.advanceTimersByTimeAsync(5000)
+  expect(localStorage.getItem('moneymanager:salary:1:account:u1')).toBeNull()
   await account.signIn(owner.email, 'right')
   await account.sync(true)
   expect(amounts(server.db)).toEqual([100])
+})
+
+test('can start again with a new copy, and keeps what was not sent', async () => {
+  const server = createServer()
+  const account = await signedIn(server)
+  server.write(changeEntry(server.db!, entry('old', 300)))
+  await account.sync(true)
+  server.online = false
+  add(account, entry('a'))
+  account.startAgain()
+  expect(account.get()).toMatchObject({ loaded: false, db: null })
+  expect(account.get().waiting).toHaveLength(1)
+  server.online = true
+  await account.sync(true)
+  expect(amounts(server.db)).toEqual([300, 100])
+  expect(account.get().db).toEqual(server.db)
 })
 
 test('signing out leaves nothing of theirs on the phone', async () => {
@@ -350,6 +392,32 @@ test('many changes at once are sent by one worker', async () => {
   expect(amounts(server.db)).toEqual(amounts(account.get().db))
 })
 
+test('under an open sheet it only notices that access has ended, and changes nothing on screen', async () => {
+  const server = createServer()
+  const account = await signedIn(server)
+  server.write(changeEntry(server.db!, entry('elsewhere')))
+  const shown = account.get()
+  await account.look(true)
+  expect(account.get()).toBe(shown)
+  await account.look()
+  expect(amounts(account.get().db)).toEqual([100])
+  server.tokens.clear()
+  await account.look(true)
+  expect(account.get().me).toBeNull()
+})
+
+test('can begin with an answer that is already there, without asking again', async () => {
+  const server = createServer()
+  server.tokens.add('t1')
+  const answer = await server.request('/bootstrap', { token: 't1' })
+  server.asked.length = 0
+  const account = phone(server)
+  await account.begin(answer)
+  expect(account.get()).toMatchObject({ me: owner, loaded: true, revision: 1 })
+  expect(account.get().db).toEqual(server.db)
+  expect(server.asked).toEqual([])
+})
+
 test('settings of the Home page follow the account', async () => {
   const server = createServer()
   const account = await signedIn(server)
@@ -362,7 +430,10 @@ test('settings of the Home page follow the account', async () => {
 test('says exactly what a change did', () => {
   const db = { ...blank(), reviewed: { '2026-11-30': true, '2026-12-02': true } }
   const withRow = changeEntry(db, entry('a'))
-  expect(changesBetween(db, db)).toEqual({ rows: [], cats: [], bills: [], removed: {}, reviewed: {} })
+  const nothing = { rows: [], cats: [], bills: [], goals: [], hints: [], removed: {}, reviewed: {} }
+  expect(changesBetween(db, db)).toEqual(nothing)
+  // A phone that was not opened since goals were added has no list of them yet.
+  expect(changesBetween({ ...db, goals: undefined, hints: undefined }, db)).toEqual(nothing)
   // An entry on a day that was already checked opens that day again.
   const opened = changeEntry(db, entry('b', 5, { date: '2026-12-02' }))
   expect(changesBetween(db, opened)).toMatchObject({ rows: [{ id: 'b' }], reviewed: { '2026-12': [] } })

@@ -1,0 +1,76 @@
+# Putting MoneyManager online
+
+Three steps, in this order: the server, then a check, then the phone app. The website is part of the server, so it needs no place of its own.
+
+## 1. The server
+
+Choose a host that keeps a program running all the time, such as Render, Railway, Fly.io or a small server of your own. Hosts that only start code for each request, such as Vercel or Netlify, do not fit. **Run exactly one copy.** The limits on sign-in attempts and on AI are counted inside the program.
+
+**With the container.** Point the host at this repository. `Dockerfile` builds the website and the server together.
+
+**Without it.** Use Node 22.17 or newer and these commands, from the main folder:
+
+- Build: `npm --prefix Frontend ci && npm --prefix Frontend run build && npm --prefix Backend ci --omit=dev`
+- Start: `node Backend/server.js`
+
+If the host installs with `NODE_ENV=production` already set, the website's build tools are left out. Then write `npm --prefix Frontend ci --include=dev` instead.
+
+**Settings.** Type them into the settings page of the host. Never upload your `.env` file.
+
+| Setting | Value |
+| --- | --- |
+| `NODE_ENV` | `production` |
+| `MONGODB_URI` | The address of your Atlas database |
+| `PUBLIC_APP_URL` | The https address people will open, such as `https://money.example.com` |
+| `TRUST_PROXY` | How many proxies stand in front of the server. Leave it empty for one, which is usual. See the check below |
+| `PORT` | Most hosts set this themselves. Otherwise 4080 |
+| `SMS_PROVIDER`, `FAST2SMS_API_KEY` | `fast2sms` and its key, for codes by text message. Or `SMTP_URL` and `MAIL_FROM`, for codes by email. Without either, "Forgot password" says that it is not set up |
+| `GROQ_API_KEY`, `AI_PRIMARY_MODEL`, `AI_BACKGROUND_MODEL`, `AI_KEY_REPLACED`, `AI_FREE_PLAN_CONFIRMED` | The same as on your computer, if AI should work |
+
+**The database.** In Atlas:
+
+- Under Network Access, allow the outgoing address of the host. Allow every address (`0.0.0.0/0`) only if the host has no fixed one, and then use a long random database password.
+- Give the server a database user of its own that can only read and write this one database, plus `dbAdmin` on it for the rules and indexes.
+- Turn on backups if your Atlas plan has them. The free plan has none. **Profile → Backup** saves only your own entries, so for everyone's use MongoDB's `mongodump` now and then.
+
+**Before the first start:** change the database password if anyone else has ever seen it, and make the password of the super admin a new one that is used nowhere else.
+
+## 2. Check it
+
+1. `https://your-address/api/v1/health/ready` must say `{"ready":true}`. Give this address to the host as its health check.
+2. `https://your-address/api/v1/health/live` shows your own internet address next to `you`. Compare it with what "what is my IP" says. If it is different, change `TRUST_PROXY` to 2, then 3, until it is right. A wrong number means that everyone shares one limit for sign-in attempts, or that a stranger can get around it.
+3. Open the website, sign in, add an entry and undo it.
+
+## 3. The phone app
+
+You need a free account at [expo.dev](https://expo.dev). For the stores you also need Google Play (paid once) or Apple's developer programme (paid every year).
+
+1. **Choose the app's permanent name**, such as `com.yourbrand.moneymanager`. It can never change after the first release. Put it in `Frontend-Mobile/app.json`: `"package"` inside `android` and `"bundleIdentifier"` inside `ios`.
+2. **Put the server's address** in `Frontend-Mobile/eas.json`, in `EXPO_PUBLIC_API_URL`, without a `/` at the end. A build stops if it is missing or not https.
+3. **Build a version to try.** From `Frontend-Mobile`:
+
+```powershell
+npx.cmd eas-cli@latest init
+```
+
+```powershell
+npx.cmd eas-cli@latest build --platform android --profile preview
+```
+
+It gives a link to an `.apk` file that you can install on your own phone and send to a few people.
+
+4. **Try it on a real phone:** sign in, add an entry in flight mode and see it arrive afterwards, ask the assistant something, save a backup file, switch the nightly reminder on, sign out.
+5. **Build for the store** with `--profile production` instead. The build number goes up by itself. For a later release, also raise `version` in `app.json`.
+
+**What the stores ask for:**
+
+- A privacy policy at a public address. It should say that entries are kept in your database, that accounts are made by an admin, and that questions go to Groq only for people who have switched AI on.
+- How someone gets their account deleted. In MoneyManager an admin does that, so give an address to write to.
+- An account for the reviewer, because nobody can sign up in the app. Make a new member for it, never your own.
+- Android asks for no more than internet, whether there is a connection, vibration and notifications. Backup of the app's data to Google is off, because it holds money records.
+
+## Later
+
+- **A new version of the server:** the website is new at once. Phones keep the version they have, so do not remove or rename what the API gives them.
+- **Going back:** start the previous version again. Make a copy of the database before a large change.
+- **AI stays free,** because Groq's free limits are shared by everyone. When they are used up, the assistant says so and works again by itself. `npm.cmd run ai -- off` in `Backend` switches it off.

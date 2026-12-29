@@ -1,10 +1,45 @@
+import './setup'
 import { screen, testRouter, waitFor } from 'expo-router/testing-library'
-import { keep, kept, open, pause, tap, tapTwice, type } from './phone'
+import { clock } from '@/domain/model.js'
+import { migrateLedger } from '@/domain/storage.js'
+import { account } from '@/state/account'
+import { book } from './fixtures/ledger.js'
+import { kept, open, pause, tap, tapTwice, type } from './phone'
 
 // Draws every screen with the phone's own components. Text outside <Text> or a missing native part,
-// which a browser would forgive, fails here. The figures are the sample data.
-beforeEach(() => keep('workspace', 'demo'))
-const saved = () => kept('demo')
+// which a browser would forgive, fails here. Someone with two months of entries is signed in, and the server
+// agrees with everything they do.
+const me = { id: 'u1', name: 'Asha Rao', email: 'asha@example.com', phone: '', role: 'Admin', revision: 1 }
+const person = { ...me, id: 'u2', name: 'Ravi Nair', role: 'Member', on: true, tint: 'a' }
+beforeEach(async () => {
+  let revision = 1
+  globalThis.fetch = jest.fn(async (url: string, { method }: RequestInit) => {
+    const path = url.replace('https://money.test/api/v1', '')
+    if (path === '/assistant')
+      return { ok: false, status: 404, json: async () => ({ error: { message: 'Not here.' } }) }
+    const [first] = account.get().waiting
+    const data = path.startsWith('/bootstrap?since=l')
+      ? { me, preferences: {} }
+      : path.startsWith('/bootstrap')
+        ? { me, preferences: {}, ledger: migrateLedger({ ...book(), enabled: false }) }
+        : path === '/auth/sessions'
+          ? { me, token: 'secret' }
+          : path === '/admin/people'
+            ? { people: [person] }
+            : method === 'GET' || !first
+              ? {}
+              : { changes: first.news.changes, revision: revision++ }
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({ data, meta: { asOf: clock(), revision, mark: 'l.' + revision } }),
+    }
+  }) as any
+  await account.signIn(me.email, 'right')
+  await account.sync(true)
+})
+afterEach(() => account.signOut())
+const saved = () => account.get().db!
 
 test.each([
   ['/', '₹800'],
@@ -12,12 +47,8 @@ test.each([
   ['/plan', 'Plan'],
   ['/plan/bills', 'Bills'],
   ['/reports', 'Reports'],
-  ['/profile', 'Divya Rao'],
-  ['/people', 'Arjun Mehta'],
-  ['/preview', 'AI preview with sample data'],
-  ['/preview/ask', 'Ask'],
-  ['/preview/plan', 'Plan'],
-  ['/preview/plan/bills', 'Bills'],
+  ['/profile', 'Asha Rao'],
+  ['/people', 'Ravi Nair'],
 ])('%s opens', async (path, text) => {
   await open(path)
   expect(screen).toHavePathname(path)
@@ -47,7 +78,6 @@ test.each([
   ['/reports', ['See every step', 'Close']],
   ['/profile', ['Edit', 'Close']],
   ['/people', ['Create account', 'Close']],
-  ['/preview', ['AI preview settings', 'Close']],
 ])('%s: %j opens and closes', async (path, labels) => {
   await open(path)
   // Pressing something that did not open fails here.
@@ -62,9 +92,7 @@ test('an expense can be typed in and saved', async () => {
   await tap('5')
   await tap('Dining')
   await tap('Save')
-  expect(saved().rows.some((row: { amount: number; cat: string }) => row.amount === 4500 && row.cat === 'food')).toBe(
-    true
-  )
+  expect(saved().rows.some((row) => row.amount === 4500 && row.cat === 'food')).toBe(true)
 })
 
 test('the back button of the phone leaves Bills for Plan', async () => {
@@ -76,7 +104,7 @@ test('the back button of the phone leaves Bills for Plan', async () => {
 
 test('a bill can be skipped, paused and resumed', async () => {
   // Resuming starts a new schedule and ends the old one.
-  const wifi = () => saved().bills.findLast((bill: { name: string }) => bill.name === 'Home Wi-Fi')
+  const wifi = () => saved().bills.findLast((bill) => bill.name === 'Home Wi-Fi')!
   await open('/plan/bills')
   await tap('Skip once')
   expect(Object.values(wifi().changes)).toContainEqual(expect.objectContaining({ skip: true }))
@@ -98,9 +126,9 @@ test('a new category can be typed for an expense', async () => {
   await tap('Use Toys')
   await tap('Save')
   const { cats, rows } = saved()
-  const toys = cats.find((cat: { name: string }) => cat.name === 'Toys')
+  const toys = cats.find((cat) => cat.name === 'Toys')!
   expect(toys.icon).toBeTruthy()
-  expect(rows.some((row: { amount: number; cat: string }) => row.amount === 900 && row.cat === toys.id)).toBe(true)
+  expect(rows.some((row) => row.amount === 900 && row.cat === toys.id)).toBe(true)
 })
 
 test('two quick taps open a screen once', async () => {
@@ -136,9 +164,7 @@ test('signing out asks first', async () => {
   await tap('Sign out')
   await tap('Sign out')
   expect(screen.getAllByText('Welcome back')).toHaveLength(1)
-  await tap('Look around with sample data')
-  expect(screen.queryAllByText('Welcome back')).toHaveLength(0)
-  expect(screen).toHavePathname('/')
+  expect(screen.queryAllByText(/₹/)).toHaveLength(0)
 })
 
 test('hidden amounts and the chosen theme are remembered', async () => {

@@ -1,8 +1,8 @@
-import { planCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Standout, Strip } from '../../components/cards.jsx'
 import { allowance, dayIsOver } from '../../domain/allowance.js'
+import { planCommand } from '../../domain/commands.js'
 import { datePart, days, effective, upsert } from '../../domain/model.js'
 
 const reach = 20
@@ -104,7 +104,9 @@ export function LimitCard() {
             type="button"
             disabled={!changed}
             aria-pressed={changed || undefined}
-            onClick={async () => await save(next, `Your limit is now ${fmt(value)}.`, planCommand({ plan: next.plans.at(-1) })) && setDraft(null)}
+            onClick={() =>
+              save(next, `Your limit is now ${fmt(value)}.`, planCommand({ plan: next.plans.at(-1) })) && setDraft(null)
+            }
           >
             Save
           </button>

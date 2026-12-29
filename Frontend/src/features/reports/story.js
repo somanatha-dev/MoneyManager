@@ -44,7 +44,8 @@ const words = ['', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight
 
 export function avoidableStory(rows, leak) {
   const share = Math.round(sum(rows) / leak.total)
-  const part = share <= 1 ? 'Almost all of your spending' : words[share] ? `One rupee in ${words[share]}` : 'A small part'
+  const part =
+    share <= 1 ? 'Almost all of your spending' : words[share] ? `One rupee in ${words[share]}` : 'A small part'
   return leak.amount > leak.total / 2 ? `${part}, and most of it was ${inSentence(leak.cat.name)}.` : `${part}.`
 }
 

@@ -1,15 +1,26 @@
+// Who someone is: their own account, their password, and the one super admin.
 const argon = require('argon2')
 const { z } = require('zod')
 const { Types } = require('mongoose')
-const { tints } = require('../../../Frontend/src/domain/people.js')
-const { digest, token, check, conflict, revision } = require('../middlewares/access')
+const { tints, mobile } = require('../../../Frontend/src/domain/people.js')
+const { digest, token, check } = require('../middlewares/access')
 const email = z.string().trim().max(120).email().toLowerCase()
 const name = z.string().trim().min(1).max(60)
 const password = z.string().min(8).max(128)
-const role = z.enum(['Admin', 'Member'])
-const identity = z.strictObject({ email, name })
+/** Empty, or an Indian mobile number. It is kept as ten digits. */
+const phone = z
+  .string()
+  .trim()
+  .max(20)
+  .refine((text) => !text || mobile(text))
+  .transform(mobile)
 const hash = (value) =>
   argon.hash(value, { type: argon.argon2id, memoryCost: 19456, timeCost: 3, parallelism: 1 })
+/** For an address without an account, so that the answer takes as long as for one with. */
+let nobody
+const matches = async (stored, value) =>
+  argon.verify(stored || (await (nobody ??= hash(token()))), value).then((ok) => ok && !!stored)
+
 const profile = (u) => ({
   id: String(u._id),
   name: u.name,
@@ -18,196 +29,138 @@ const profile = (u) => ({
   role: u.role,
   revision: u.revision,
   verified: u.verified,
+  temporary: !!u.temporary,
 })
-const person = (u) => ({
-  id: String(u._id),
-  name: u.name,
-  email: u.email,
-  on: u.on,
-  invited: u.invited,
-  role: u.role,
-  tint: u.tint,
-  revision: u.revision,
-})
+/** Accounts that can sign in. A deleted one is only kept so that it can be brought back. */
+const active = { on: true, removed: { $exists: false } }
 const audit = (s, session, actor, target, action) =>
   s.audit.create([{ actor, target, action, at: new Date() }], { session })
+/** Stops a code that is on its way. How many were sent today still counts. */
+const cancelCode = (s, user, session) =>
+  s.codes.updateOne({ _id: user }, { $set: { until: new Date(0) } }, { session })
+/** Signs a person out everywhere, except from the session in `but`. Links and codes that are on their way stop working too. */
+async function endAccess(s, session, user, but) {
+  await s.sessions.deleteMany({ user, ...(but ? { _id: { $ne: but } } : {}) }, { session })
+  await s.tokens.deleteMany({ user }, { session })
+  await cancelCode(s, user, session)
+}
+/** Changes of administrators wait for each other, so that two of them cannot overlap. */
+const lockAdmins = (s, session) =>
+  s.locks.updateOne({ _id: 'admins' }, { $inc: { rev: 1 } }, { upsert: true, session })
+
+const minutes = { recover: 10, verify: 20 }
 async function issue(s, session, user, purpose, email) {
   const raw = token()
+  const expires = new Date(Date.now() + minutes[purpose] * 60000)
   await s.tokens.deleteMany({ user, purpose }, { session })
-  await s.tokens.create(
-    [
-      {
-        _id: digest(raw),
-        purpose,
-        user,
-        email,
-        expires: new Date(Date.now() + (purpose === 'invite' ? 24 * 60 : 20) * 60000),
-      },
-    ],
-    { session }
-  )
+  await s.tokens.create([{ _id: digest(raw), purpose, user, email, expires }], { session })
   return raw
-}
-async function bootstrap(s) {
-  return s.transaction(async (session) => {
-    await s.locks.updateOne({ _id: 'admins' }, { $inc: { rev: 1 } }, { upsert: true, session })
-    check(!(await s.users.exists({}).session(session)), 'An administrator is already enrolled.', 409)
-    return issue(s, session, null, 'setup')
-  })
 }
 async function verify(s, me, value) {
   const { password } = await s.users.findById(me._id).select('+password').lean()
   check(
-    typeof value === 'string' && value.length <= 128 && (await argon.verify(password, value)),
+    typeof value === 'string' && value.length <= 128 && (await matches(password, value)),
     'Check your current password.',
     403,
     'REAUTH'
   )
 }
+/** Uses up what `issue` gave out: a new password after the right code, or an address that was confirmed. */
 async function consume(s, purpose, body) {
-  const input = z
-    .strictObject({
-      token: z.string().length(43),
-      ...(purpose === 'setup' ? identity.shape : {}),
-      ...(purpose === 'verify' ? {} : { password }),
-    })
-    .parse(body)
+  const recover = purpose === 'recover'
+  const input = z.strictObject({ token: z.string().length(43), ...(recover ? { password } : {}) }).parse(body)
   const query = { _id: digest(input.token), purpose, expires: { $gt: new Date() } }
-  const invalid = 'This link has expired or was already used.'
+  const invalid = recover
+    ? 'That took too long. Ask for a new code.'
+    : 'This link has expired or was already used.'
   check(await s.tokens.exists(query), invalid)
-  const secret = input.password && (await hash(input.password))
+  const secret = recover && (await hash(input.password))
   return s.transaction(async (session) => {
     const ticket = await s.tokens
       .findOneAndDelete({ ...query, expires: { $gt: new Date() } }, { session })
       .lean()
     check(ticket, invalid)
-    if (purpose === 'setup') {
-      await s.locks.updateOne({ _id: 'admins' }, { $inc: { rev: 1 } }, { session })
-      check(!(await s.users.exists({}).session(session)), invalid)
-      const id = new Types.ObjectId()
-      await s.users.create(
-        [
-          {
-            _id: id,
-            name: input.name,
-            email: input.email,
-            phone: '',
-            password: secret,
-            role: 'Admin',
-            on: true,
-            invited: false,
-            verified: false,
-            epoch: 0,
-            revision: 1,
-            prefs: {},
-            tint: 'car',
-          },
-        ],
-        { session }
-      )
-      await audit(s, session, id, id, 'setup')
-    } else {
-      const user = ticket.user
-      const patch =
-        purpose === 'verify' ? { verified: true, email: ticket.email } : { password: secret, invited: false }
-      const matched = await s.users.updateOne(
-        { _id: user, on: true, invited: purpose === 'invite' },
-        { $set: patch, $inc: { revision: 1, epoch: 1 } },
-        { session }
-      )
-      check(matched.matchedCount, invalid)
-      await s.tokens.deleteMany({ user }, { session })
-      await s.sessions.deleteMany({ user }, { session })
-      await audit(s, session, user, user, purpose)
-    }
+    const { user } = ticket
+    const patch = recover
+      ? { password: secret, invited: false, temporary: false }
+      : { verified: true, email: ticket.email }
+    const matched = await s.users.updateOne(
+      { _id: user, ...active },
+      { $set: patch, $inc: { revision: 1, epoch: 1 } },
+      { session }
+    )
+    check(matched.matchedCount, invalid)
+    await endAccess(s, session, user)
+    await audit(s, session, user, user, purpose)
     return { ok: true }
   })
 }
-async function invite(s, req) {
-  const input = identity.extend({ role: role.default('Member') }).parse(req.body)
-  const id = new Types.ObjectId()
+
+/** Everything a new account needs. `password` is a hash. */
+const newAccount = (details) => {
+  const _id = new Types.ObjectId()
+  return {
+    phone: '',
+    on: true,
+    invited: true,
+    temporary: true,
+    verified: false,
+    epoch: 0,
+    revision: 1,
+    prefs: {},
+    tint: tints[_id.id.at(-1) % tints.length],
+    ...details,
+    _id,
+  }
+}
+/**
+ * Makes the one super admin. Only the command on the server's own computer does this, see src/db/superadmin.js.
+ * An account with this address is used, or the one in `keep`, and its entries stay. Whoever was super admin before
+ * becomes an admin.
+ */
+async function makeSuperAdmin(s, { keep, ...details }) {
+  const input = z.strictObject({ email, name, phone, password }).parse(details)
+  const chosen = { ...input, password: await hash(input.password), role: 'Super admin' }
+  Object.assign(chosen, { on: true, invited: false, temporary: false })
   return s.transaction(async (session) => {
-    await assertAdmin(s, session, req)
-    const [u] = await s.users.create(
-      [
-        {
-          ...input,
-          _id: id,
-          phone: '',
-          invited: true,
-          verified: false,
-          on: true,
-          epoch: 0,
-          revision: 1,
-          prefs: {},
-          tint: tints[id.id.at(-1) % tints.length],
-        },
-      ],
-      { session }
-    )
-    const raw = await issue(s, session, id, 'invite')
-    await audit(s, session, req.me._id, id, 'invite')
-    return { person: person(u), raw }
-  })
-}
-async function assertAdmin(s, session, req) {
-  await s.locks.updateOne({ _id: 'admins' }, { $inc: { rev: 1 } }, { upsert: true, session })
-  check(
-    await s.users.exists({ _id: req.me._id, role: 'Admin', epoch: req.me.epoch, on: true }).session(session),
-    'Administrator access required.',
-    403
-  )
-}
-/** The account in the address. Anything that cannot be one gets the same answer as an unknown one. */
-function personId(req) {
-  check(/^[0-9a-f]{24}$/.test(req.params.id), 'No such account.', 404)
-  return new Types.ObjectId(req.params.id)
-}
-async function manage(s, req, action) {
-  const id = personId(req)
-  check(!id.equals(req.me._id), 'Your own access cannot be changed here.', 403)
-  return s.transaction(async (session) => {
-    await assertAdmin(s, session, req)
-    const u = await s.users.findById(id).session(session)
-    check(u, 'No such account.', 404)
-    if (revision(req) !== u.revision) conflict()
-    let raw
-    if (action === 'role' || action === 'access') {
-      const field = action === 'role' ? 'role' : 'on'
-      const input = z.strictObject({ [field]: field === 'role' ? role : z.boolean() }).parse(req.body)
-      u[field] = input[field]
-      u.epoch++
-      await s.sessions.deleteMany({ user: id }, { session })
-      if (!u.on || action === 'role') await s.tokens.deleteMany({ user: id }, { session })
-    } else {
-      check(u.on, 'Enable this account first.')
-      if (action === 'invitations') {
-        check(u.invited, 'This account has already joined.')
-        raw = await issue(s, session, id, 'invite')
-      } else {
-        check(!u.invited && u.verified, 'The owner must verify their email first.')
-        raw = await issue(s, session, id, 'recover', u.email)
-      }
+    await lockAdmins(s, session)
+    const same = await s.users.findOne({ email: input.email }).session(session)
+    const u = keep ? await s.users.findById(keep).session(session) : same
+    check(!keep || u, 'No such account.', 404)
+    check(!same || same._id.equals(u._id), 'Another account already uses that email.', 409)
+    const before = await s.users.findOne({ role: 'Super admin' }).session(session)
+    const id = u?._id ?? new Types.ObjectId()
+    if (before && !before._id.equals(id)) {
+      before.role = 'Admin'
+      before.revision++
+      await before.save({ session })
     }
-    u.revision++
-    await u.save({ session })
-    await audit(s, session, req.me._id, id, action)
-    return { person: person(u), raw }
+    if (u) {
+      if (u.email !== input.email) u.verified = false
+      u.set({ ...chosen, removed: undefined, epoch: u.epoch + 1, revision: u.revision + 1 })
+      await u.save({ session })
+      await endAccess(s, session, id)
+    } else await s.users.create([{ ...newAccount(chosen), _id: id }], { session })
+    await audit(s, session, id, before?._id ?? id, 'super')
+    return { id: String(id), isNew: !u }
   })
 }
 module.exports = {
-  profile,
-  person,
-  password,
-  email,
-  identity,
-  hash,
-  verify,
-  issue,
-  consume,
-  invite,
-  bootstrap,
-  manage,
-  personId,
+  active,
   audit,
+  cancelCode,
+  consume,
+  email,
+  endAccess,
+  hash,
+  issue,
+  lockAdmins,
+  makeSuperAdmin,
+  matches,
+  name,
+  newAccount,
+  password,
+  phone,
+  profile,
+  verify,
 }

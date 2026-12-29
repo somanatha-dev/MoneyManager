@@ -1,48 +1,100 @@
-// Drives the running app in fresh browser profiles, so no saved ledger is ever touched.
+// Drives the last build of the website in fresh browsers, for someone who is signed in. The server behind it is the
+// real one, with collections of its own that are thrown away at the end. No real ledger is ever touched.
 // Playwright is needed only here. See "Browser checks" in the README for the settings.
 import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
 import { mkdtempSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import process from 'node:process'
-import { demoBills } from '../../src/domain/bills.js'
-import { sample } from '../../src/domain/model.js'
+import { book } from '../fixtures/ledger.js'
 
-const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
-export const url = process.env.MONEY_URL || 'http://127.0.0.1:5173/'
+const require = createRequire(import.meta.url)
+const { chromium } = require(process.env.PLAYWRIGHT_PATH || 'playwright')
+const { startTest, createClient, join: joinApp } = require('../../../Backend/src/db/testStore.js')
 const themes = process.env.MONEY_THEME ? [process.env.MONEY_THEME] : ['light', 'dark']
-// Saved ledgers depend on this name, so it is written out here instead of imported.
 const prefix = 'moneymanager:salary:1:'
 const shots = mkdtempSync(join(tmpdir(), 'money-checks-'))
 const together = 5
 
 export const phone = { width: 390, height: 844 }
 export const desktop = { width: 1440, height: 900 }
-export const demo = () => ({ ...sample(), bills: demoBills() })
+/** The super admin of every server here. */
+export const owner = {
+  name: 'Asha Rao',
+  email: 'asha@example.test',
+  phone: '9000000001',
+  password: 'Test-' + randomUUID(),
+}
+export { book }
 
 function launch() {
   const executablePath = process.env.CHROME_PATH
   return chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
 }
 
-const isLocal = (address) => address.startsWith(url) || /^(data|blob):/.test(address)
+/** A server with one account, which starts over for every journey. */
+async function openServer() {
+  const test = await startTest({ who: owner, codesPerAddress: 1000 })
+  const { store, config } = test
+  const person = await store.users.collection.findOne({})
+  return {
+    ...test,
+    origin: config.origin,
+    person: String(person._id),
+    /** Leaves only the account, the people it looks after and this ledger. Without a ledger the account is new. */
+    async startOver(ledger, people) {
+      await Promise.all(Object.values(store.db.models).map((model) => model.deleteMany({})))
+      await store.users.collection.insertOne({ ...person })
+      if (!ledger && !people.length) return
+      const { email, password } = owner
+      const client = createClient(config)
+      await client('auth/sessions', { email, password }, { status: 201 })
+      for (const guest of people) await client('admin/people', guest, { status: 201 })
+      if (!ledger) return
+      const { data } = await client('imports/validate', { ledger })
+      await client('imports/' + data.importId + '/commit', { confirmed: true }, { status: 201 })
+    },
+  }
+}
 
-async function setup(browser, theme, { size = phone, motion = 'reduce', store = {}, prefs = {}, hash = '#Home' }) {
+async function signIn(context, origin, { email, password }) {
+  const { data } = await (await context.request.get(origin + '/api/v1/auth/csrf')).json()
+  const answer = await context.request.post(origin + '/api/v1/auth/sessions', {
+    data: { email, password },
+    headers: { Origin: origin, 'X-CSRF-Token': data.csrf },
+  })
+  assert.equal(answer.status(), 201, await answer.text())
+}
+
+async function setup(browser, server, theme, options) {
+  const { size = phone, motion = 'reduce', ledger = book(), people = [], prefs = {}, hash = '#Home' } = options
+  // `as` is who is signed in: the super admin, one of `people` who then has a password already, or nobody.
+  const { as = owner, start = '/' + hash } = options
+  const { origin } = server
+  const isLocal = (address) => address.startsWith(origin + '/') || /^(data|blob):/.test(address)
+  await server.startOver(ledger, people)
   const context = await browser.newContext({
     viewport: size,
     reducedMotion: motion,
     hasTouch: size.width < 700,
     acceptDownloads: true,
   })
-  const saved = { ...store, preferences: { theme, ...prefs } }
+  if (as && as !== owner) {
+    const boss = createClient(server.config)
+    await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
+    await joinApp(boss, createClient(server.config), as)
+  }
+  if (as) await signIn(context, origin, as)
   await context.addInitScript(
     ([prefix, saved]) => {
       if (sessionStorage.getItem('seeded')) return
       sessionStorage.setItem('seeded', 'yes')
       for (const [name, value] of Object.entries(saved)) localStorage.setItem(prefix + name, JSON.stringify(value))
     },
-    [prefix, saved]
+    // Yesterday was asked about already, so the nightly review does not open in the middle of a journey.
+    [prefix, { preferences: { theme, ...prefs }, ['reminders.' + server.person]: { sent: ['2026-12-26'] } }]
   )
   const p = await context.newPage()
   p.setDefaultTimeout(8000)
@@ -58,20 +110,29 @@ async function setup(browser, theme, { size = phone, motion = 'reduce', store = 
   const network = await context.newCDPSession(p)
   await network.send('Network.enable')
   network.on('Network.requestWillBeSent', ({ request, initiator }) => {
-    const ours = initiator.stack?.callFrames.some((frame) => frame.url.startsWith(url))
+    const ours = initiator.stack?.callFrames.some((frame) => frame.url.startsWith(origin))
     if (ours && !isLocal(request.url)) outside.push(request.url)
   })
   await p.route('**/*', (route) => (isLocal(route.request().url()) ? route.continue() : route.abort()))
-  await p.goto(url + hash)
+  await p.goto(origin + start)
   await p.locator('main').waitFor()
   await p.evaluate(() => document.fonts.ready)
-  return { p, context, errors, outside, theme, ...tools(p) }
+  const signedInLongAgo = () =>
+    server.store.sessions.collection.updateMany({}, { $set: { created: new Date(Date.now() - 3600000) } })
+  return { p, context, errors, outside, theme, server, origin, signedInLongAgo, ...tools(p, origin) }
 }
 
-function tools(p) {
+function tools(p, origin) {
+  const ask = async (path) => (await (await p.request.get(origin + '/api/v1' + path)).json()).data
+  /** Every change has reached the server. */
+  const sent = () =>
+    p.waitForFunction(() => !Object.keys(sessionStorage).some((name) => name.startsWith('moneymanager:waiting')))
   const sheet = () => p.locator('dialog[open]').last()
   const named = (name, root = p) =>
-    root.getByRole('button', { name, exact: typeof name === 'string' }).filter({ visible: true }).first()
+    root
+      .getByRole('button', { name, exact: typeof name === 'string' })
+      .filter({ visible: true })
+      .first()
   const click = (name, root) => named(name, root).click()
   return {
     sheet,
@@ -84,14 +145,23 @@ function tools(p) {
     see: (text, root = p.locator('body')) =>
       root.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor(),
     gone: (text) => p.getByText(text, { exact: false }).filter({ visible: true }).first().waitFor({ state: 'hidden' }),
-    closed: () => p.locator('dialog[open]').waitFor({ state: 'hidden' }),
+    /** Every sheet, also when one was opened from another. */
+    closed: () => p.waitForFunction(() => !document.querySelector('dialog[open]')),
     escape: () => p.keyboard.press('Escape'),
-    load: (name = 'demo') => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), prefix + name),
+    /** The ledger as it is in the database, or null when there is none. */
+    async load() {
+      await sent()
+      return (await ask('/ledger/changes?since='))?.ledger ?? null
+    },
+    /** What the server answers to any other question. */
+    ask,
+    /** What this browser remembers by itself. */
+    local: (name) => p.evaluate((key) => JSON.parse(localStorage.getItem(key)), prefix + name),
   }
 }
 
-async function attempt(browser, name, theme, options) {
-  const page = await setup(browser, theme, options)
+async function attempt(browser, server, name, theme, options) {
+  const page = await setup(browser, server, theme, options)
   try {
     await options.run(page)
     assert.deepEqual(page.errors, [], 'page errors')
@@ -120,8 +190,13 @@ export async function run(journeys) {
   let passed = 0
   try {
     await Promise.all(
-      Array.from({ length: together }, async () => {
-        while (queue.length) if (await attempt(browser, ...queue.shift())) passed += 1
+      Array.from({ length: Math.min(together, total) }, async () => {
+        const server = await openServer()
+        try {
+          while (queue.length) if (await attempt(browser, server, ...queue.shift())) passed += 1
+        } finally {
+          await server.close()
+        }
       })
     )
   } finally {

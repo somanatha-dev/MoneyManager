@@ -16,8 +16,12 @@ import { PlanForm } from '@/features/plan/PlanForm'
 import { ConfirmMe } from '@/features/profile/ConfirmMe'
 import { CreateAccount } from '@/features/profile/CreateAccount'
 import { EditMe } from '@/features/profile/EditMe'
+import { History } from '@/features/profile/History'
 import { PasswordForm } from '@/features/profile/PasswordForm'
+import { PersonDetails } from '@/features/profile/PersonDetails'
+import { PersonPassword } from '@/features/profile/PersonPassword'
 import { PersonSheet } from '@/features/profile/PersonSheet'
+import { RemovePerson } from '@/features/profile/RemovePerson'
 import { SignOut } from '@/features/profile/SignOut'
 import { AllowanceDetail, CashDetail, DayList, DebtDetail, EntryList, PriorityDetail } from '@/features/reports/details'
 import { Backup } from '@/features/settings/Backup'
@@ -31,6 +35,7 @@ import type { AnySheet, SheetKind, SheetOf } from '@/state/sheets'
 /** What each kind of sheet shows. */
 const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNode } = {
   addBill: (options) => <AddBill {...options} />,
+  assist: (sheet, { assist }) => assist?.sheet(sheet),
   backup: () => <Backup />,
   begin: () => <Start />,
   bill: (sheet) => <BillSheet sheet={sheet} />,
@@ -50,6 +55,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   editBill: (sheet) => <BillSheet sheet={sheet} />,
   entry: (options) => <Entry {...options} />,
   filters: () => <Filters />,
+  history: (options) => <History {...options} />,
   invite: () => <CreateAccount />,
   list: ({ kind, ...options }) => <EntryList {...options} />,
   loan: (options) => <Loan {...options} />,
@@ -59,9 +65,11 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   password: () => <PasswordForm />,
   payment: (sheet) => <BillSheet sheet={sheet} />,
   person: (options) => <PersonSheet {...options} />,
-  preview: (options, { assist }) => assist?.sheet(options),
+  personDetails: (options) => <PersonDetails {...options} />,
+  personPassword: (options) => <PersonPassword {...options} />,
   priority: (options) => <PriorityDetail {...options} />,
   reminder: () => <Reminder />,
+  removePerson: (options) => <RemovePerson {...options} />,
   resume: (sheet) => <BillSheet sheet={sheet} />,
   reveal: (options) => <ShowAmounts {...options} />,
   review: (options) => <Review {...options} />,

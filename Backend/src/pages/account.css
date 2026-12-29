@@ -101,6 +101,9 @@ h1 {
   background: #fff;
   animation: rise 0.45s cubic-bezier(0.2, 0.9, 0.25, 1);
 }
+[hidden] {
+  display: none !important;
+}
 form {
   display: grid;
   gap: 16px;
@@ -138,6 +141,21 @@ input::placeholder {
 input:focus-visible {
   outline: 0;
   box-shadow: inset 0 0 0 2px var(--accent);
+}
+input.code {
+  min-height: 68px;
+  padding: 0 0 0 0.42em;
+  font:
+    600 30px/1 Display,
+    'Segoe UI',
+    system-ui,
+    sans-serif;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.42em;
+  text-align: center;
+}
+input.code::placeholder {
+  opacity: 0.28;
 }
 input[aria-invalid] {
   box-shadow: inset 0 0 0 2px var(--danger);
@@ -182,14 +200,14 @@ button {
 .submit:disabled {
   opacity: 0.6;
 }
-#result {
+.result {
   color: var(--danger);
   font-weight: 500;
 }
-#result[data-good] {
+.result[data-good] {
   color: var(--good);
 }
-#result:empty {
+.result:empty {
   display: none;
 }
 .more {
@@ -200,8 +218,11 @@ button {
   color: var(--muted);
   text-align: center;
 }
+.more p {
+  font-size: 14.5px;
+}
 .more a,
-summary {
+.again {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -212,8 +233,14 @@ summary {
   font-weight: 600;
   text-decoration: none;
 }
-summary::-webkit-details-marker {
-  display: none;
+.again {
+  background: none;
+}
+.again:disabled {
+  color: var(--muted);
+  cursor: default;
+  font-variant-numeric: tabular-nums;
+  font-weight: 500;
 }
 
 @media (min-width: 760px) {

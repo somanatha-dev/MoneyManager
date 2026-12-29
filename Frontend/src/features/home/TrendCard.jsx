@@ -58,7 +58,11 @@ export function TrendCard() {
   const views = {
     Pace: [...paceStory({ ...app, hidden: prefs.hidden }), <Pace key="chart" />],
     Priority: ['How much you needed', 'Everything you spent this month.', <NeedsSplit key="chart" data={data} />],
-    'Money flow': [fmt(data.cash) + ' is still yours', 'After everything that came in and went out.', <FlowSummary key="chart" data={data} />],
+    'Money flow': [
+      fmt(data.cash) + ' is still yours',
+      'After everything that came in and went out.',
+      <FlowSummary key="chart" data={data} />,
+    ],
   }
   const [title, text, chart] = views[prefs.chart] || views.Pace
   return (
@@ -70,7 +74,7 @@ export function TrendCard() {
       </CardHead>
       <p className="sub">{text}</p>
       <div className="trend-chart">{chart}</div>
-      {assist?.home || <Insight />}
+      {assist.home(<Insight />)}
     </section>
   )
 }

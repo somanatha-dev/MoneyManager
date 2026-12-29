@@ -1,4 +1,6 @@
-const { check, send, revision, conflict } = require('../middlewares/access')
+const express = require('express')
+const { rateLimit } = require('express-rate-limit')
+const { check, fail, send, revision, conflict } = require('../middlewares/access')
 const { validateLedger } = require('../services/validation')
 const { profile } = require('../services/identity')
 const { rules, startLedger } = require('../services/money')
@@ -6,7 +8,7 @@ const { byRule, commit, read, restore, stage, start, undo } = require('../db/led
 const { summary } = require('../../../Frontend/src/domain/model.js')
 const { migrateLedger } = require('../../../Frontend/src/domain/storage.js')
 
-module.exports = function ledger(r, s) {
+module.exports = function ledger(r, s, p) {
   // ---- Reading
 
   /** What is new since the mark a device sends, or all of it. Most of the time that is nothing. */
@@ -62,13 +64,22 @@ module.exports = function ledger(r, s) {
 
   // ---- Restoring a backup
 
-  r.post('/imports/validate', async (req) => {
-    check(
-      Date.now() - req.session.created.getTime() < 900000,
-      'Sign in again before restoring a backup.',
-      403,
-      'REAUTH'
-    )
+  // Checking a backup is the most work anyone can ask for.
+  const seldom = rateLimit({
+    windowMs: 15 * 60000,
+    limit: 20,
+    standardHeaders: false,
+    legacyHeaders: false,
+    keyGenerator: (req) => String(req.me._id),
+    handler: () => fail(429, 'RATE_LIMIT', 'Wait before trying again.'),
+  })
+  function recent(req, res, next) {
+    check(p.isRecent(req), 'Sign in again before restoring a backup.', 403, 'REAUTH')
+    next()
+  }
+  // Room for a backup of the largest ledger.
+  const large = express.json({ limit: '40mb' })
+  r.post('/imports/validate', recent, seldom, large, async (req) => {
     if (revision(req) !== (req.ledger?.revision ?? 0)) conflict()
     const input = req.body?.ledger ?? req.body
     check(input && (input.version == null || [1, 2].includes(input.version)), 'Unsupported backup version.')

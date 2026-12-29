@@ -1,4 +1,3 @@
-import { billCommand, occurrenceCommand, reviseBillCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Dialog } from '../../components/Dialog.jsx'
@@ -6,6 +5,7 @@ import { Segments } from '../../components/controls.jsx'
 import { AmountInput, Field, FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { amend, cadence, retire, slot, successor, validDate } from '../../domain/bills.js'
+import { billCommand, occurrenceCommand, reviseBillCommand } from '../../domain/commands.js'
 import { parseAmount, toInput } from '../../domain/model.js'
 import { BillHead, DayStepper, MoreOptions, RepeatField } from './parts.jsx'
 
@@ -26,7 +26,7 @@ export function EditBill({ b, item, back }) {
   }
   const all = scope === scopes[1]
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
     const amount = parseAmount(value)
     if (value ? !amount : !b.variable && !refill) return setMessage('Enter a positive amount.')
@@ -55,7 +55,7 @@ export function EditBill({ b, item, back }) {
       next = successor(db, b, today, clean, item?.original)
       command = reviseBillCommand(b, { ...clean, id: next.bills.at(-1).id }, item?.original)
     }
-    if (await save(next, draft.name.trim() + ' updated.', command)) close()
+    if (save(next, draft.name.trim() + ' updated.', command)) close()
   }
 
   return (
@@ -99,7 +99,10 @@ export function EditBill({ b, item, back }) {
               <button
                 type="button"
                 className="btn danger"
-                onClick={async () => await save(retire(db, b, today, 'ended'), b.name + ' stopped.', billCommand(b, 'end')) && close(back ? 99 : 1)}
+                onClick={() =>
+                  save(retire(db, b, today, 'ended'), b.name + ' stopped.', billCommand(b, 'end')) &&
+                  close(back ? 99 : 1)
+                }
               >
                 Stop it
               </button>
@@ -128,14 +131,14 @@ export function ResumeBill({ b, back }) {
     return today
   })
   const [message, setMessage] = useState('')
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
     if (!refill && (day < today || (b.end && day > b.end))) return setMessage('Choose a day inside the schedule.')
     const kept = !refill && b.start && Number(day.slice(-2)) === Number(slot({ ...b, start: b.start }, 0)?.slice(-2))
     const patch = { start: refill ? '' : day, anchor: kept ? b.anchor || Number(b.start.slice(-2)) : null }
     const next = successor(db, b, today, patch)
     const command = billCommand(b, 'resume', { id: next.bills.at(-1).id, ...patch })
-    if (await save(next, b.name + ' is back on.', command)) close(back ? 99 : 1)
+    if (save(next, b.name + ' is back on.', command)) close(back ? 99 : 1)
   }
   return (
     <Dialog

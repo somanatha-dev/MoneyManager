@@ -43,7 +43,9 @@ export function NeedsSplit({ data, range }: Props) {
                 {key}
               </Text>
             </View>
-            <Text style={display(19, -0.02, 1.3)}>{fmt(value)}</Text>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={display(19, -0.02, 1.3)}>
+              {fmt(value)}
+            </Text>
           </Press>
         ))}
       </View>
@@ -76,7 +78,7 @@ export function FlowSummary({ data, range }: Props) {
 
 const styles = StyleSheet.create({
   legend: { flexDirection: 'row', justifyContent: 'space-between', gap: 8, marginTop: 8, marginBottom: 4 },
-  item: { minHeight: 48 },
+  item: { flexShrink: 1, minHeight: 48 },
   last: { alignItems: 'flex-end' },
   name: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   row: { minHeight: 48, paddingVertical: 4 },

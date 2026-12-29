@@ -47,7 +47,10 @@ test('every token used by the shared layout is defined', () => {
   // These are set on the element by a component, such as a chart height or a position.
   const inline = new Set([...code.matchAll(/'(--[\w-]+)'/g)].map(([, name]) => name))
   const missing = [...css.matchAll(/var\((--[\w-]+)\)/g)].map(([, name]) => name)
-  assert.deepEqual([...new Set(missing)].filter((name) => !known.has(name) && !inline.has(name)), [])
+  assert.deepEqual(
+    [...new Set(missing)].filter((name) => !known.has(name) && !inline.has(name)),
+    []
+  )
 })
 
 test('layout files stay theme-neutral', () => {

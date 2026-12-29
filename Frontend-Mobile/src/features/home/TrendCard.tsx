@@ -71,7 +71,7 @@ export function TrendCard() {
           <Pace />
         )}
       </View>
-      {assist?.home || <Leak />}
+      {assist ? assist.home(<Leak />) : <Leak />}
     </Card>
   )
 }

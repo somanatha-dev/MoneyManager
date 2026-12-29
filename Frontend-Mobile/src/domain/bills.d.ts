@@ -3,7 +3,6 @@ import type { Bill, BillChange, BillItem, LedgerData, Row } from '@/types'
 export const templates: string[]
 export const billIcons: string[]
 export function rule(template?: number): Bill
-export const demoBills: () => Bill[]
 export const cadence: (interval: number | null) => string
 export function relative(day: string, today: string): string
 export function validDate(day: unknown): boolean

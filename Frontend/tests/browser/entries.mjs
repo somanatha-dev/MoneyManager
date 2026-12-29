@@ -1,6 +1,6 @@
 // Adding, editing and reading everyday entries.
 import assert from 'node:assert/strict'
-import { demo, desktop, run } from './harness.mjs'
+import { book, desktop, run } from './harness.mjs'
 
 const rows = (db, amount) => db.rows.filter((row) => row.amount === amount)
 
@@ -32,7 +32,7 @@ run({
       await tap('5')
       await tap('0')
       await what().fill('toys')
-      await sheet().getByText('New, icon picked for you').waitFor()
+      await sheet().getByText('New category', { exact: true }).waitFor()
       await tap('Use Toys')
       assert.match(await sheet().locator('.token').innerText(), /Toys/)
       await p.locator('.key.save').click()
@@ -76,11 +76,14 @@ run({
     async run({ p, click, sheet, load }) {
       await click('Add an entry')
       const shown = await sheet().locator('.top-categories button').allInnerTexts()
-      const db = (await load()) || demo()
+      const db = await load()
       const count = (cat) => db.rows.filter((row) => row.type === 'expense' && row.cat === cat.id).length
       const counts = shown.map((name) => count(db.cats.find((cat) => cat.name === name.trim())))
       assert.equal(shown.length, 5)
-      assert.deepEqual(counts, [...counts].sort((a, b) => b - a))
+      assert.deepEqual(
+        counts,
+        [...counts].sort((a, b) => b - a)
+      )
       await p.keyboard.press('Alt+2')
       assert.equal((await sheet().locator('.token').innerText()).trim(), shown[1].trim())
     },
@@ -94,24 +97,26 @@ run({
       await sheet().getByLabel('Amount', { exact: true }).fill('50')
       await p.locator('.key.save').click()
       await sheet().getByText('Say what it was for.').waitFor({ state: 'attached' })
-      assert.equal(await load(), null)
+      assert.equal((await load()).rows.length, book().rows.length)
     },
   },
 
   // The warning has to be on screen, not behind the keypad.
   'same-again-on-a-phone': {
     async run({ p, click, tap, sheet, load }) {
-      const twin = demo().rows.find((row) => row.type === 'expense' && row.date === '2026-12-27')
-      const { name } = demo().cats.find((cat) => cat.id === twin.cat)
+      const twin = book().rows.find((row) => row.type === 'expense' && row.date === '2026-12-27')
+      const { name } = book().cats.find((cat) => cat.id === twin.cat)
       await click('Add an entry')
-      await sheet().getByLabel('Amount', { exact: true }).fill(String(twin.amount / 100))
+      await sheet()
+        .getByLabel('Amount', { exact: true })
+        .fill(String(twin.amount / 100))
       await click(name, sheet().locator('.top-categories'))
       await p.locator('.key.save').click()
       const warning = sheet().getByText('The same amount is already here')
       await warning.waitFor()
       const [box, keypad] = await Promise.all([warning.boundingBox(), sheet().locator('.keypad').boundingBox()])
       assert.ok(box.y + box.height <= keypad.y, 'the warning is above the keypad')
-      assert.equal(await load(), null)
+      assert.equal((await load()).rows.length, book().rows.length)
       await tap('Delete')
       await warning.waitFor({ state: 'hidden' })
     },
@@ -185,11 +190,13 @@ run({
   },
 
   'day-check': {
-    store: { demo: (() => ({ ...demo(), reviewed: {} }))() },
+    ledger: { ...book(), reviewed: {} },
     async run({ p, go, sheet, click, tap, closed, load }) {
       await go('Activity')
       await p.locator('.calendar .day').nth(3).click()
-      await sheet().getByText(/Is anything missing|Did you spend/).waitFor()
+      await sheet()
+        .getByText(/Is anything missing|Did you spend/)
+        .waitFor()
       await tap(/That’s everything|Nothing spent/)
       await closed()
       assert.equal((await load()).reviewed['2026-12-04'], true)
@@ -237,7 +244,7 @@ run({
       })
       await p.locator('.key.save').click()
       await sheet().getByText('Could not save').waitFor()
-      assert.equal(await load(), null)
+      assert.equal(rows(await load(), 50000).length, 0)
       await p.evaluate(() => (Storage.prototype.setItem = window.write))
       await p.locator('.key.save').click()
       await p.locator('dialog[open]').waitFor({ state: 'hidden' })
@@ -245,23 +252,62 @@ run({
     },
   },
 
-  'damaged-copy': {
-    store: { demo: { oops: 1 } },
-    async run({ p, click, see, sheet, load }) {
-      await see('original copy is protected')
+  // A change is on screen at once, waits in the browser, and is in the database exactly once afterwards.
+  'without-a-connection': {
+    async run({ p, context, click, sheet, see, gone, closed, load }) {
+      const add = async (amount) => {
+        await click('Add an entry')
+        await sheet().getByLabel('Amount', { exact: true }).fill(amount)
+        await sheet().locator('.top-categories button').first().click()
+        await p.locator('.key.save').click()
+        await closed()
+      }
+      await context.setOffline(true)
+      await add('71')
+      await add('72')
+      await see('₹72')
+      await see('Not connected.')
+      await context.setOffline(false)
+      const db = await load()
+      assert.deepEqual([rows(db, 7100).length, rows(db, 7200).length], [1, 1])
+      await gone('Not connected.')
+      await p.reload()
+      await p.locator('main').waitFor()
+      assert.equal((await load()).rows.length, book().rows.length + 2)
+    },
+  },
+
+  // Saving does not wait for the server, and a page that was open before is there at once.
+  'nothing-waits': {
+    async run({ p, click, go, sheet, closed, load }) {
+      let release
+      const held = new Promise((done) => (release = done))
+      await p.route('**/api/v1/entries', async (route) => {
+        await held
+        await route.continue()
+      })
       await click('Add an entry')
-      await sheet().getByLabel('Amount', { exact: true }).fill('500')
+      await sheet().getByLabel('Amount', { exact: true }).fill('73')
       await sheet().locator('.top-categories button').first().click()
       await p.locator('.key.save').click()
-      await p.waitForTimeout(150)
-      assert.deepEqual(await load(), { oops: 1 })
+      await closed()
+      await go('Activity')
+      await p.locator('.activity-list').getByText('₹73').first().waitFor()
+      release()
+      assert.equal(rows(await load(), 7300).length, 1)
+      const asked = []
+      p.on('request', (request) => request.url().includes('/api/') && asked.push(request.url()))
+      for (const name of ['Plan', 'Reports', 'Home', 'Activity']) {
+        await go(name)
+        assert.equal(await p.locator('.app').getAttribute('data-page'), name)
+      }
+      assert.deepEqual(asked, [])
     },
   },
 
   'two-tabs': {
     async run({ p, context, click, sheet, load }) {
       const second = await context.newPage()
-      await second.addInitScript(() => sessionStorage.setItem('seeded', 'yes'))
       await second.goto(p.url())
       await second.getByRole('button', { name: 'Add an entry' }).filter({ visible: true }).click()
       const add = async (page, amount) => {
@@ -272,11 +318,11 @@ run({
       await click('Add an entry')
       await add(p, '71')
       await sheet().waitFor({ state: 'hidden' })
+      await load()
+      // The second tab does not know about it yet. Its entry goes after the other one.
       await add(second, '72')
-      await second.getByText('changed in another tab').first().waitFor()
-      assert.equal(rows(await load(), 7200).length, 0)
-      await second.locator('.key.save').click()
       await second.locator('dialog[open]').waitFor({ state: 'hidden' })
+      await second.waitForFunction(() => !Object.keys(sessionStorage).some((name) => name.includes('waiting')))
       const db = await load()
       assert.deepEqual([rows(db, 7100).length, rows(db, 7200).length], [1, 1])
     },

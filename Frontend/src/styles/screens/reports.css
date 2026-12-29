@@ -171,10 +171,19 @@
     --chart-height: 220px;
     grid-column: 1 / -1;
   }
+  .ai-insights {
+    grid-column: 1 / -1;
+  }
+  .ai-insights ul {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    column-gap: 36px;
+  }
 }
 @media (min-width: 1200px) {
   .main.reports {
     grid-template-columns: repeat(12, minmax(0, 1fr));
+    /* The card with insights has a row of its own. What follows it fills the row above. */
+    grid-auto-flow: dense;
   }
   .report-spending {
     --chart-height: 236px;

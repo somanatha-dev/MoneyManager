@@ -1,5 +1,7 @@
 import type { Category, LedgerData, RankedCategory } from '@/types'
 
+/** Every icon a category can have, with what it stands for. */
+export const pictures: Record<string, string>
 export const guessIcon: (name: string) => string
 export function categoryLook(cat?: Category | null): { icon: string; tint: string }
 export function iconChoices(name: string, current?: string | null, count?: number): string[]

@@ -173,7 +173,7 @@ export function Payday({ day, title, text, amount }: { day: string; title: strin
   )
 }
 
-type TileTone = 'plain' | 'accent' | 'bill' | 'good' | 'warn' | (string & {})
+export type TileTone = 'plain' | 'accent' | 'bill' | 'good' | 'warn' | (string & {})
 
 /** The rounded square behind an icon. `tone` is a state, or `tint-` and a category colour. */
 export function Tile({
@@ -292,11 +292,12 @@ export function RowItem({
   )
 }
 
-export function Tag({ children, tone, icon }: { children: string; tone?: 'good'; icon?: string }) {
+export function Tag({ children, tone, icon }: { children: string; tone?: 'good' | 'accent'; icon?: string }) {
   const c = useColors()
-  const ink = tone === 'good' ? c.good : c.muted
+  const [background, ink] =
+    tone === 'good' ? [c.goodSoft, c.good] : tone === 'accent' ? [c.accentSoft, c.accentText] : [c.raised, c.muted]
   return (
-    <View style={[shapes.tag, { backgroundColor: tone === 'good' ? c.goodSoft : c.raised }]}>
+    <View style={[shapes.tag, { backgroundColor: background }]}>
       {icon && <Icon name={icon} size={15} weight={2} color={ink} />}
       <Text kind="small" style={{ color: ink, fontFamily: fonts.strong }}>
         {children}
@@ -309,11 +310,14 @@ export function Tag({ children, tone, icon }: { children: string; tone?: 'good';
 export function Pair({
   name,
   value,
+  below,
   onPress,
   total,
 }: {
   name: string
   value: string
+  /** How the value was worked out. */
+  below?: ReactNode
   onPress?: () => void
   total?: boolean
 }) {
@@ -321,9 +325,10 @@ export function Pair({
   const shape = [shapes.pair, total && { marginTop: 4, borderTopWidth: 2, borderColor: c.ink }]
   const content = (
     <>
-      <Text style={[shapes.fill, { color: total ? c.ink : c.muted }, total && { fontFamily: fonts.strong }]}>
-        {name}
-      </Text>
+      <View style={shapes.fill}>
+        <Text style={[{ color: total ? c.ink : c.muted }, total && { fontFamily: fonts.strong }]}>{name}</Text>
+        {below}
+      </View>
       <Text kind="amount">{value}</Text>
       {onPress && <Icon name="right" size={17} />}
     </>

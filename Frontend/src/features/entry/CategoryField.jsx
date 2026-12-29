@@ -1,8 +1,9 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { IconButton } from '../../components/controls.jsx'
 import { CategoryTile } from '../../components/entries.jsx'
 import { Icon } from '../../components/icons.jsx'
+import { entryCount } from '../../components/words.js'
 import {
   categoryLook,
   exactCategory,
@@ -12,8 +13,6 @@ import {
   rankCategories,
 } from '../../domain/categories.js'
 import { uid } from '../../domain/model.js'
-
-const entryCount = (n) => (n === 1 ? '1 entry' : `${n} entries`)
 
 function Choice({ cat, text, action, choose, icon }) {
   return (
@@ -28,42 +27,42 @@ function Choice({ cat, text, action, choose, icon }) {
   )
 }
 
-// A name that is not used yet. The icon follows the name and can be swapped.
+// A name that is not used yet. The icon follows the name. AI or the person can choose another one.
 function NewCategory({ category, choose }) {
-  const [picked, pick] = useState(null)
-  const [thinking, think] = useState(true)
-  useEffect(() => {
-    const timer = setTimeout(() => think(false), 450)
-    return () => clearTimeout(timer)
-  }, [])
-  const icon = picked || category.icon
+  const { assist } = useApp()
+  const [picked, setPicked] = useState({})
+  const { name } = category
+  // Another name needs another icon.
+  const mine = picked.name === name ? picked : {}
+  const icon = mine.icon || category.icon
   return (
-    <div className="new-category" aria-busy={thinking}>
+    <div className="new-category">
       <div className="new-category-name">
-        <span className={'tile big tint-' + category.tint + (thinking ? ' thinking' : ' pop')} key={thinking + icon}>
-          <Icon name={thinking ? 'spark' : icon} size={33} weight={1.8} />
+        <span className={'tile big pop tint-' + category.tint} key={icon}>
+          <Icon name={icon} size={33} weight={1.8} />
         </span>
         <span className="row-text">
           <strong>{category.name}</strong>
-          <small role="status">
-            <Icon name="spark" size={16} />
-            {thinking ? 'Picking an icon' : picked ? 'New, with your icon' : 'New, icon picked for you'}
-          </small>
+          <small>New category</small>
         </span>
       </div>
+      {assist.icon({
+        ...{ name, shown: icon, byItself: !mine.byHand },
+        choose: (icon) => setPicked({ name, icon }),
+      })}
       <div className="between">
         <span className="sub">Or use</span>
-        {iconChoices(category.name, category.icon)
-          .filter((name) => name !== icon)
+        {iconChoices(name, category.icon)
+          .filter((choice) => choice !== icon)
           .slice(0, 5)
-          .map((name) => (
+          .map((choice) => (
             <IconButton
               className="swap"
-              key={name}
-              icon={name}
-              label={'Use the ' + name + ' icon'}
+              key={choice}
+              icon={choice}
+              label={'Use the ' + choice + ' icon'}
               size={20}
-              onClick={() => pick(name)}
+              onClick={() => setPicked({ name, icon: choice, byHand: true })}
             />
           ))}
       </div>
@@ -75,7 +74,7 @@ function NewCategory({ category, choose }) {
 }
 
 function Suggestions({ text, id, choose }) {
-  const { db } = useApp()
+  const { assist, db } = useApp()
   if (!text.trim())
     return (
       <>
@@ -86,18 +85,42 @@ function Suggestions({ text, id, choose }) {
       </>
     )
   const exact = exactCategory(db, text)
-  const found = exact ? [{ ...exact, count: rankCategories(db).find((cat) => cat.id === exact.id).count }] : matchCategories(db, text)
+  const found = exact
+    ? [{ ...exact, count: rankCategories(db).find((cat) => cat.id === exact.id).count }]
+    : matchCategories(db, text)
   const fresh = newCategory(db, id, text)
-  if (!found.length) return <NewCategory key={fresh.icon + fresh.id} category={fresh} choose={choose} />
+  const guess = assist.guess({ text, found, choose: (cat) => choose(cat, text) })
+  if (!found.length)
+    return (
+      <>
+        {guess}
+        <NewCategory key={fresh.icon + fresh.id} category={fresh} choose={choose} />
+        <p className="sub" id="or-add">
+          Or add it to
+        </p>
+        <div className="chips" role="group" aria-labelledby="or-add">
+          {rankCategories(db)
+            .slice(0, 5)
+            .map((cat) => (
+              <button type="button" className="chip" key={cat.id} onClick={() => choose(cat, text)}>
+                {cat.name}
+              </button>
+            ))}
+        </div>
+      </>
+    )
+  // Several words say more than the category does, so they stay as the note.
+  const words = /\S\s+\S/.test(text.trim()) ? text : ''
   return (
     <>
+      {guess}
       {found.map((cat) => (
         <Choice
           key={cat.id}
           cat={cat}
           text={`You already have this. ${entryCount(cat.count)}`}
           action="Use it"
-          choose={choose}
+          choose={() => choose(cat, exact ? '' : words)}
         />
       ))}
       {!exact && <Choice cat={fresh} text="Keep it separate, with its own icon" action="New" choose={choose} />}
@@ -113,9 +136,11 @@ export function CategoryField({ category, note, choose, clear, setNote, typing, 
   const input = useRef(null)
   const look = category && categoryLook(category)
 
-  function accept(cat) {
+  /** `kept` are the typed words that become the note. */
+  function accept(cat, kept = '') {
     // Only the stored fields travel on. Counts are worked out when they are needed.
     choose(db.cats.find((item) => item.id === cat.id) || cat)
+    if (kept.trim()) setNote(kept.trim())
     setText('')
     setTyping(false)
     renew(uid())

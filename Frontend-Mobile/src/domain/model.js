@@ -28,11 +28,27 @@ export const days = (m) => Number(lastDay(m).slice(-2))
 export const dayOf = (m, n) => m + '-' + pad(Math.min(n, days(m)))
 export const earlier = (x, y) => (x < y ? x : y)
 export const weekStart = (d) => shift(d, -(new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7)
-export const label = (date, opts = { day: 'numeric', month: 'short' }) =>
-  new Date((date.length === 7 ? date + '-01' : date) + 'T00:00:00Z').toLocaleDateString('en-GB', {
-    ...opts,
-    timeZone: 'UTC',
-  })
+
+// Dates and amounts are written out here instead of asking the system. A page has hundreds of them, and a phone
+// takes far longer to set up its own formats than to draw the page.
+const weekdays = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday']
+const months = [
+  ...['January', 'February', 'March', 'April', 'May', 'June'],
+  ...['July', 'August', 'September', 'October', 'November', 'December'],
+]
+const shortMonth = (name) => (name === 'September' ? 'Sept' : name.slice(0, 3))
+/** A date or month in words, such as "Sun 27 Dec". `opts` names its parts the way the system does. */
+export function label(date, { weekday, day, month, year } = { day: 'numeric', month: 'short' }) {
+  const [y, m, d = 1] = date.split('-').map(Number)
+  const name = weekday && weekdays[new Date(Date.UTC(y, m - 1, d)).getUTCDay()]
+  const parts = [
+    name && (weekday === 'long' ? name : name.slice(0, 3)) + (day && year ? ',' : ''),
+    day && d,
+    month && (month === 'long' ? months[m - 1] : shortMonth(months[m - 1])),
+    year && y,
+  ]
+  return parts.filter(Boolean).join(' ')
+}
 export function twelve(time) {
   const [h, m] = time.split(':')
   return (+h % 12 || 12) + ':' + m + (h >= 12 ? ' pm' : ' am')
@@ -43,25 +59,25 @@ export function parseAmount(raw) {
   const [i, f = ''] = String(raw).split('.')
   return Number(i) * 100 + Number(f.padEnd(2, '0'))
 }
+/** Rupees the way India groups them: ₹12,34,567. Paise only show when there are any. */
 export function money(a) {
-  return (
-    (a < 0 ? '−' : '') +
-    '₹' +
-    (Math.abs(a) / 100).toLocaleString('en-IN', {
-      minimumFractionDigits: a % 100 ? 2 : 0,
-      maximumFractionDigits: 2,
-    })
-  )
+  const paise = Math.round(Math.abs(a))
+  const rupees = String(Math.floor(paise / 100))
+  const grouped =
+    rupees.slice(0, -3).replace(/\B(?=(\d\d)+$)/g, ',') + (rupees.length > 3 ? ',' : '') + rupees.slice(-3)
+  return (a < 0 ? '−' : '') + '₹' + grouped + (a % 100 ? '.' + pad(paise % 100) : '')
 }
 export const sum = (rows) => rows.reduce((s, t) => s + t.amount, 0)
 export const ofType = (rows, type) => rows.filter((t) => t.type === type)
 export const expenses = (rows) => ofType(rows, 'expense')
 export const inbound = (t) => ['salary', 'income', 'borrow'].includes(t.type)
 const net = (rows) => rows.reduce((s, t) => s + (inbound(t) ? 1 : -1) * t.amount, 0)
-export const newest = (a, b) => (b.date + b.time).localeCompare(a.date + a.time)
+/** The order of two dates. Written this way they sort as plain text, which is much faster than by a language. */
+export const byDate = (a, b) => (a < b ? -1 : a > b ? 1 : 0)
+export const newest = (a, b) => byDate(b.date, a.date) || byDate(b.time, a.time)
 export const during = (rows, from, to) => rows.filter((t) => t.date >= from && t.date <= to).sort(newest)
 export const effective = (series, month) =>
-  series.filter((p) => p.since <= month).sort((a, b) => b.since.localeCompare(a.since))[0] || {}
+  series.filter((p) => p.since <= month).sort((a, b) => byDate(b.since, a.since))[0] || {}
 export const upsert = (series, p) => [...series.filter((item) => item.since !== p.since), p]
 export const ratio = (a, b) => (b ? Math.round((a / b) * 1000) / 10 : 0)
 export function summary(db, from, to) {
@@ -100,12 +116,10 @@ export function validate(rows) {
       return 'Enter a positive amount with up to two decimal places.'
     if (t.type === 'salary') {
       const m = datePart(t.date)
-      if (salaries.has(m))
-        return 'Salary already recorded this month. Edit that entry or choose Other income.'
+      if (salaries.has(m)) return 'Salary already recorded this month. Edit that entry or choose Other income.'
       salaries.add(m)
     }
-    if (t.type === 'borrow' && t.due && t.due < t.date)
-      return 'The due date cannot come before borrowing.'
+    if (t.type === 'borrow' && t.due && t.due < t.date) return 'The due date cannot come before borrowing.'
     if (t.type === 'repay') {
       const loan = loans.get(t.loan)
       if (!loan) return 'Choose a loan. Remove its repayments before deleting the borrowing.'
@@ -139,9 +153,7 @@ export function changeEntry(db, record, remove = false) {
   return { ...db, start: !remove && record.date < db.start ? record.date : db.start, rows, reviewed }
 }
 export function outstanding(db, loan, except) {
-  return (
-    loan.amount - sum(db.rows.filter((r) => r.type === 'repay' && r.loan === loan.id && r.id !== except))
-  )
+  return loan.amount - sum(db.rows.filter((r) => r.type === 'repay' && r.loan === loan.id && r.id !== except))
 }
 export function periods(kind, anchor, custom, today) {
   const m = datePart(anchor)
@@ -195,99 +207,6 @@ export function fresh(start) {
     ].map(([id, name, level]) => ({ id, name, level, fixed: id === 'house' })),
   }
 }
-export const demoDate = '2026-12-27'
-export function sample() {
-  const db = fresh('2026-11-01')
-  const push = (type, day, v, note, props = {}, time = '12:00') =>
-    db.rows.push({
-      id: 's' + db.rows.length,
-      type,
-      date: '2026-12-' + pad(day),
-      time,
-      amount: v * 100,
-      note,
-      ...props,
-    })
-  push('borrow', 6, 3000, 'Aarav', { due: '2026-12-30' })
-  push('repay', 21, 2000, 'Partial repayment', { loan: 's0' })
-  push('salary', 1, 50000, 'Monthly salary')
-  push('invest', 3, 10000, 'Mutual fund SIP')
-  function add(cat, level, list) {
-    for (const [d, v, n, time] of list)
-      push('expense', d, v, n, { cat, level, fixed: cat === 'house' }, time)
-  }
-  add('house', 0, [[2, 8000, 'December rent']])
-  add('veg', 0, [
-    [5, 1200, 'Weekly market'],
-    [7, 650, 'Vegetables'],
-    [27, 550, 'Vegetables', '08:10'],
-  ])
-  add('fruit', 0, [
-    [21, 530, 'Fruit shop'],
-    [24, 470, 'Local market'],
-  ])
-  add('fruit', 1, [
-    [8, 360, 'Fruit box'],
-    [15, 240, 'Cut fruit'],
-  ])
-  add('car', 0, [[1, 600, 'Metro recharge']])
-  add('car', 1, [
-    [2, 230, 'Auto ride'],
-    [6, 250, 'Auto ride'],
-    [11, 180, 'Auto ride'],
-    [20, 960, 'Outstation bus'],
-    [27, 180, 'Auto ride', '18:35'],
-  ])
-  add('car', 2, [
-    [3, 440, 'Cab ride'],
-    [25, 690, 'Airport cab'],
-    [26, 670, 'Late-night cab'],
-  ])
-  add('food', 1, [
-    [10, 630, 'Lunch out'],
-    [12, 360, 'Dinner'],
-    [13, 780, 'Sunday brunch'],
-    [16, 800, 'Dinner out'],
-    [17, 330, 'Cafe'],
-    [18, 290, 'Lunch'],
-    [23, 290, 'Breakfast'],
-    [27, 120, 'Lunch', '13:10'],
-  ])
-  add('food', 2, [
-    [7, 400, 'Takeaway'],
-    [25, 650, 'Late dinner'],
-    [27, 150, 'Ice cream', '21:15'],
-  ])
-  db.rates = [{ since: '2026-11', salary: 5000000, payday: 1 }]
-  db.plans = [{ since: '2026-11', budget: 2500000, fixed: 800000 }]
-  for (let i = 1; i <= 27; i++) if (i !== 22) db.reviewed['2026-12-' + pad(i)] = true
-  // Prior month is fully allocated so the opening balance in the design is zero.
-  const prior = [
-    ['salary', 1, 50000, 'Monthly salary'],
-    ['expense', 2, 8000, 'Rent', 'house', 0],
-    ['expense', 6, 3200, 'Market', 'veg', 0],
-    ['expense', 11, 1400, 'Metro', 'car', 0],
-    ['expense', 13, 2500, 'Cafes', 'food', 1],
-    ['expense', 16, 2400, 'Meals', 'food', 1],
-    ['expense', 18, 1900, 'Cabs', 'car', 2],
-    ['expense', 25, 400, 'Takeaway', 'food', 2],
-    ['invest', 26, 30200, 'Fund transfer'],
-  ]
-  for (const [type, d, v, note, cat, level] of prior)
-    db.rows.push({
-      id: 'p' + d,
-      type,
-      date: '2026-11-' + pad(d),
-      time: '09:00',
-      amount: v * 100,
-      note,
-      cat,
-      level,
-      fixed: cat === 'house',
-    })
-  for (let d = 1; d <= 30; d++) db.reviewed['2026-11-' + pad(d)] = true
-  return db
-}
 
 export const mask = '••••'
 export function formatAmount(amount, hidden, positive = false) {
@@ -304,19 +223,18 @@ export function findMatches(rows, db, filters = {}, hidden = false) {
         (type && row.type !== type) ||
         (cat && row.cat !== cat) ||
         (level !== '' && String(row.level) !== String(level)) ||
+        (filters.cats && !filters.cats.includes(row.cat)) ||
+        (filters.fixed != null && !!row.fixed !== filters.fixed) ||
+        (filters.over != null && row.amount <= filters.over) ||
+        (filters.atLeast != null && row.amount < filters.atLeast) ||
+        (filters.under != null && row.amount >= filters.under) ||
+        (filters.atMost != null && row.amount > filters.atMost) ||
         (from && row.date < from) ||
         (to && row.date > to)
       )
         return false
       const category = db.cats.find((item) => item.id === row.cat)
-      const searchable = [
-        row.bill?.name,
-        row.note,
-        category?.name,
-        names[row.type],
-        row.date,
-        levels[row.level],
-      ]
+      const searchable = [row.bill?.name, row.note, category?.name, names[row.type], row.date, levels[row.level]]
       if (!hidden) searchable.push(row.amount / 100, money(row.amount))
       return searchable.join(' ').toLowerCase().replaceAll(',', '').includes(query)
     })

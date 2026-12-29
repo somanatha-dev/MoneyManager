@@ -25,6 +25,8 @@ export type Options = {
   token?: string | null
   /** How long to wait for an answer. */
   seconds?: number
+  /** Stops waiting early. */
+  signal?: AbortSignal
 }
 export type Answer<T> = { data: T; meta: { asOf: string } & Record<string, any> }
 
@@ -34,16 +36,22 @@ export const serverTime = () => Date.now() + behind
 
 /** Asks the server. Whatever goes wrong comes back as an ApiError with words for the person. */
 export async function request<T = any>(path: string, options: Options = {}): Promise<Answer<T>> {
-  const { method = 'GET', body, headers, token, seconds = 20 } = options
+  const { method = 'GET', body, headers, token, seconds = 20, signal } = options
   if (server === undefined) throw new ApiError('This version of the app was built without a server address.')
   const control = new AbortController()
-  const timer = setTimeout(() => control.abort(), seconds * 1000)
+  const stop = () => control.abort()
+  const timer = setTimeout(stop, seconds * 1000)
+  if (signal?.aborted) stop()
+  signal?.addEventListener('abort', stop)
   let response: Response
   let answer: any
+  let words = 'No connection. Check your internet and try again.'
   try {
     response = await fetch(server + '/api/v1' + path, {
       method,
       signal: control.signal,
+      // The key below says who is asking. A cookie that a host in between hands out would only confuse the server.
+      credentials: 'omit',
       headers: {
         'X-Client': 'native',
         ...(body ? { 'Content-Type': 'application/json' } : {}),
@@ -52,11 +60,14 @@ export async function request<T = any>(path: string, options: Options = {}): Pro
       },
       body: body ? JSON.stringify(body) : undefined,
     })
+    // Something answered, but not our server: it is starting, or being replaced by a new version.
+    if (response.status >= 500) words = 'MoneyManager is not answering right now. Try again in a minute.'
     answer = await response.json()
   } catch {
-    throw new ApiError('No connection. Check your internet and try again.')
+    throw new ApiError(words)
   } finally {
     clearTimeout(timer)
+    signal?.removeEventListener('abort', stop)
   }
   if (!response.ok) {
     const { message = 'Something went wrong. Try again.', code } = answer?.error ?? {}

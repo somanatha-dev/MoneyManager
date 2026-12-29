@@ -2,7 +2,7 @@ import test from 'node:test'
 import assert from 'node:assert/strict'
 import { allowance, dayIsOver, nextPayday } from '../src/domain/allowance.js'
 import { billCards, billIcon, payments, templateFor } from '../src/domain/billCards.js'
-import { amend, demoBills, recordBill, retire, rule, unpaid } from '../src/domain/bills.js'
+import { amend, recordBill, retire, rule, unpaid } from '../src/domain/bills.js'
 import {
   categoryLook,
   exactCategory,
@@ -13,8 +13,9 @@ import {
   rankCategories,
   withCategory,
 } from '../src/domain/categories.js'
-import { demoDate, fresh, sample as rawSample } from '../src/domain/model.js'
-import { createPerson, inviteLink, samplePeople, validEmail } from '../src/domain/people.js'
+import { fresh, label, money } from '../src/domain/model.js'
+import { validEmail } from '../src/domain/people.js'
+import { demoBills, demoDate, sample as rawSample } from './fixtures/ledger.js'
 
 const sample = () => ({ ...rawSample(), bills: demoBills() })
 
@@ -159,12 +160,33 @@ test('a bill name picks its template and icon', () => {
   assert.equal(billIcon({ ...rule(), name: 'Something' }), 'calendar')
 })
 
-test('an account needs an email, and its link holds no personal detail', () => {
+test('an account needs a whole email address', () => {
   assert.ok(validEmail(' a@b.co '))
   assert.ok(!validEmail('a@b') && !validEmail('name'))
-  const person = createPerson(samplePeople(), 'x1', { name: ' Test Person ', email: ' t@example.com ', role: 'Member' })
-  assert.equal(person.name, 'Test Person')
-  assert.equal(person.email, 't@example.com')
-  assert.equal(person.on, true)
-  assert.doesNotMatch(inviteLink(person), /test|person|example\.com.*@/i)
+})
+
+// They are written out by hand, because asking the system for each one made pages slow.
+test('dates and amounts look the way the system writes them', () => {
+  const styles = [
+    { day: 'numeric', month: 'short' },
+    { month: 'long' },
+    { month: 'long', year: 'numeric' },
+    { weekday: 'long' },
+    { weekday: 'short', day: 'numeric', month: 'short' },
+    { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' },
+  ]
+  const dates = ['2024-02-29', '2025-01-01', '2026-05-09', '2026-09-30', '2026-12-27']
+  for (const date of dates)
+    for (const style of styles) {
+      const written = new Date(date + 'T00:00:00Z').toLocaleDateString('en-GB', { ...style, timeZone: 'UTC' })
+      assert.equal(label(date, style), written)
+    }
+  assert.equal(label('2026-12-27'), '27 Dec')
+  assert.equal(label('2026-09', { month: 'short' }), 'Sept')
+  for (const paise of [0, 5, 50, 100, 99999, 100000, 12345678, 1000000000]) {
+    const minimumFractionDigits = paise % 100 ? 2 : 0
+    const written = '₹' + (paise / 100).toLocaleString('en-IN', { minimumFractionDigits, maximumFractionDigits: 2 })
+    assert.equal(money(paise), written)
+    if (paise) assert.equal(money(-paise), '−' + written)
+  }
 })

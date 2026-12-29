@@ -1,8 +1,9 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { demoDate as today, sample, changeEntry, summary, fresh } from '../src/domain/model.js'
-import { amend, demoBills, recordBill, retire, rule, slot, successor, unpaid } from '../src/domain/bills.js'
-import { isLedger, migrateLedger, migratePrefs } from '../src/domain/storage.js'
+import { changeEntry, summary, fresh } from '../src/domain/model.js'
+import { amend, recordBill, retire, rule, slot, successor, unpaid } from '../src/domain/bills.js'
+import { isLedger, isPreferences, migrateLedger } from '../src/domain/storage.js'
+import { demoBills, demoDate as today, sample } from './fixtures/ledger.js'
 
 const fixture = () => migrateLedger({ ...sample(), bills: demoBills() })
 const fields = { date: today, time: '16:44', level: 0, amount: 79900 }
@@ -11,19 +12,25 @@ const totals = (db) => {
   return [d.expense, d.left, d.cash, d.everyday, d.debt, d.dailyLimit].map((x) => x / 100)
 }
 
-test('v1 migration round trips both ledgers and preserves all preferences, reviews and categories', () => {
+test('v1 migration round trips both ledgers and preserves reviews and categories', () => {
   for (const db of [sample(), fresh(today)]) {
     const original = structuredClone(db)
     const next = migrateLedger(db)
-    assert.deepEqual(next, { ...original, bills: [], version: 2 })
+    assert.deepEqual(next, { ...original, bills: [], goals: [], hints: [], version: 2 })
     assert.deepEqual(next, migrateLedger(next))
     assert.ok(isLedger(next))
     assert.deepEqual(totals(next), totals(original))
     assert.equal(isLedger({ ...next, bills: [{ id: 'bad' }] }), false)
     assert.equal(isLedger({ ...next, version: 3 }), false)
+    assert.equal(isLedger({ ...next, goals: [{ id: 'bad' }] }), false)
+    assert.equal(isLedger({ ...next, hints: [{ id: 'bad' }] }), false)
   }
-  const p = { theme: 'dark', hidden: true, showDay: false }
-  assert.deepEqual(migratePrefs(migratePrefs(p)), { ...p, version: 2 })
+})
+test('what a browser remembers is only used when it makes sense', () => {
+  assert.ok(isPreferences({ theme: 'dark', hidden: true, version: 2 }))
+  assert.ok(isPreferences({}))
+  for (const wrong of [null, [], { theme: 'pink' }, { hidden: 'yes' }, { chart: 'Pie' }, { version: 3 }])
+    assert.equal(!!isPreferences(wrong), false)
 })
 test('month anchors recover after short months and leap years', () => {
   for (const day of [29, 30, 31]) {
@@ -132,8 +139,7 @@ test('editing a future series preserves early paid history, deletion reopens jus
   const edited = successor(paid, b, today, { amount: 85000 }, b.start)
   assert.equal(unpaid(edited, today).filter((t) => t.due === '2027-01-29').length, 0)
   assert.equal(
-    unpaid(changeEntry(edited, paid.rows.at(-1), true), today).filter((t) => t.due === '2027-01-29')
-      .length,
+    unpaid(changeEntry(edited, paid.rows.at(-1), true), today).filter((t) => t.due === '2027-01-29').length,
     1
   )
 })

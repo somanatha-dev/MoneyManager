@@ -19,10 +19,17 @@
 }
 .page > *,
 .page-column > * {
-  animation: rise 0.42s var(--ease) both;
+  animation: rise 0.28s var(--ease) both;
 }
 .page-column {
   display: contents;
+}
+/* A page that was open before is simply there again. Its cards and charts arrive only the first time. */
+.page[data-seen] > *,
+.page[data-seen] > .page-column > *,
+.page[data-seen]
+  :is(.bars i, .history-bars i, .category-bar > span:last-child, .change-bar i, .dial-spoke, .ring line) {
+  animation: none;
 }
 
 .page-head {
@@ -250,14 +257,14 @@
   }
   .rail {
     position: sticky;
-    top: calc(var(--band) + 16px);
+    top: 16px;
     display: flex;
     flex: none;
     flex-direction: column;
     align-items: center;
     justify-content: space-between;
     width: 88px;
-    height: calc(100dvh - var(--band) - 32px);
+    height: calc(100dvh - 32px);
     min-height: 560px;
     padding: 6px 0;
   }

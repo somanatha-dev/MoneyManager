@@ -16,7 +16,7 @@ import { useLayout } from '@/theme/useLayout'
 export function ToastHost() {
   const toast = use(ToastContext)
   const { sheets } = useSheets()
-  const { setToast, save, prefs } = useApp()
+  const { setToast, prefs } = useApp()
   const { insets, wide } = useLayout()
   const c = useColors()
   const shown = toast && !sheets.length ? toast : null
@@ -25,7 +25,7 @@ export function ToastHost() {
     if (message) feel[problem ? 'problem' : 'saved']()
   }, [message, problem])
   if (!shown) return null
-  const undo = shown.previous ? () => save(shown.previous!, 'Change undone.', null) : shown.undo
+  const { undo } = shown
   return (
     <View
       pointerEvents="box-none"

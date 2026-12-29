@@ -38,7 +38,7 @@ export type EntryForm = ReturnType<typeof useEntry>
 
 /** Everything the Add and Edit forms know: the draft, what is missing, and how it is saved. */
 export function useEntry(sheet: SheetOptions['entry']) {
-  const { db, date, today, time: clockTime, demo, fmt, close, save, prefs } = useApp()
+  const { db, date, today, time: clockTime, fmt, close, save, prefs } = useApp()
   const record = db.rows.find((row) => row.id === sheet.id)
   const editing = !!record && !sheet.copy
   const firstType = record?.type || (sheet.type as EntryType) || 'expense'
@@ -108,7 +108,7 @@ export function useEntry(sheet: SheetOptions['entry']) {
 
   function check({ type, value, day, time, category, note, loan }: Draft): Problem | null {
     if (!parseAmount(value)) return { field: 'amount', text: 'Enter a positive amount with up to two decimal places.' }
-    if (!day || day > today || !time || (!demo && day === today && time > clockTime))
+    if (!day || day > today || !time || (day === today && time > clockTime))
       return { field: 'details', text: 'Choose a valid date and time.' }
     if (type === 'expense' && !category) return { field: 'category', text: 'Say what it was for.' }
     if (type === 'borrow' && !note.trim()) return { field: 'note', text: 'Enter the lender’s name.' }

@@ -6,24 +6,21 @@ import { FindField } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { rankCategories } from '@/domain/categories.js'
+import { searchFor } from '@/domain/filters.js'
 import { findMatches } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 
 const limit = 40
 
 export function Search() {
-  const { db, today, prefs } = useApp()
+  const { assist, db, today, prefs } = useApp()
   const [query, setQuery] = useState('')
   // Typing stays quick while a long ledger is searched.
   const q = useDeferredValue(query.trim())
-  const rows = q
-    ? findMatches(
-        db.rows.filter((row) => row.date <= today),
-        db,
-        { q },
-        prefs.hidden
-      )
-    : []
+  // While amounts are hidden, a limit would give them away, so only words are looked for.
+  const found = prefs.hidden ? null : searchFor(db, q, today)
+  const past = db.rows.filter((row) => row.date <= today)
+  const rows = q ? findMatches(past, db, found?.filters || { q }, prefs.hidden) : []
   return (
     <Sheet
       title="Search"
@@ -32,6 +29,7 @@ export function Search() {
     >
       {q ? (
         <View>
+          {assist?.search?.({ text: q, found, rows })}
           <Text kind="sub">
             {rows.length === 1 ? '1 entry' : rows.length + ' entries'}
             {rows.length > limit ? `, the newest ${limit} are shown` : ''}

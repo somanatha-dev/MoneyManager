@@ -1,7 +1,7 @@
-import { deleteEntryCommand, entryCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { withCategory } from '../../domain/categories.js'
+import { deleteEntryCommand, entryCommand } from '../../domain/commands.js'
 import {
   changeEntry,
   datePart,
@@ -16,7 +16,7 @@ import {
 
 // Everything the Add and Edit forms know: the draft, what is missing, and how it is saved.
 export function useEntry(modal) {
-  const { db, date, today, time: clockTime, demo, fmt, close, save, prefs } = useApp()
+  const { db, date, today, time: clockTime, fmt, close, save, prefs } = useApp()
   const record = db.rows.find((row) => row.id === modal.id)
   const editing = !!record && !modal.copy
   const firstType = record?.type || modal.type || 'expense'
@@ -71,7 +71,7 @@ export function useEntry(modal) {
   function check() {
     const { type, day, time, category, note, loan } = draft
     if (!amount) return { field: 'amount', text: 'Enter a positive amount with up to two decimal places.' }
-    if (!day || day > today || !time || (!demo && day === today && time > clockTime))
+    if (!day || day > today || !time || (day === today && time > clockTime))
       return { field: 'details', text: 'Choose a valid date and time.' }
     if (isExpense && !category) return { field: 'category', text: 'Say what it was for.' }
     if (type === 'borrow' && !note.trim()) return { field: 'note', text: 'Enter the lender’s name.' }
@@ -92,7 +92,7 @@ export function useEntry(modal) {
     }
   }
 
-  async function submit(another = false) {
+  function submit(another = false) {
     const missing = check()
     if (missing) return setProblem(missing)
     const row = toRow(editing ? record.id : uid())
@@ -111,9 +111,9 @@ export function useEntry(modal) {
       const command = entryCommand(row, {
         edit: editing,
         allowDuplicate: duplicate,
-        category: isExpense && !db.cats.some(c => c.id === row.cat) ? draft.category : null,
+        category: isExpense && !db.cats.some((c) => c.id === row.cat) ? draft.category : null,
       })
-      if (!await save(next, editing ? 'Updated. ' + saved : saved, command)) return
+      if (!save(next, editing ? 'Updated. ' + saved : saved, command)) return
       if (!another) return close()
       clearPrompts()
       setDraft({ ...draft, value: '', note: '', category: null, level: 1, levelChosen: false, fixed: false })
@@ -123,9 +123,9 @@ export function useEntry(modal) {
     }
   }
 
-  async function remove() {
+  function remove() {
     try {
-      if (await save(changeEntry(db, record, true), 'Entry deleted.', deleteEntryCommand(record.id))) close()
+      if (save(changeEntry(db, record, true), 'Entry deleted.', deleteEntryCommand(record.id))) close()
     } catch (failure) {
       setProblem({ text: failure.message })
     }

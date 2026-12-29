@@ -148,7 +148,7 @@ export function Hero({ share, current, first, picked, pick, children }: HeroProp
             <DialCentre width={dial} {...text} />
           )}
           {first ? (
-            <DialFoot width={dial} text="Everything stays on this phone" />
+            <DialFoot width={dial} text="Only you can see it" />
           ) : current ? (
             <DialFoot width={dial} title={payday ? 'Payday' : 'Month ends'} text={weekday(payday || lastDay(month))} />
           ) : null}

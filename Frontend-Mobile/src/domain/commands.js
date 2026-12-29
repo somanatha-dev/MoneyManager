@@ -34,6 +34,19 @@ export const occurrenceCommand = (item, fields) => [
   'patch',
 ]
 
+/** Several entries or bills from one sentence. All of them are saved, or none. */
+export const addEntriesCommand = (entries) => ['/entries/batch', { entries }]
+export const addBillsCommand = (bills) => ['/bills/batch', { bills }]
+
+const goalFields = ({ id, name, target, monthly, saved }) => ({ id, name, target, monthly, saved })
+export const addGoalCommand = (goal) => ['/goals', goalFields(goal)]
+export const editGoalCommand = (id, change) => ['/goals/' + id, change, 'patch']
+export const deleteGoalCommand = (id) => ['/goals/' + id, null, 'delete']
+
+/** Which category a description belongs to, because the person asked to remember it. */
+export const rememberCommand = ({ id, words, cat }) => ['/hints', { id, words, cat }]
+export const forgetCommand = (id) => ['/hints/' + id, null, 'delete']
+
 export const reviewCommand = (date) => ['/reviews/' + date, {}, 'put']
 export const reminderCommand = ({ reminder, enabled }) => ['/settings/reminder', { reminder, enabled }, 'put']
 export const planCommand = (fields) => ['/plan', planFields(fields), 'patch']

@@ -31,13 +31,14 @@ function fromEntry(row: Row, db: LedgerData): Bill {
   }
 }
 
-export function AddBill({ row, draft, onReview, fromEntry: paying, describe }: SheetOptions['addBill']) {
-  const { db, today, save, close, error, items } = useApp()
+export function AddBill({ row, draft, onReview, fromEntry: paying }: SheetOptions['addBill']) {
+  const { assist, db, today, save, close, error, items } = useApp()
   const { line } = useColors()
   const [b, setBill] = useState<Bill>(() => draft || (row ? fromEntry(row, db) : { ...rule(), start: shift(today, 1) }))
   const [value, setValue] = useState(toInput(b.amount))
   const [message, setMessage] = useState('')
   const refill = b.interval === null
+  const describe = !draft && !row && assist?.describeBills
   const change = (patch: Partial<Bill>) => {
     setBill((old) => ({ ...old, ...patch }))
     setMessage('')

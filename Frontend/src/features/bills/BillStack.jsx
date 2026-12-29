@@ -1,13 +1,12 @@
-import { billCommand, occurrenceCommand } from '../../domain/commands.js'
 import { useRef } from 'react'
 import { useApp } from '../../app/context.js'
 import { IconButton } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
+import { lowerFirst } from '../../components/words.js'
 import { billIcon } from '../../domain/billCards.js'
 import { amend, cadence, relative, retire } from '../../domain/bills.js'
+import { billCommand, occurrenceCommand } from '../../domain/commands.js'
 import { label } from '../../domain/model.js'
-
-const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1)
 
 function BillCard({ card, index, phase, onPay, onResume, onFront }) {
   const { fmt, today } = useApp()
@@ -43,7 +42,7 @@ function BillCard({ card, index, phase, onPay, onResume, onFront }) {
       <h2>{b.name}</h2>
       <p>
         {item
-          ? `${label(item.due, { weekday: 'short', day: 'numeric', month: 'short' })}, ${lower(cadence(b.interval))}`
+          ? `${label(item.due, { weekday: 'short', day: 'numeric', month: 'short' })}, ${lowerFirst(cadence(b.interval))}`
           : paused
             ? 'Nothing due while paused'
             : 'No due date'}
@@ -95,11 +94,13 @@ export function BillStack({ stack }) {
     )
 
   const { b, item, live, paused } = front
-  const pay = (card) =>
-    open('payment', { b: card.b, item: card.item || { b: card.b }, onPaid: () => fly(card, true) })
+  const pay = (card) => open('payment', { b: card.b, item: card.item || { b: card.b }, onPaid: () => fly(card, true) })
   const resume = (card) => open('resume', { b: card.live })
-  const skip = async () => await save(amend(db, item, { skip: true }), b.name + ' skipped once.', occurrenceCommand(item, { skip: true })) && fly(front)
-  const pause = async () => await save(retire(db, live, today, 'paused'), b.name + ' paused.', billCommand(live, 'pause')) && fly(front)
+  const skip = () =>
+    save(amend(db, item, { skip: true }), b.name + ' skipped once.', occurrenceCommand(item, { skip: true })) &&
+    fly(front)
+  const pause = () =>
+    save(retire(db, live, today, 'paused'), b.name + ' paused.', billCommand(live, 'pause')) && fly(front)
 
   return (
     <div className="bill-stage">

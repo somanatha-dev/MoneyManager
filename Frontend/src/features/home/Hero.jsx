@@ -65,9 +65,7 @@ export function Hero({ share, current, first, picked, pick }) {
         <MonthButton className="hero-title" />
         <div className="page-actions">
           <AskButton className="dock-only" />
-          {current && (
-            <span className="hero-date rail-only">{label(today, { weekday: 'long', day: 'numeric' })}</span>
-          )}
+          {current && <span className="hero-date rail-only">{label(today, { weekday: 'long', day: 'numeric' })}</span>}
           <DockActions />
         </div>
       </div>
@@ -93,7 +91,7 @@ export function Hero({ share, current, first, picked, pick }) {
         )}
         <div className="dial-foot">
           {first ? (
-            'Everything stays on this device'
+            <span className="with-room">Only you can see it</span>
           ) : current ? (
             <>
               <b>{payday ? 'Payday' : 'Month ends'}</b>

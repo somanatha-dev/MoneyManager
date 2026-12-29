@@ -36,7 +36,11 @@ export function NextWeeks() {
     <section className="card next-weeks rail-only">
       <h2 className="heading">The next five weeks</h2>
       <ol className="weeks-line">
-        <li className="weeks-until" aria-hidden="true" style={{ '--at': payday ? gapBetween(today, payday) / length : 0 }} />
+        <li
+          className="weeks-until"
+          aria-hidden="true"
+          style={{ '--at': payday ? gapBetween(today, payday) / length : 0 }}
+        />
         {points.map((point) => (
           <li
             key={point.name + point.day}
@@ -51,7 +55,13 @@ export function NextWeeks() {
           </li>
         ))}
         {Array.from({ length: length + 1 }, (_, i) => (
-          <li key={i} aria-hidden="true" className="weeks-tick" data-week={i % 7 === 0 || undefined} style={{ '--at': i / length }} />
+          <li
+            key={i}
+            aria-hidden="true"
+            className="weeks-tick"
+            data-week={i % 7 === 0 || undefined}
+            style={{ '--at': i / length }}
+          />
         ))}
       </ol>
       <p className="sr-only">Up to {label(shift(today, length))}.</p>

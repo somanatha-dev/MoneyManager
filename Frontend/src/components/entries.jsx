@@ -13,12 +13,12 @@ const typeLook = {
   invest: ['chart', 'accent'],
 }
 
-export function CategoryTile({ cat, type = 'expense', size = 20 }) {
+export function CategoryTile({ cat, type = 'expense' }) {
   const { icon, tint } = categoryLook(cat)
   const [glyph, tone] = typeLook[type] || [icon, 'tint-' + tint]
   return (
     <span className={'tile ' + tone}>
-      <Icon name={glyph} size={size} />
+      <Icon name={glyph} />
     </span>
   )
 }

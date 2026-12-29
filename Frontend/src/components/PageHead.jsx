@@ -1,4 +1,5 @@
 import { useApp } from '../app/context.js'
+import { label } from '../domain/model.js'
 import { initials } from '../domain/people.js'
 import { Avatar } from './cards.jsx'
 import { IconButton } from './controls.jsx'
@@ -43,9 +44,7 @@ export function PageHead({ title, back, children }) {
   return (
     <header className="page-head">
       <span>
-        {back && (
-          <IconButton className="back" icon="left" label={'Back to ' + back} onClick={() => navigate(back)} />
-        )}
+        {back && <IconButton className="back" icon="left" label={'Back to ' + back} onClick={() => navigate(back)} />}
         <h1 className="title">{title}</h1>
       </span>
       <div className="page-actions">
@@ -60,11 +59,7 @@ export function PageHead({ title, back, children }) {
 export function MonthButton({ className = 'text-button plain' }) {
   const { month, today, open } = useApp()
   const sameYear = month.slice(0, 4) === today.slice(0, 4)
-  const name = new Date(month + '-01T00:00:00Z').toLocaleDateString('en-IN', {
-    month: 'long',
-    ...(sameYear ? {} : { year: 'numeric' }),
-    timeZone: 'UTC',
-  })
+  const name = label(month, { month: 'long', ...(sameYear ? {} : { year: 'numeric' }) })
   return (
     <button type="button" className={className} aria-label={name + ', change month'} onClick={() => open('month')}>
       {name}

@@ -1,2 +1,5 @@
+# Settings with real values. Only the empty example is shared.
 .env
+.env.*
+!.env.example
 node_modules

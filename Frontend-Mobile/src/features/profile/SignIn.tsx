@@ -1,15 +1,11 @@
 import { StatusBar } from 'expo-status-bar'
-import { useRef, useState, type ComponentRef, type ReactNode } from 'react'
-import { StyleSheet, View, type TextInput } from 'react-native'
+import { useEffect, useState, type ReactNode } from 'react'
+import { BackHandler, StyleSheet, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
 import Animated, { FadeIn, FadeOut, useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated'
 import { Backdrop } from '@/components/Backdrop'
-import { Button, TextButton } from '@/components/buttons'
-import { Field, Form, Input, Message } from '@/components/fields'
 import { BrandMark } from '@/components/Icon'
 import { Text } from '@/components/Text'
-import { validEmail } from '@/domain/people.js'
-import { feel } from '@/lib/haptics'
 import { useKeyboard } from '@/lib/useKeyboard'
 import { account } from '@/state/account'
 import { useApp } from '@/state/app'
@@ -17,102 +13,43 @@ import { ease } from '@/theme/motion'
 import { HeroColors, PaperColors, useColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
-import { PasswordInput } from './PasswordInput'
+import { AskForCode, ChoosePassword, EnterCode, Login, ResetPassword, type Progress, type Step } from './signInForms'
 
-type Problem = { field?: 'email' | 'password'; text?: string }
+const steps = {
+  login: ['Welcome back', 'Sign in to see where your money goes.', Login],
+  ask: ['Forgot your password?', 'We send a code to the mobile number in your account.', AskForCode],
+  check: ['Enter the code', 'It has six digits and works for 10 minutes.', EnterCode],
+  reset: ['Choose a new password', 'You will be signed out everywhere else.', ResetPassword],
+  choose: [
+    'Choose your own password',
+    'An admin gave you the one you just used. Pick one that only you know.',
+    ChoosePassword,
+  ],
+} as const
 
-function SignInForm() {
-  const { accounts, onPhone, switchProfile } = useApp()
-  const [email, setEmail] = useState(account.lastEmail)
-  const [password, setPassword] = useState('')
-  const [forgot, setForgot] = useState(false)
-  const [busy, setBusy] = useState(false)
-  const [problem, setProblem] = useState<Problem>({})
-  const second = useRef<ComponentRef<typeof TextInput>>(null)
-
-  function fail(next: Problem) {
-    feel.problem()
-    setProblem(next)
-  }
-  async function submit() {
-    if (busy) return
-    if (!validEmail(email)) return fail({ field: 'email', text: 'Enter your full email address.' })
-    if (!password) return fail({ field: 'password', text: 'Enter your password.' })
-    setProblem({})
-    setBusy(true)
-    try {
-      await accounts.signIn(email.trim(), password)
-    } catch (error) {
-      setBusy(false)
-      fail({ text: (error as Error).message })
-    }
-  }
-  return (
-    <Form gap={14}>
-      <Field label="Email">
-        <Input
-          label="Email"
-          value={email}
-          change={(text) => {
-            setEmail(text)
-            setProblem({})
-          }}
-          missing={problem.field === 'email'}
-          placeholder="name@example.com"
-          inputMode="email"
-          autoCapitalize="none"
-          autoComplete="email"
-          textContentType="username"
-          returnKeyType="next"
-          submitBehavior="submit"
-          onSubmitEditing={() => second.current?.focus()}
-        />
-      </Field>
-      <Field label="Password">
-        <PasswordInput
-          ref={second}
-          label="Password"
-          value={password}
-          change={(text) => {
-            setPassword(text)
-            setProblem({})
-          }}
-          missing={problem.field === 'password'}
-          placeholder="Your password"
-          autoComplete="current-password"
-          textContentType="password"
-          returnKeyType="go"
-          onSubmitEditing={submit}
-        />
-      </Field>
-      <Message>{problem.text}</Message>
-      <Button tone="primary" size="large" disabled={busy} onPress={submit}>
-        {busy ? 'Signing in' : 'Sign in'}
-      </Button>
-      <View>
-        <TextButton style={styles.centred} accessibilityState={{ expanded: forgot }} onPress={() => setForgot(!forgot)}>
-          Forgot your password?
-        </TextButton>
-        {forgot && (
-          <Text kind="sub" center accessibilityLiveRegion="polite" style={styles.forgot}>
-            Ask the person who created your account. They can send you a link to choose a new one.
-          </Text>
-        )}
-        {onPhone && (
-          <TextButton style={styles.centred} onPress={() => switchProfile('personal')}>
-            Open what is on this phone
-          </TextButton>
-        )}
-        <TextButton style={styles.centred} onPress={() => switchProfile('demo')}>
-          Look around with sample data
-        </TextButton>
-      </View>
-    </Form>
-  )
-}
-
-/** Shown while nobody is signed in. Accounts are created by an admin, so there is nothing to sign up for here. */
+/**
+ * The only way in. Accounts are created by an admin, so there is nothing to sign up for here. Whoever signs in with a
+ * password from an admin chooses their own before anything opens.
+ */
 export function SignIn() {
+  const { accounts } = useApp()
+  const [at, setAt] = useState<Step>('login')
+  const [progress, setProgress] = useState<Progress>(() => ({ email: account.lastEmail() }))
+  const step = accounts.me.temporary ? 'choose' : at
+  const [title, lede, StepForm] = steps[step]
+  function go(next: Step, change: Partial<Progress> = {}) {
+    setProgress((old) => ({ ...old, ...change }))
+    setAt(next)
+  }
+  // The back button of Android leaves the forgotten password, not the app.
+  useEffect(() => {
+    if (step === 'login' || step === 'choose') return
+    const back = BackHandler.addEventListener('hardwareBackPress', () => {
+      setAt('login')
+      return true
+    })
+    return () => back.remove()
+  }, [step])
   const { hero } = useTheme()
   const { width, height, insets, columns } = useLayout()
   const keyboard = useKeyboard()
@@ -147,10 +84,10 @@ export function SignIn() {
             <BrandMark width={beside ? 64 : 52} color={hero.ink} />
             <View style={styles.words}>
               <Text accessibilityRole="header" style={display(beside ? 44 : width < 360 ? 33 : 38, -0.04, 1.12)}>
-                Welcome back
+                {title}
               </Text>
               <Text color="muted" style={styles.lede}>
-                Sign in to see where your money goes.
+                {lede}
               </Text>
             </View>
           </HeroColors>
@@ -169,7 +106,9 @@ export function SignIn() {
                 bounces={false}
                 contentContainerStyle={[styles.form, { paddingBottom: bottom + need - lift }]}
               >
-                <SignInForm />
+                <Animated.View key={step} entering={FadeIn.duration(220)}>
+                  <StepForm progress={progress} go={go} />
+                </Animated.View>
               </ScrollView>
             </Paper>
           </Animated.View>
@@ -202,6 +141,4 @@ const styles = StyleSheet.create({
   // Continues the white part below its edge while the keyboard is on its way out.
   skirt: { position: 'absolute', left: 0, right: 0, bottom: -480, height: 500 },
   form: { padding: 24, width: '100%', maxWidth: 480, alignSelf: 'center' },
-  centred: { alignSelf: 'center', minHeight: 44 },
-  forgot: { marginBottom: 6 },
 })

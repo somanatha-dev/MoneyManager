@@ -7,7 +7,7 @@ const kept = 90
 const schema = define({
   ledger: link(),
   rev: changedIn,
-  kind: { type: String, enum: ['rows', 'cats', 'bills'], required: true },
+  kind: { type: String, enum: ['rows', 'cats', 'bills', 'goals', 'hints'], required: true },
   id: publicId({ required: true }),
   at: { type: Date, required: true },
 })

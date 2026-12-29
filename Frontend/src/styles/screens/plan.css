@@ -71,6 +71,10 @@
 .plan-limit .star {
   min-height: 160px;
 }
+.plan-limit .star > .sub,
+.plan-limit .star > .figure {
+  display: block;
+}
 .limit-figures {
   align-items: flex-start;
 }

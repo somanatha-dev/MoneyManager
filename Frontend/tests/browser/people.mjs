@@ -1,0 +1,282 @@
+// Accounts: getting in, a forgotten password, and what each role can do with other people.
+import assert from 'node:assert/strict'
+import { randomUUID } from 'node:crypto'
+import { desktop, owner, phone, run } from './harness.mjs'
+
+const password = 'Test-' + randomUUID()
+const admin = { name: 'Bela Shah', email: 'bela@example.test', role: 'Admin' }
+const member = { name: 'Mira Nair', email: 'mira@example.test', phone: '9876543210', role: 'Member' }
+
+/** A second browser, where nobody is signed in. */
+async function elsewhere({ context, origin }) {
+  const other = await context.browser().newContext({ viewport: phone, reducedMotion: 'reduce' })
+  const p = await other.newPage()
+  p.setDefaultTimeout(8000)
+  await p.goto(origin + '/account/login')
+  return {
+    p,
+    async signIn(email, secret) {
+      await p.getByLabel('Email').fill(email)
+      await p.getByLabel('Password', { exact: true }).fill(secret)
+      await p.getByRole('button', { name: 'Sign in' }).click()
+    },
+    close: () => other.close(),
+  }
+}
+const lastCode = async ({ p, server }, before) => {
+  for (let i = 0; i < 60 && server.messages.length === before; i++) await p.waitForTimeout(50)
+  return server.messages.at(-1).code
+}
+
+run({
+  'super-admin': {
+    size: desktop,
+    hash: '#People',
+    people: [admin, member],
+    async run(page) {
+      const { p, click, tap, fill, sheet, see, closed, ask } = page
+      const people = async () => (await ask('/admin/people')).people
+      const find = async (email) => (await people()).find((person) => person.email === email)
+      await see('Admins')
+      await see('Members')
+      // A new account: checked first, then its password is shown once.
+      await click('Create account')
+      await fill('Name', 'Test Person')
+      await fill('Email', 'nope')
+      await tap('Create account')
+      await sheet().getByText('Enter an email like').waitFor()
+      await fill('Email', member.email)
+      await tap('Create account')
+      await sheet().getByText('Someone already uses that email.').waitFor()
+      await fill('Email', 'test@example.com')
+      await fill('Mobile number', '12345')
+      await tap('Create account')
+      await sheet().getByText('ten digits').waitFor()
+      await fill('Mobile number', '+91 90000 00009')
+      await tap('Admin')
+      await tap('Create account')
+      await sheet().getByText('Test’s account is ready').waitFor()
+      const given = await sheet().locator('.given dd').last().innerText()
+      assert.match(given, /^[a-z]+-[a-z]+-\d{4}$/)
+      await tap('Done')
+      await closed()
+      const made = await find('test@example.com')
+      assert.deepEqual([made.role, made.phone, made.invited], ['Admin', '9000000009', true])
+      const row = (name) => p.locator('.person:visible', { hasText: name })
+      await row('Test Person').getByText('Has not signed in yet').waitFor()
+
+      // Switching sign-in off shows at once, and Undo takes it back.
+      const access = p.getByRole('switch', { name: 'Test Person can sign in' }).filter({ visible: true })
+      await access.click()
+      assert.equal(await access.getAttribute('aria-checked'), 'false')
+      await see('can no longer sign in')
+      await click('Undo')
+      await p.waitForFunction(() => !document.querySelector('.toast'))
+      assert.equal((await find('test@example.com')).on, true)
+
+      await click(/^Test Person/)
+      await tap('Member')
+      await sheet().getByText('Uses the app for their own money').waitFor()
+      await tap(/^Details/)
+      await fill('Name', 'Renamed Person')
+      await fill('Email', 'renamed@example.com')
+      await tap('Save')
+      await sheet().getByRole('switch', { name: 'Renamed can sign in' }).waitFor()
+      const changed = await find('renamed@example.com')
+      assert.deepEqual([changed.name, changed.role], ['Renamed Person', 'Member'])
+
+      // A password that the super admin types works once, and only to choose another one.
+      await tap(/^New password/)
+      await tap('Type the password myself')
+      await fill('Password', 'short')
+      await tap('Set this password')
+      await sheet().getByText('at least eight').waitFor()
+      await fill('Password', 'from-the-boss')
+      await tap('Set this password')
+      await sheet().getByText('Renamed has a new password').waitFor()
+      await tap('Done')
+      const other = await elsewhere(page)
+      await other.signIn('renamed@example.com', given)
+      await other.p.getByText('incorrect').waitFor()
+      await other.signIn('renamed@example.com', 'from-the-boss')
+      await other.p.getByText('Choose your own password').waitFor()
+
+      await tap(/^Changes/)
+      await sheet().getByText('New password given').waitFor()
+      await sheet().getByText('Account created').waitFor()
+      await tap('Back')
+
+      // Deleting asks first, signs them out, and can be taken back.
+      await tap('Delete account')
+      await sheet().getByText('You can restore the account for 30 days').waitFor()
+      await tap('Delete account')
+      await closed()
+      await see('account is deleted')
+      await other.p.goto(page.origin + '/')
+      await other.p.waitForURL('**/account/login**')
+      await other.close()
+      await row('Renamed Person').getByText('Erased on').waitFor()
+      await click('Undo')
+      await see('account is back')
+      assert.equal((await find('renamed@example.com')).erasedOn, undefined)
+      await click(/^Renamed Person/)
+      await tap('Delete account')
+      await tap('Delete account')
+      await closed()
+      await click(/^Renamed Person/)
+      await tap('Erase it now')
+      await sheet().getByText('Nobody can bring it back').waitFor()
+      await tap('Erase for good')
+      await closed()
+      await see('Everything is erased.')
+      assert.equal(await find('renamed@example.com'), undefined)
+      assert.equal(await row('Renamed Person').count(), 0)
+
+      await click('Changes')
+      await sheet().getByText('Erased for good').waitFor()
+      await sheet().getByText('A deleted account').first().waitFor()
+    },
+  },
+
+  admin: {
+    people: [{ name: 'Other Admin', email: 'other@example.test', role: 'Admin' }, member],
+    as: { ...admin, password },
+    hash: '#Profile',
+    ledger: null,
+    async run({ p, click, tap, fill, sheet, see, closed, ask }) {
+      if (await sheet().count()) await tap('Fill this in later')
+      await closed()
+      await see('Admin')
+      await click(/^See all/)
+      await see('Mira Nair')
+      const text = () => p.locator('main').filter({ visible: true }).innerText()
+      assert.doesNotMatch(await text(), /Other Admin|Asha Rao|Admins/)
+      assert.equal(await p.getByRole('button', { name: 'Changes' }).filter({ visible: true }).count(), 0)
+      await click('Create account')
+      assert.equal(await sheet().getByRole('group', { name: 'Role' }).count(), 0, 'only members')
+      await fill('Name', 'New Member')
+      await fill('Email', 'new@example.test')
+      await tap('Create account')
+      await sheet().getByText('New’s account is ready').waitFor()
+      await tap('Done')
+      await closed()
+      assert.equal((await ask('/admin/people')).people.at(-1).role, 'Member')
+      await click(/^Mira Nair/)
+      assert.equal(await sheet().getByText('Delete account').count(), 0)
+      assert.equal(await sheet().getByRole('group', { name: 'Role' }).count(), 0)
+      await tap(/^Details/)
+      assert.equal(await sheet().getByLabel('Email').getAttribute('readonly'), '')
+      await tap('Back')
+      await tap(/^New password/)
+      await tap('Make a new password')
+      await sheet().getByText('Mira has a new password').waitFor()
+    },
+  },
+
+  member: {
+    as: { ...member, password },
+    hash: '#People',
+    ledger: null,
+    async run({ p, tap, closed, see }) {
+      await tap('Fill this in later')
+      await closed()
+      await see('Mira Nair')
+      assert.equal(await p.locator('.app').getAttribute('data-page'), 'Profile')
+      assert.equal(await p.getByText('Create account').count(), 0)
+      assert.equal((await p.request.get('/api/v1/admin/people').catch(() => null))?.status() ?? 403, 403)
+    },
+  },
+
+  'first-sign-in': {
+    as: null,
+    start: '/account/login',
+    async run({ p, click, see, server, origin }) {
+      // The super admin makes the account somewhere else.
+      const boss = await p.context().browser().newContext()
+      const call = async (path, data) => {
+        const { csrf } = (await (await boss.request.get(origin + '/api/v1/auth/csrf')).json()).data
+        const headers = { Origin: origin, 'X-CSRF-Token': csrf }
+        return (await (await boss.request.post(origin + '/api/v1' + path, { data, headers })).json()).data
+      }
+      await call('/auth/sessions', { email: owner.email, password: owner.password })
+      const { password: given } = await call('/admin/people', { name: member.name, email: member.email })
+      await boss.close()
+
+      await see('Welcome back')
+      await see('Ask your admin for an account')
+      await p.getByLabel('Email').fill(member.email)
+      await p.getByLabel('Password', { exact: true }).fill(given)
+      await click('Sign in')
+      await p.waitForURL('**/account/choose')
+      // Nothing else opens before that, not even with the address of the app.
+      await p.goto(origin + '/#Home')
+      await p.waitForURL('**/account/choose')
+      const field = p.getByLabel('Password', { exact: true })
+      await field.fill('short')
+      await click('Save and open the app')
+      await see('at least eight')
+      await field.fill(given)
+      await click('Save and open the app')
+      await see('Choose a different password')
+      await field.fill(password)
+      await click('Save and open the app')
+      await p.locator('.app').waitFor()
+      await see('Start with your numbers')
+      assert.equal(await server.store.users.countDocuments({ temporary: true }), 0)
+    },
+  },
+
+  'forgot-password': {
+    as: null,
+    start: '/account/login',
+    async run(page) {
+      const { p, click, see, server } = page
+      const code = p.getByLabel('Code')
+      await p.getByLabel('Email').fill(owner.email)
+      await click('Forgot your password?').catch(() => p.getByText('Forgot your password?').click())
+      await p.waitForURL('**/account/forgot')
+      // The address was typed already.
+      assert.equal(await p.getByLabel('Email').inputValue(), owner.email)
+      const before = server.messages.length
+      await click('Send code')
+      await see('Enter the code')
+      const right = await lastCode(page, before)
+      assert.equal(server.messages.at(-1).to, owner.phone)
+      const again = p.getByRole('button', { name: /Send a new code/ })
+      assert.ok(await again.isDisabled())
+      // Letters are left out, and the sixth digit is as good as the button.
+      await code.pressSequentially('a' + String((Number(right) + 1) % 1000000).padStart(6, '0'))
+      await see('wrong or too old')
+      await code.fill(right)
+      await see('Choose a new password')
+      await p.getByLabel('Password', { exact: true }).fill(password)
+      await click('Change password')
+      await p.waitForURL('**/account/login?changed')
+      await see('Your password is changed.')
+      assert.equal(await p.getByLabel('Email').inputValue(), owner.email)
+      await p.getByLabel('Password', { exact: true }).fill(owner.password)
+      await click('Sign in')
+      await see('incorrect')
+      await p.getByLabel('Password', { exact: true }).fill(password)
+      await click('Sign in')
+      await p.locator('.app').waitFor()
+      assert.equal(await p.evaluate(() => sessionStorage.getItem('moneymanager:email')), null)
+    },
+  },
+
+  'codes-not-set-up': {
+    as: null,
+    start: '/account/forgot',
+    async run({ p, click, see, server }) {
+      const { codes } = server.config
+      server.config.codes = undefined
+      try {
+        await p.getByLabel('Email').fill(owner.email)
+        await click('Send code')
+        await see('Codes are not set up on this server yet.')
+      } finally {
+        server.config.codes = codes
+      }
+    },
+  },
+})

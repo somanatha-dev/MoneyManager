@@ -10,8 +10,7 @@ import { Text } from '@/components/Text'
 import { reminderCommand } from '@/domain/commands.js'
 import { rankCategories } from '@/domain/categories.js'
 import { effective, twelve } from '@/domain/model.js'
-import { initials } from '@/domain/people.js'
-import { goPreview } from '@/lib/navigate'
+import { accessText, initials, isAdmin, showMobile } from '@/domain/people.js'
 import { useApp } from '@/state/app'
 import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
@@ -104,7 +103,7 @@ function Contact() {
       }
     >
       <Detail first icon="mail" name="Email" value={me.email} />
-      <Detail icon="phone" name="Phone" value={me.phone || 'Not added'} />
+      <Detail icon="phone" name="Mobile number" value={showMobile(me.phone) || 'Not added'} />
       <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
     </Standout>
   )
@@ -116,13 +115,13 @@ const listed = 5
 function PeopleCard() {
   const { accounts, navigate, open } = useApp()
   const { columns } = useLayout()
-  const { people } = accounts
-  const on = people.filter((person) => person.on).length
-  const off = people.length - on
+  const people = accounts.people.filter((person) => !person.erasedOn)
   return (
     <Card>
       <CardHead title="People">
-        <TextButton onPress={() => navigate('People')}>{'See all ' + people.length}</TextButton>
+        <TextButton onPress={() => navigate('People')}>
+          {people.length ? 'See all ' + people.length : 'Open'}
+        </TextButton>
       </CardHead>
       {columns === 2 ? (
         <View style={{ gap: 10, marginBottom: 14 }}>
@@ -137,7 +136,7 @@ function PeopleCard() {
         <View style={styles.short}>
           <Faces people={people} />
           <Text kind="sub" style={styles.fill}>
-            {on} can sign in{off ? `, ${off} ${off === 1 ? 'is' : 'are'} switched off` : ''}
+            {accessText(people)}
           </Text>
         </View>
       )}
@@ -222,40 +221,22 @@ function Setup() {
           })
         }
       />
-      <Setting icon="download" name="Backup" text="Save or restore a file" onPress={() => open('backup')} />
+      <Setting icon="download" name="Backup" text="Save, restore or start again" onPress={() => open('backup')} />
     </Card>
   )
 }
 
 function Account() {
-  const { demo, workspace, own, unsent, assist, begin, open, resetDemo, switchProfile } = useApp()
-  const waiting = unsent === 1 ? '1 change is waiting to be sent' : unsent + ' changes are waiting to be sent'
-  const [name, text, action, other] = demo
-    ? ['Demo workspace', 'Sample data only', own ? 'Use mine' : 'Sign in', begin]
-    : workspace === 'personal'
-      ? ['Only on this phone', 'Not saved in an account', 'Sign in', () => switchProfile('account')]
-      : ['Your account', unsent ? waiting : 'Everything is saved', 'See demo', () => switchProfile('demo')]
+  const { assist, open } = useApp()
   return (
     <Card>
       <Text kind="heading" accessibilityRole="header">
         Signing in
       </Text>
       <Setting first icon="lock" name="Password" text="Change it any time" onPress={() => open('password')} />
-      {!assist && (
-        <Setting icon="user" name={name} text={text} onPress={other}>
-          <Button tone="soft" size="small" onPress={other}>
-            {action}
-          </Button>
-        </Setting>
-      )}
-      {demo && !assist && (
-        <Setting icon="repeat" name="Start the demo over" text="Puts the sample data back" onPress={resetDemo} />
-      )}
-      {!demo && (
-        <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onPress={() => open('setup')} />
-      )}
-      {!assist && (
-        <Setting icon="spark" name="Assistant preview" text="Try it with sample data" onPress={() => goPreview()} />
+      <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onPress={() => open('setup')} />
+      {assist?.settings && (
+        <Setting icon="spark" name="Assistant" text="Chat, suggestions and privacy" onPress={assist.settings} />
       )}
     </Card>
   )
@@ -273,7 +254,7 @@ export function Profile() {
           parts={[
             panel && { key: 'hero', node: <ProfileHero /> },
             { key: 'contact', node: <Contact /> },
-            accounts.me.role === 'Admin' && { key: 'people', side: 'right', node: <PeopleCard /> },
+            isAdmin(accounts.me) && { key: 'people', side: 'right', node: <PeopleCard /> },
             { key: 'setup', side: 'right', node: <Setup /> },
             { key: 'account', side: 'right', node: <Account /> },
           ]}

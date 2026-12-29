@@ -4,8 +4,6 @@
   --ease: cubic-bezier(0.2, 0.9, 0.25, 1);
   --spring: cubic-bezier(0.3, 1.5, 0.5, 1);
   --gutter: 10px;
-  /* Height of the band above the app. Only the AI preview has one. */
-  --band: 0px;
 }
 html {
   background: var(--canvas);

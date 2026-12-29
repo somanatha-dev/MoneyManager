@@ -5,10 +5,10 @@ import { datePart, fresh, label, parseAmount } from '../../domain/model.js'
 
 const isDay = (text) => Number.isInteger(+text) && +text >= 1 && +text <= 31
 
-// The first screen of a personal workspace. Everything can be changed later in Plan.
+// The first screen of a new account. Everything can be changed later in Plan.
 export function Start() {
-  const { real, start, error } = useApp()
-  const [date, setDate] = useState(real)
+  const { today, start, open, error } = useApp()
+  const [date, setDate] = useState(today)
   const [cash, setCash] = useState('')
   const [pay, setPay] = useState('')
   const [payday, setPayday] = useState('1')
@@ -20,7 +20,7 @@ export function Start() {
     event.preventDefault()
     const opening = parseAmount(cash.replace(/^-/, '') || '0')
     const badSalary = pay && (!parseAmount(pay) || !isDay(payday))
-    if (!date || date > real || opening == null || badSalary || (limit && parseAmount(limit) == null))
+    if (!date || date > today || opening == null || badSalary || (limit && parseAmount(limit) == null))
       return setMessage('Check the date, amounts and payday. Use up to two decimal places.')
     const since = datePart(date)
     const db = fresh(date)
@@ -48,7 +48,7 @@ export function Start() {
         <AmountInput label="Monthly spending limit" value={limit} change={setLimit} placeholder="0" />
       </Field>
       <Field label="Start tracking from">
-        <input type="date" max={real} value={date} onChange={(event) => setDate(event.target.value)} />
+        <input type="date" max={today} value={date} onChange={(event) => setDate(event.target.value)} />
       </Field>
       <label className="checkbox">
         <input type="checkbox" checked={included} onChange={(event) => setIncluded(event.target.checked)} />
@@ -57,9 +57,14 @@ export function Start() {
       <div className="commit">
         <FormError>{message || error}</FormError>
         <button className="btn primary large">Start</button>
-        <button type="button" className="text-button centred" onClick={() => start(fresh(real))}>
-          Fill this in later
-        </button>
+        <div className="start-other">
+          <button type="button" className="text-button" onClick={() => start(fresh(today))}>
+            Fill this in later
+          </button>
+          <button type="button" className="text-button" onClick={() => open('backup')}>
+            I have a backup
+          </button>
+        </div>
       </div>
     </form>
   )

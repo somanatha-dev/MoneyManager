@@ -1,7 +1,8 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { demoDate, sample, periods, summary, sum } from '../src/domain/model.js'
+import { periods, summary, sum } from '../src/domain/model.js'
 import { everydaySeries, spendingGroups } from '../src/domain/chartData.js'
+import { demoDate, sample } from './fixtures/ledger.js'
 
 test('weekly points reconcile with the ledger, including unreviewed dates', () => {
   const db = sample()

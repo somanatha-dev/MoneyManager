@@ -90,7 +90,7 @@ function question(rows: Row[], day: string, today: string) {
 }
 
 export function Review({ date, preview }: SheetOptions['review']) {
-  const { db, today, open, close, save, fmt, error, snooze, prefs } = useApp()
+  const { assist, db, today, open, close, save, fmt, error, snooze, prefs } = useApp()
   const day = date || today
   const rows = during(db.rows, day, day).sort((a, b) => a.time.localeCompare(b.time))
   const spending = expenses(rows)
@@ -147,6 +147,7 @@ export function Review({ date, preview }: SheetOptions['review']) {
       <Text color="muted" style={styles.lede}>
         {checked ? 'You can still add or change something.' : question(spending, day, today)}
       </Text>
+      {!checked && !preview && assist?.day?.(day)}
       {rows.map((row, i) => (
         <RowItem
           key={row.id}

@@ -10,7 +10,7 @@ import { SpendingCard } from './SpendingCard.jsx'
 const sections = { Priority: 'report-needs', 'Money flow': 'report-flow' }
 
 export function Reports() {
-  const { db, today, date, reportFrom, open } = useApp()
+  const { db, today, date, reportFrom, open, assist } = useApp()
   const [anchor, setAnchor] = useState(date)
   const [kind, setKind] = useState('Month')
   const [custom, setCustom] = useState([datePart(date) + '-01', date])
@@ -39,6 +39,7 @@ export function Reports() {
         <IconButton className="rail-only" icon="download" label="Backup" onClick={() => open('backup')} />
       </PageHead>
       <SpendingCard {...{ data, period, kind, setKind, step, custom, setCustom }} />
+      {assist.insights(range)}
       <NeedsCard data={data} range={range} />
       <CategoryCard data={data} range={range} />
       <FlowCard data={data} range={range} />

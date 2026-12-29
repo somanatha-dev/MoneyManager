@@ -14,6 +14,9 @@
       }
     </style>
     <script>
+      // Ask for the figures while the app itself is still loading. src/app/session.js waits for this answer.
+      window.opening = fetch('/api/v1/bootstrap')
+      window.opening.catch(function () {})
       // Restore the saved theme before the first paint. src/app/theme.js keeps it in step afterwards.
       try {
         var saved = JSON.parse(localStorage.getItem('moneymanager:salary:1:preferences'))
@@ -24,6 +27,8 @@
       document.documentElement.dataset.theme = theme
       if (theme === 'dark') document.querySelector('meta[name="theme-color"]').content = '#0d0b10'
     </script>
+    <link rel="preload" href="/fonts/dm-sans.woff2" as="font" type="font/woff2" crossorigin />
+    <link rel="preload" href="/fonts/manrope.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <title>MoneyManager · Salary Manager</title>
   </head>

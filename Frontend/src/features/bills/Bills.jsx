@@ -1,4 +1,3 @@
-import { billCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { DayStamp, Payday } from '../../components/cards.jsx'
@@ -7,13 +6,14 @@ import { Icon } from '../../components/icons.jsx'
 import { nextPayday } from '../../domain/allowance.js'
 import { billCards, billIcon } from '../../domain/billCards.js'
 import { cadence, fullDate, retire } from '../../domain/bills.js'
+import { billCommand } from '../../domain/commands.js'
 import { advance, datePart, effective, label, lastDay, newest, shift, sum } from '../../domain/model.js'
 import { BillStack, StackDots } from './BillStack.jsx'
 import { NextWeeks } from './NextWeeks.jsx'
 import { useBillStack } from './useBillStack.js'
 
 const tabs = ['Upcoming', 'Paid', 'Schedules']
-const count = (n, one, many = one + 's') => `${n === 1 ? 'One' : n} ${n === 1 ? one : many}`
+const countBills = (n) => (n === 1 ? 'One bill' : n + ' bills')
 
 function summaryLines({ db, items, today, fmt }) {
   const payday = nextPayday(db, today)
@@ -26,9 +26,9 @@ function summaryLines({ db, items, today, fmt }) {
   const unknown = next.filter((item) => !item.amount)
   return {
     title: late.length
-      ? count(late.length, 'bill') + ' late'
+      ? countBills(late.length) + ' late'
       : before.length
-        ? `${count(before.length, 'bill')} left ${when}`
+        ? `${countBills(before.length)} left ${when}`
         : `Nothing left ${when}`,
     text: next.length
       ? `${label(month, { month: 'long' })} needs about ${fmt(sum(next.filter((item) => item.amount)))}${
@@ -147,7 +147,9 @@ function Schedules({ match }) {
           on={active}
           label={b.name + ' schedule'}
           change={() =>
-            active ? save(retire(db, b, today, 'paused'), b.name + ' paused.', billCommand(b, 'pause')) : open('resume', { b })
+            active
+              ? save(retire(db, b, today, 'paused'), b.name + ' paused.', billCommand(b, 'pause'))
+              : open('resume', { b })
           }
         />
       </div>
@@ -194,7 +196,7 @@ export function Bills() {
             />
           </div>
         )}
-        {assist?.bills}
+        {assist.bills}
         <div className="bill-list" key={tab}>
           <Tab match={match} bring={stack.bring} />
         </div>

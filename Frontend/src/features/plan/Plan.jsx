@@ -1,4 +1,3 @@
-import { entryCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { CardHead } from '../../components/cards.jsx'
 import { SplitBar } from '../../components/charts/parts.jsx'
@@ -6,6 +5,7 @@ import { Empty, IconButton } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { AskButton, MonthButton, PageHead } from '../../components/PageHead.jsx'
 import { billCards } from '../../domain/billCards.js'
+import { entryCommand } from '../../domain/commands.js'
 import { openLoans } from '../../domain/insights.js'
 import { changeEntry, datePart, earlier, label, lastDay, newest, ofType, uid } from '../../domain/model.js'
 import { BillDue } from '../bills/BillDue.jsx'
@@ -281,7 +281,7 @@ export function Plan() {
       <div className="page-column">
         <Blocks />
         <LimitCard />
-        {assist?.plan}
+        {assist.plan}
       </div>
       <div className="page-column">
         <BillsCard />

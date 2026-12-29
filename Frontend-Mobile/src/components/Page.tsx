@@ -11,6 +11,7 @@ import {
 } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
 import Animated from 'react-native-reanimated'
+import { label } from '@/domain/model.js'
 import { initials } from '@/domain/people.js'
 import { goBack } from '@/lib/navigate'
 import { useApp, type View as ViewName } from '@/state/app'
@@ -31,10 +32,8 @@ import { Text } from './Text'
 function TopEdge({ over, paper }: { over: boolean; paper?: boolean }) {
   const { scheme, colors } = useTheme()
   const { insets } = useLayout()
-  const { assist } = useApp()
   const focused = useIsFocused()
-  // The preview has its own band behind the clock, in the colours of the theme.
-  const light = assist ? scheme === 'dark' : over || !(paper || scheme === 'light')
+  const light = over || !(paper || scheme === 'light')
   return (
     <>
       {focused && <StatusBar style={light ? 'light' : 'dark'} animated />}
@@ -279,7 +278,6 @@ type HeadProps = {
 }
 
 export function PageHead({ title, back, children, plain, color }: HeadProps) {
-  const base = useApp().assist ? '/preview' : ''
   // Large tablets have these actions in the bar at the side.
   const { wide } = useLayout()
   return (
@@ -289,7 +287,7 @@ export function PageHead({ title, back, children, plain, color }: HeadProps) {
           icon="left"
           label={'Back to ' + back}
           color={color}
-          onPress={() => goBack(title, back, base)}
+          onPress={() => goBack(title, back)}
           style={styles.back}
         />
       )}
@@ -312,11 +310,7 @@ export function PageHead({ title, back, children, plain, color }: HeadProps) {
 /** The month being shown. It opens the month picker. */
 export function useMonthName() {
   const { month, today } = useApp()
-  return new Date(month + '-01T00:00:00Z').toLocaleDateString('en-IN', {
-    month: 'long',
-    ...(month.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }),
-    timeZone: 'UTC',
-  })
+  return label(month, { month: 'long', ...(month.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) })
 }
 
 export function MonthButton() {

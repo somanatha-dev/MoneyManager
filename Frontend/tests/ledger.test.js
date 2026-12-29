@@ -16,11 +16,11 @@ import {
   parseAmount,
   periods,
   ratio,
-  sample,
   summary,
   sum,
   upsert,
 } from '../src/domain/model.js'
+import { sample } from './fixtures/ledger.js'
 
 const december = ['2026-12-01', '2026-12-27']
 const incomes = sample()
@@ -47,9 +47,7 @@ test('reconciles the December acceptance fixture to integer paise', () => {
   for (const [name, value] of Object.entries(expected)) assert.equal(data[name], paise(value), name)
   assert.equal(ratio(data.expense, data.budget), 84)
   assert.deepEqual(
-    levels.map((_, level) =>
-      ratio(sum(expenses(data.rows).filter((row) => row.level === level)), data.expense)
-    ),
+    levels.map((_, level) => ratio(sum(expenses(data.rows).filter((row) => row.level === level)), data.expense)),
     [57.1, 28.6, 14.3]
   )
   assert.deepEqual(
@@ -140,10 +138,7 @@ test('IST rollover, missed reminders and snooze retain the intended day', () => 
   assert.equal(dueReview(db, '2026-12-27T22:30', {}, 0), '2026-12-27')
   assert.equal(dueReview(db, '2026-12-28T00:05', {}, 0), '2026-12-27')
   assert.equal(dueReview(db, '2026-12-28T00:05', { sent: ['2026-12-27'] }, 0), '')
-  assert.equal(
-    dueReview(db, '2026-12-28T00:05', { snooze: { until: 20, date: '2026-12-27' } }, 20),
-    '2026-12-27'
-  )
+  assert.equal(dueReview(db, '2026-12-28T00:05', { snooze: { until: 20, date: '2026-12-27' } }, 20), '2026-12-27')
 })
 
 test('decimal input, Indian grouping, unbudgeted and over-budget periods, and privacy', () => {

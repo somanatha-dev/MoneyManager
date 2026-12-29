@@ -1,35 +1,74 @@
 import { useSegments } from 'expo-router'
-import { useSyncExternalStore, type ReactNode } from 'react'
-import { goAsk } from '@/lib/navigate'
+import { useEffect, useRef, useState, useSyncExternalStore, type ReactNode } from 'react'
+import { ConnectedContext } from '@/features/assistant/connected'
+import { useAssist } from '@/features/assistant/useAssist'
+import { useAssistant } from '@/features/assistant/useAssistant.js'
 import { Opening } from '@/features/profile/Opening'
+import { goAsk } from '@/lib/navigate'
 import { Shell } from '@/shell/Shell'
-import { account } from './account'
+import { account, assistantHttp } from './account'
+import type { AppState } from './app'
 import { useSheetStack } from './sheets'
 import { useSavedLedger } from './useSavedLedger'
 import { useToast } from './useToast'
 
-/** The app with the figures of whoever is signed in, or with the sample data. */
+/** The app with the figures of whoever is signed in. */
 export function SavedApp({ children }: { children: ReactNode }) {
   const stack = useSheetStack()
   const [toast, setToast] = useToast(stack.sheets.length > 0)
-  const previewing = (useSegments()[0] as string) === 'preview'
+  const [error, setError] = useState('')
+  const online = useSyncExternalStore(account.subscribe, account.get)
+  // The nightly review never opens over a chat.
+  const paused = (useSegments()[0] as string) === 'ask'
+  const ledger = useSavedLedger(stack, setToast, { online, error, setError, paused })
+  const { loaded, offline } = online
+  // Someone who still has to choose a password is not in yet.
+  const me = ledger.accounts.signedOut ? null : online.me
+  const chats = useAssistant({
+    http: me ? assistantHttp : null,
+    who: me ? me.id : '',
+    ready: loaded && !!online.db,
+    online: !offline,
+    closed: ledger.prefs.hidden,
+    report: setError,
+  })
+  // The chat changes with every key. Everything else only has to know how to open it.
+  const latest = useRef(chats)
+  useEffect(() => {
+    latest.current = chats
+  })
   const { clear } = stack
-  const ask = (question?: string) => {
+  const { open, db } = ledger
+  const ask: AppState['ask'] = (question = '', scope) => {
+    if (question || scope) latest.current.create(question, scope)
     clear()
-    goAsk(question)
+    goAsk()
   }
-  const app = useSavedLedger(stack, setToast, { paused: previewing, ask })
-  // Signed in for the first time on this phone, and the ledger is still on its way.
-  const { me, loaded, offline } = useSyncExternalStore(account.subscribe, account.get)
-  const waits = app.workspace === 'account' && !!me && !loaded
+  const { info, active } = chats
+  const assist = useAssist({ connected: !!me, info, active, db, open, ask })
+  const restore: AppState['restore'] = async (next, message) => {
+    await ledger.restore(next, message)
+    // The chat that is open was about other entries.
+    latest.current.reset()
+  }
+  const app: AppState = { ...ledger, assist, ask: active ? ask : null, restore }
+  const connected = {
+    chats,
+    open,
+    revision: online.revision,
+    unsent: online.waiting.length,
+  }
   return (
-    <Shell
-      app={app}
-      stack={stack}
-      toast={toast}
-      cover={waits && <Opening offline={offline} retry={() => void account.sync(true)} />}
-    >
-      {children}
-    </Shell>
+    <ConnectedContext value={connected}>
+      <Shell
+        app={app}
+        stack={stack}
+        toast={toast}
+        // Signed in for the first time on this phone, and the ledger is still on its way.
+        cover={me && !loaded && <Opening offline={offline} retry={() => void account.sync(true)} />}
+      >
+        {children}
+      </Shell>
+    </ConnectedContext>
   )
 }

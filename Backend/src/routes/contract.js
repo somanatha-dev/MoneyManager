@@ -4,37 +4,57 @@ const { writeFileSync } = require('node:fs')
 const { resolve } = require('node:path')
 const { z, strict } = require('../services/validation')
 const { rules, startLedger } = require('../services/money')
-const { identity, password, email } = require('../services/identity')
-const token = z.string().length(43),
-  role = z.enum(['Admin', 'Member'])
-const credentials = strict({ token, password })
+const { password, email, name, phone } = require('../services/identity')
+const { bodies: people } = require('../services/people')
+const { bodies: assistant } = require('../controllers/assistant')
+const token = z.string().length(43)
 const bodies = {
   'post /auth/sessions': strict({ email, password }),
-  'post /auth/setup': identity.extend({ password, token }),
   'post /auth/email/confirm': strict({ token }),
-  'post /auth/recovery/complete': credentials,
-  'post /auth/invitations/accept': credentials,
+  'post /auth/recovery': strict({ email }),
+  'post /auth/recovery/check': strict({ email, code: z.string().regex(/^\d{6}$/) }),
+  'post /auth/recovery/complete': strict({ token, password }),
   'post /me/email-verifications': strict({ email, currentPassword: password }),
+  'put /me/first-password': strict({ password }),
   'put /me/password': strict({ password, currentPassword: password }),
-  'patch /me': strict({ name: identity.shape.name, phone: z.string().max(20) }).partial(),
+  'patch /me': strict({ name, phone }).partial(),
   'patch /me/preferences': strict({
     dayFirst: z.boolean(),
     showDay: z.boolean(),
     showInsights: z.boolean(),
     chart: z.enum(['Pace', 'Priority', 'Money flow']),
   }).partial(),
-  'post /admin/people': identity.extend({ role: role.optional() }),
-  'put /admin/people/:id/access': strict({ on: z.boolean() }),
-  'put /admin/people/:id/role': strict({ role }),
+  'post /admin/people': people.create,
+  'patch /admin/people/:id': people.edit,
+  'put /admin/people/:id/access': people.access,
+  'put /admin/people/:id/password': people.password,
+  'put /admin/people/:id/role': people.role,
   'post /ledger': startLedger.input,
   ...Object.fromEntries(Object.entries(rules).map(([route, rule]) => [route, rule.input])),
+  'patch /assistant/settings': assistant.settings,
+  'post /assistant/turns': assistant.turn,
+  'put /assistant/turns/:id/feedback': assistant.feedback,
+  'patch /assistant/conversations/:id': assistant.rename,
+  'post /assistant/conversations/search': assistant.search,
+  // The same details as POST /entries/batch, /bills/batch, /goals, /hints or PATCH /plan, by the kind of proposal.
+  'post /assistant/proposals/:id/confirm': z.object({}).loose(),
+  'post /assistant/insights': assistant.insights,
+  'post /assistant/category': assistant.category,
+  'post /assistant/icon': assistant.icon,
+  'post /assistant/read': assistant.read,
   'post /imports/validate': z.object({}).loose(),
   'post /imports/:importId/commit': strict({ confirmed: z.literal(true) }),
 }
 const paths = {}
 const app = createApp({}, { origin: 'http://127.0.0.1:4080' })
 const stack = app.router.stack.find((s) => s.handle.stack).handle.stack
-const queries = { '/bootstrap': 'since', '/ledger/changes': 'since', '/admin/people': 'q' }
+const queries = {
+  '/bootstrap': 'since',
+  '/ledger/changes': 'since',
+  '/assistant/conversations/:id': 'before',
+}
+/** What changes a ledger needs its revision and a key. The rest of the assistant does not. */
+const outside = (path) => path.startsWith('/assistant') && !path.endsWith('/confirm')
 for (const { route } of stack.filter((s) => s.route)) {
   for (const raw of [route.path].flat()) {
     const method = Object.keys(route.methods)[0],
@@ -43,7 +63,8 @@ for (const { route } of stack.filter((s) => s.route)) {
       schema = bodies[op]
     const free =
       raw.startsWith('/health/') || raw === '/auth/csrf' || (method === 'post' && raw.startsWith('/auth/'))
-    const mutation = method !== 'get' && !/^\/(me|admin|auth)\b/.test(raw) && raw !== '/imports/validate'
+    const mutation =
+      method !== 'get' && !/^\/(me|admin|auth)\b/.test(raw) && raw !== '/imports/validate' && !outside(raw)
     const params = []
     function param(name, where = 'header', required = true) {
       params.push({ name, in: where, required, schema: { type: 'string' } })
@@ -61,14 +82,13 @@ for (const { route } of stack.filter((s) => s.route)) {
     if (mutation) param('Idempotency-Key')
     const data = schema ? z.toJSONSchema(schema, { io: 'input', unrepresentable: 'any' }) : null
     if (data) delete data.$schema
-    const status = [
+    const created = [
       'post /auth/sessions',
       'post /admin/people',
       'post /ledger',
       'post /imports/:importId/commit',
-    ].includes(op)
-      ? 201
-      : 200
+    ]
+    const status = created.includes(op) ? 201 : op === 'post /auth/recovery' ? 202 : 200
     paths[path] ??= {}
     paths[path][method] = {
       tags: [raw.split('/')[1]],
@@ -90,7 +110,7 @@ const spec = {
     title: 'MoneyManager REST API',
     version: '1.0.0',
     description:
-      'Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native. Admin routes require Admin. See Backend/README.md for permissions and retry rules.',
+      'Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native. Admin routes require an admin, and some of them the super admin. See Backend/README.md for permissions and retry rules.',
   },
   servers: [{ url: '/api/v1' }],
   components: {

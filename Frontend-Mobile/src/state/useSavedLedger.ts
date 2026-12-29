@@ -1,86 +1,89 @@
-import { useEffect, useEffectEvent, useRef, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useRef, useState } from 'react'
 import { AppState as Phone, useColorScheme } from 'react-native'
+import { withPassword, type AccountState, type SharedPrefs } from '@/domain/account.js'
 import { startCommand } from '@/domain/commands.js'
-import { demoDate, dueReview, formatAmount, fresh } from '@/domain/model.js'
-import { migrateLedger, migratePrefs } from '@/domain/storage.js'
+import { dueReview, formatAmount, fresh } from '@/domain/model.js'
+import { migrateLedger } from '@/domain/storage.js'
+import { clearBackups } from '@/lib/backup'
+import { onConnected } from '@/lib/connection'
 import { goTo } from '@/lib/navigate'
 import { turnTheme } from '@/theme/turn'
-import type { LedgerData, Preferences, Workspace } from '@/types'
+import type { LedgerData, Preferences } from '@/types'
 import { account } from './account'
-import { realAccounts, withPassword } from './accounts'
+import { accountsOf } from './accounts'
 import { homeDefaults, type AppState, type SaveLedger, type Toast } from './app'
 import type { AnySheet, SheetKind, SheetStack } from './sheets'
-import { demoLedger, loadAll, loadLedger, store, storeLedger, type ReminderState } from './store'
+import { loadPhone, store, type ReminderState } from './store'
 import { useClock } from './useClock'
 import { useLedgerView } from './useLedgerView'
 import { useNightlyReminder } from './useNightlyReminder'
-import { useSampleAccounts } from './useSampleAccounts'
 
 // These change saved figures, so they never open while amounts are hidden.
 const needsAmounts: SheetKind[] = ['salary', 'budget', 'opening', 'setup', 'payment', 'editBill', 'resume', 'begin']
 // These work before an account has a ledger. Everything else first asks for the starting numbers.
 const needsNothing: SheetKind[] = [
   ...(['begin', 'backup', 'choice', 'confirm', 'custom', 'invite'] as const),
-  ...(['me', 'password', 'person', 'reveal', 'signOut'] as const),
+  ...(['me', 'password', 'reveal', 'signOut'] as const),
+  ...(['history', 'person', 'personDetails', 'personPassword', 'removePerson'] as const),
 ]
 const notSaved = 'Could not save. What you typed is still here. Free up some space on your phone, then try again.'
-const shared = ['chart', 'dayFirst', 'showDay', 'showInsights'] as const
 const count = (n: number) => (n === 1 ? '1 change' : n + ' changes')
 
+type Options = {
+  online: AccountState
+  error: string
+  setError: (error: string) => void
+  /** Nothing may open by itself right now. */
+  paused: boolean
+}
+
 /**
- * The ledger on screen and everything that changes it: the one of whoever is signed in, or the sample data.
- * What it returns only changes together with something on screen, so sheets, messages and navigation do not
- * redraw the pages.
+ * The ledger of whoever is signed in, and everything that changes it. What it returns only changes together with
+ * something on screen, so sheets, messages and navigation do not redraw the pages.
  */
 export function useSavedLedger(
   { sheets, push, pop, popAll, clear }: SheetStack,
   setToast: (toast: Toast | null) => void,
-  { paused, ask }: { paused: boolean; ask: (question?: string) => void }
+  { online, error, setError, paused }: Options
 ): AppState {
   const now = useClock()
-  const real = now.slice(0, 10)
+  const today = now.slice(0, 10)
   const phone = useColorScheme() === 'dark' ? 'dark' : 'light'
-  const [initial] = useState(() => loadAll(real))
-  const [profile, setProfile] = useState(initial.profile)
-  const [local, setLocal] = useState(initial.ledger.value)
-  const [blocked, setBlocked] = useState(initial.ledger.error)
-  const [onPhone, setOnPhone] = useState(initial.personal)
-  const [ownPrefs, setPrefs] = useState<Preferences>(() =>
-    migratePrefs({ hidden: false, ...homeDefaults, ...initial.prefs.value })
-  )
-  const [reminders, setReminders] = useState(initial.reminders)
-  const [error, setError] = useState('')
-  const sample = useSampleAccounts(true)
-  const online = useSyncExternalStore(account.subscribe, account.get)
-  const mine = profile === 'account'
-  const [blank] = useState(() => migrateLedger(fresh(real)))
-  const started = !mine || !!online.db
-  const db = mine ? (online.db ?? blank) : local
-  const prefs = mine ? { ...ownPrefs, ...online.prefs } : ownPrefs
+  const [kept] = useState(loadPhone)
+  const [device, setDevice] = useState(kept.prefs)
+  const [reminders, setReminders] = useState(kept.reminders)
+  // Shown behind the first questions of a new account. It is empty, and never saved.
+  const [blank] = useState(() => migrateLedger(fresh(today)))
+  const { me, offline, waiting, problem: refused } = online
+  const started = !!online.db
+  const db = online.db ?? blank
+  const prefs: Preferences = { ...homeDefaults, ...online.prefs, ...device, hidden: !!device.hidden }
   /** Opens a sheet that asks for the password, and waits for the answer. */
   const confirm = () => new Promise<boolean>((done) => push({ kind: 'confirm', done }))
-  const accounts = mine ? realAccounts(online, confirm) : sample
-  // A second quick tap still holds the ledger that the first one already replaced.
-  const replaced = useRef<LedgerData | null>(null)
-
-  const demo = profile === 'demo'
-  const today: string = demo ? demoDate : real
-  const { view, setReportFrom, startOver } = useLedgerView(db, today)
+  const accounts = accountsOf(online, confirm)
+  const { view, setReportFrom, startOver, applyFilters } = useLedgerView(db, today)
   const scheme = prefs.theme || phone
+  const sheetOpen = sheets.length > 0
 
   useNightlyReminder({
-    on: !demo && !accounts.signedOut && db.enabled && !!prefs.notify,
+    on: started && db.enabled && !!prefs.notify,
     time: db.reminder,
-    today: real,
+    today,
     reviewed: db.reviewed,
   })
 
+  /** The look and the reminders belong to this phone. How Home is laid out follows the account. */
   function changePrefs(change: Partial<Preferences>) {
-    const next = { ...prefs, ...change }
-    setPrefs(next)
-    if (mine && shared.some((key) => key in change))
-      account.changePrefs(Object.fromEntries(shared.filter((key) => key in change).map((key) => [key, change[key]])))
-    if (initial.prefs.error || !store('preferences', next))
+    const { theme, hidden, notify, ...home } = change
+    if (Object.keys(home).length) account.changePrefs(home as SharedPrefs)
+    if (!['theme', 'hidden', 'notify'].some((key) => key in change)) return
+    const next = {
+      theme: 'theme' in change ? theme : device.theme,
+      hidden: hidden ?? device.hidden,
+      notify: notify ?? device.notify,
+    }
+    setDevice(next)
+    if (kept.error || !store('preferences', { ...next, version: 2 }))
       setError('Your settings will last until the app closes. This phone’s storage is not available.')
   }
 
@@ -88,70 +91,46 @@ export function useSavedLedger(
     setError('')
     if (!started && !needsNothing.includes(kind)) kind = 'begin'
     const sheet = { kind, ...options } as AnySheet
-    const reveals = needsAmounts.includes(kind) || (sheet.kind === 'entry' && (sheet.id || sheet.type === 'salary'))
+    const reveals =
+      needsAmounts.includes(kind) ||
+      (sheet.kind === 'entry' && (sheet.id || sheet.type === 'salary')) ||
+      // Names of chats, goals and prepared changes all repeat amounts.
+      (sheet.kind === 'assist' && sheet.view !== 'settings')
     push(prefs.hidden && reveals ? { kind: 'reveal', next: sheet } : sheet)
   }
 
-  function told(message: string, undo: Omit<Toast, 'message'>) {
-    replaced.current = db
-    setError('')
-    setToast(message ? { message, ...undo } : null)
-    return true
-  }
-  /** Changes a ledger that is only on this phone. */
-  function saveHere(next: LedgerData, message: string, undoable = true) {
-    if (profile === 'account' || blocked || !storeLedger(profile, next)) {
-      setError(blocked || notSaved)
-      return false
-    }
-    setLocal(next)
-    if (profile === 'personal') setOnPhone({ value: next, error: '' })
-    return told(message, { previous: undoable ? db : null })
-  }
-  function undoOnline(key: string, after?: LedgerData, before?: LedgerData) {
+  // ---- Changing the ledger
+
+  // A second quick tap still holds the ledger that the first one already replaced.
+  const replaced = useRef<LedgerData | null>(null)
+  useEffect(() => {
     replaced.current = null
+  }, [db])
+  function undo(key: string, after?: LedgerData, before?: LedgerData) {
     account.undo(key, after, before)
     setToast({ message: 'Change undone.' })
   }
-  const save: SaveLedger = (next, message, command) => {
+  const save: SaveLedger = (next, message, command, undone) => {
     if (replaced.current === db) return false
-    if (!mine) return saveHere(next, message, !!command)
     if (!started) {
       open('begin')
       return false
     }
-    const key = command && command !== 'sample' && account.save(command, next, message)
-    if (key) return told(message, { undo: () => undoOnline(key, next, db) })
-    setError(notSaved)
-    return false
-  }
-  async function restore(next: LedgerData) {
-    if (!mine) {
-      if (!saveHere(next, 'Everything is restored.')) throw new Error(blocked || notSaved)
-      return
+    const key = account.save(command, next, message, undone)
+    if (!key) {
+      setError(notSaved)
+      return false
     }
-    const key = await withPassword(() => account.restore(next), confirm)
-    told('Everything is restored.', key ? { undo: () => undoOnline(key) } : {})
-    replaced.current = null
-  }
-
-  function switchProfile(next: Workspace) {
-    if (profile === next) return pop()
-    if (!store('workspace', next)) return setError('This phone’s storage is not available. Try again in a moment.')
-    if (next !== 'account') {
-      const ledger = loadLedger(next, real)
-      setLocal(ledger.value)
-      setBlocked(ledger.error)
-    }
-    replaced.current = null
-    setProfile(next)
+    replaced.current = db
     setError('')
-    setToast(null)
-    startOver()
-    clear()
-    goTo('Home')
+    setToast(message ? { message, undo: () => undo(key, next, db) } : null)
+    return true
   }
-
+  async function restore(next: LedgerData, message = 'Everything is restored.') {
+    const key = await withPassword(() => account.restore(next), confirm)
+    setError('')
+    setToast({ message, undo: key ? () => undo(key) : undefined })
+  }
   /** The first ledger of an account. */
   function start(next: LedgerData) {
     const ledger = migrateLedger(next)
@@ -159,40 +138,7 @@ export function useSavedLedger(
     else setError(notSaved)
   }
 
-  function storeReminders(next: ReminderState) {
-    setReminders(next)
-    if (!store('reminders', next)) setError('The reminder could not be saved on this phone.')
-  }
-  function snooze(day: string) {
-    storeReminders({ ...reminders, snooze: { date: day, until: Date.now() + 900000, workspace: profile } })
-    setToast({ message: 'I’ll ask again in 15 minutes.' })
-    pop()
-  }
-
-  // Asks what is new when the app opens or comes back, and now and then while it is open.
-  const signedIn = mine && !!online.me
-  useEffect(() => {
-    if (!signedIn) return
-    const look = () => void account.sync(true)
-    look()
-    const timer = setInterval(() => Phone.currentState === 'active' && look(), 30000)
-    const listener = Phone.addEventListener('change', (state) => (state === 'active' ? look() : account.flush()))
-    return () => {
-      clearInterval(timer)
-      listener.remove()
-    }
-  }, [signedIn])
-
-  const needsStart = signedIn && online.loaded && !online.db
-  const askToStart = useEffectEvent(() => open('begin'))
-  useEffect(() => {
-    if (!needsStart) return
-    const timer = setTimeout(() => askToStart(), 0)
-    return () => clearTimeout(timer)
-  }, [needsStart])
-
   // The line at the top of the page keeps saying it. This is for whoever has scrolled away from there.
-  const { problem: refused } = online
   const tell = useEffectEvent((message: string) => setToast({ message, problem: true }))
   useEffect(() => {
     if (!refused) return
@@ -200,54 +146,84 @@ export function useSavedLedger(
     return () => clearTimeout(timer)
   }, [refused])
 
-  const sheetOpen = sheets.length > 0
+  // ---- Keeping up with the server
+
+  // Asks what is new when the app opens or comes back, and now and then while it is open.
+  const signedIn = !!me
+  const look = useEffectEvent(() => void account.look(started && sheetOpen))
+  // What waits is sent at once, also while a sheet is open.
+  const connected = useEffectEvent(() => {
+    if (!offline) return
+    if (waiting.length) void account.sync()
+    look()
+  })
+  useEffect(() => {
+    if (!signedIn) return
+    look()
+    const timer = setInterval(() => Phone.currentState === 'active' && look(), 30000)
+    const listener = Phone.addEventListener('change', (state) => (state === 'active' ? look() : account.flush()))
+    const stop = onConnected(() => connected())
+    return () => {
+      clearInterval(timer)
+      listener.remove()
+      stop()
+    }
+  }, [signedIn])
+
+  const needsStart = signedIn && online.loaded && !started
+  const askToStart = useEffectEvent(() => open('begin'))
+  useEffect(() => {
+    if (!needsStart) return
+    const timer = setTimeout(() => askToStart(), 0)
+    return () => clearTimeout(timer)
+  }, [needsStart])
+
+  // ---- The nightly review
+
+  function storeReminders(next: ReminderState) {
+    setReminders(next)
+    if (!store('reminders', next)) setError('The reminder could not be saved on this phone.')
+  }
+  function snooze(day: string) {
+    storeReminders({ ...reminders, snooze: { date: day, until: Date.now() + 900000, who: accounts.me.id } })
+    setToast({ message: 'I’ll ask again in 15 minutes.' })
+    pop()
+  }
   const checkReminder = useEffectEvent(() => {
-    if (sheetOpen || paused || accounts.signedOut || needsStart) return
-    const at = Date.now()
-    const snoozed = reminders.snooze?.workspace === profile ? reminders.snooze : null
-    const again = snoozed && at >= snoozed.until && !db.reviewed[snoozed.date]
-    const day = demo ? again && snoozed.date : dueReview(db, now, { ...reminders, snooze: snoozed }, at)
+    if (sheetOpen || paused || !started) return
+    const snoozed = reminders.snooze?.who === accounts.me.id ? reminders.snooze : null
+    const day = dueReview(db, now, { ...reminders, snooze: snoozed }, Date.now())
     if (!day) return
     open('review', { date: day })
     storeReminders({
-      sent: demo ? reminders.sent : [...new Set([...(reminders.sent || []).slice(-14), day])],
+      sent: [...new Set([...(reminders.sent || []).slice(-14), day])],
       snooze: snoozed ? null : reminders.snooze,
     })
   })
   useEffect(() => {
     const timer = setTimeout(() => checkReminder(), 0)
     return () => clearTimeout(timer)
-  }, [now, sheetOpen, db, demo, paused])
+  }, [now, sheetOpen, db, paused])
 
-  const { offline, waiting } = online
   const connection = waiting.length
     ? `Not connected. ${count(waiting.length)} will be sent as soon as possible.`
     : 'Not connected. These are your figures from the last time.'
-  const masked = prefs.hidden ? refused.replace(/₹[\d,.]+/g, '••••') : refused
-  const own = online.me ? 'account' : onPhone.value || onPhone.error ? 'phone' : null
   return {
     ...view,
     assist: null,
-    workspace: profile,
-    real,
-    // The demo day is fixed, so its clock is too.
-    time: demo ? '21:30' : now.slice(11, 16),
-    demo,
+    time: now.slice(11, 16),
     prefs,
     scheme,
     error,
-    warning: error || (mine ? masked : blocked) || initial.prefs.error || initial.error,
-    notice: mine && offline ? connection : '',
+    warning: error || (prefs.hidden ? refused.replace(/₹[\d,.]+/g, '••••') : refused) || kept.error,
+    notice: signedIn && offline ? connection : '',
     accounts,
-    own,
-    onPhone: onPhone.value,
     started,
     unsent: waiting.length,
     fmt: (paise, credit) => formatAmount(paise, prefs.hidden, credit),
-    // The assistant is only a sample, so a real ledger does not offer it.
-    ask: demo ? ask : null,
+    // See SavedApp.
+    ask: null,
     add: (options) => open('entry', { date: today, ...options }),
-    begin: () => switchProfile(own === 'phone' ? 'personal' : 'account'),
     start,
     open: open as AppState['open'],
     close: (count) => pop(count),
@@ -257,24 +233,26 @@ export function useSavedLedger(
     },
     save,
     restore,
-    resetDemo: () => void saveHere(demoLedger(), 'The demo is back to its first day.'),
     changePrefs,
     setTheme: (theme, from) =>
       turnTheme({ now: scheme, to: theme || phone, from, change: () => changePrefs({ theme }) }),
-    switchProfile,
     navigate(to, source = null) {
       if (to === 'Reports') setReportFrom(source ? { section: source } : null)
       popAll()
       goTo(to)
     },
-    /** From the sample data, or from what is only on this phone, this leads to the sign-in page. */
+    showEntries(filters) {
+      applyFilters(filters)
+      popAll()
+      goTo('Activity')
+    },
     signOut() {
-      if (!mine) return switchProfile('account')
       clear()
       setToast(null)
       startOver()
       goTo('Home')
       account.signOut()
+      clearBackups()
     },
     setToast,
     snooze,

@@ -147,6 +147,13 @@
 .suggestions .btn {
   pointer-events: none;
 }
+.suggestions .new-category + .sub {
+  margin: 16px 0 8px;
+}
+.suggestions > .row + .new-category,
+.suggestions > .text-button + .new-category {
+  margin-top: 8px;
+}
 .new-category {
   padding: 16px;
   border-radius: 26px;
@@ -169,21 +176,13 @@
 .new-category-name strong {
   font-size: 19px;
 }
-.new-category-name small {
-  display: flex;
-  align-items: center;
-  gap: 5px;
-}
-.new-category-name small svg {
-  color: var(--accent-text);
+.new-category > :is(.text-button, .tag, .note, .ai-more) {
+  margin-top: 12px;
 }
 .tile.big {
   width: 64px;
   height: 64px;
   border-radius: 23px;
-}
-.thinking {
-  animation: think 0.45s ease-in-out infinite;
 }
 .swap {
   border-radius: 16px;
@@ -320,6 +319,19 @@
   [data-typing] .entry-pane > .segments:first-child {
     display: none;
   }
+  /* The keys need the room below, so this stands beside the date. Its words are still read aloud. */
+  .entry-pane > .describe {
+    position: absolute;
+    top: 14px;
+    right: 16px;
+    width: 44px;
+    height: 44px;
+    justify-content: center;
+    padding: 0;
+    border-radius: 50%;
+    background: var(--accent-soft);
+    font-size: 0;
+  }
 }
 @media (max-width: 379px) {
   .top-categories button {
@@ -381,7 +393,7 @@
     gap: 20px;
   }
   .suggestions {
-    max-height: 330px;
+    max-height: 420px;
     overflow-y: auto;
   }
   .new-category .btn {

@@ -1,6 +1,6 @@
 // The stack of bills: paying, skipping, pausing, resuming and changing schedules.
 import assert from 'node:assert/strict'
-import { demo, desktop, run } from './harness.mjs'
+import { book, desktop, run } from './harness.mjs'
 
 const hash = '#Bills'
 const front = (p) => p.locator('.bill-card:not([data-back]) h2').innerText()
@@ -133,7 +133,10 @@ run({
       assert.equal(await front(p), names[2])
       // Only the card in front takes focus.
       const reachable = await p.evaluate(
-        () => [...document.querySelectorAll('.bill-card[data-back] button')].filter((b) => b.checkVisibility({ visibilityProperty: true })).length
+        () =>
+          [...document.querySelectorAll('.bill-card[data-back] button')].filter((b) =>
+            b.checkVisibility({ visibilityProperty: true })
+          ).length
       )
       assert.equal(reachable, 0)
     },
@@ -216,13 +219,10 @@ run({
   },
 
   'use-an-existing-expense': {
-    store: {
-      demo: (() => {
-        const db = demo()
-        const row = { id: 'typed', type: 'expense', date: '2026-12-26', time: '10:00', amount: 79900 }
-        return { ...db, rows: [...db.rows, { ...row, cat: 'house', level: 0, note: 'Home Wi-Fi' }] }
-      })(),
-    },
+    ledger: (() => {
+      const row = { id: 'typed', type: 'expense', date: '2026-12-26', time: '10:00', amount: 79900 }
+      return { ...book(), rows: [...book().rows, { ...row, cat: 'house', level: 0, note: 'Home Wi-Fi' }] }
+    })(),
     hash,
     async run({ click, tap, sheet, closed, load }) {
       const count = (await load()).rows.length

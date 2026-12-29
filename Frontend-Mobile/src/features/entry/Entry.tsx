@@ -236,6 +236,10 @@ export function Entry(sheet: SheetOptions['entry']) {
     />
   )
   const message = shakes ? '' : problem.text || error
+  const strip = size.showAfter && (!size.withDial || size.beside) && <AfterStrip row={row} />
+  const suggestion = assist?.suggest({ note: draft.note, cat: draft.category?.id || '', select: chooseCategory })
+  // An offer takes the place of the strip, so the keys below it stay where they are.
+  const swaps = !!strip && !!suggestion
   const header = (
     <View style={styles.head}>
       <IconButton filled icon={back ? 'left' : 'close'} label={back ? 'Back' : 'Close'} onPress={dismiss} />
@@ -250,7 +254,7 @@ export function Entry(sheet: SheetOptions['entry']) {
         </Text>
         <Icon name={showWhen ? 'up' : 'down'} size={17} weight={2} />
       </Press>
-      <View style={styles.headEnd} />
+      <View style={styles.headEnd}>{!editing && !sheet.copy && assist?.describe}</View>
     </View>
   )
   return (
@@ -291,7 +295,7 @@ export function Entry(sheet: SheetOptions['entry']) {
         ) : receipt ? (
           <Message tone="good">{receipt}</Message>
         ) : (
-          isExpense && size.showAfter && !(size.withDial && !size.beside) && <AfterStrip row={row} />
+          isExpense && (swaps ? <View style={styles.offer}>{suggestion}</View> : strip)
         )}
         {isExpense ? (
           <>
@@ -303,7 +307,7 @@ export function Entry(sheet: SheetOptions['entry']) {
                 setNote={(note) => change({ note })}
               />
             </Shake>
-            {assist?.suggest({ note: draft.note, cat: draft.category?.id || '', select: chooseCategory })}
+            {!swaps && suggestion}
             <TopCategories selected={draft.category?.id} choose={chooseCategory} />
             <Segments
               label="How necessary was it?"
@@ -311,7 +315,6 @@ export function Entry(sheet: SheetOptions['entry']) {
               value={levels[draft.level]}
               select={(name) => change({ level: levels.indexOf(name), levelChosen: true })}
             />
-            {!editing && assist?.describe}
           </>
         ) : (
           <OtherFields form={form} />
@@ -327,6 +330,7 @@ const styles = StyleSheet.create({
   amount: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center' },
   head: { flexDirection: 'row', alignItems: 'center', minHeight: 62, paddingTop: 14, paddingHorizontal: 16 },
   headEnd: { width: 44 },
+  offer: { flexDirection: 'row', justifyContent: 'center', marginTop: -4 },
   when: { flex: 1, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 4, minHeight: 44 },
   besideKeys: { width: 330, justifyContent: 'center', padding: 14 },
 })

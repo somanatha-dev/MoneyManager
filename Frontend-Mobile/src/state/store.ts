@@ -1,45 +1,21 @@
-import { demoBills } from '@/domain/bills.js'
-import { fresh, sample } from '@/domain/model.js'
 import { isLedger, isPreferences, migrateLedger, readLocal, writeLocal } from '@/domain/storage.js'
-import type { LedgerData, Preferences, Workspace } from '@/types'
+import type { LedgerData, Preferences } from '@/types'
 
 // Everything that reads from this phone's storage or writes to it. Nothing here throws.
 
-export type Read<T> = { value: T; error: string }
+type Read<T> = { value: T; error: string }
 export type ReminderState = {
   sent?: string[]
-  snooze?: { date: string; until: number; workspace: string } | null
+  /** `who` is whose review it was. */
+  snooze?: { date: string; until: number; who: string } | null
 }
-/** The ledgers that are only on this phone. */
-export type Local = Exclude<Workspace, 'account'>
+/** What belongs to this phone and not to the account. */
+export type PhonePrefs = Partial<Pick<Preferences, 'theme' | 'hidden' | 'notify'>>
 
-const isWorkspace = (value: unknown) => ['demo', 'personal', 'account'].includes(value as string)
 const isObject = (value: unknown) => !!value && typeof value === 'object'
 
-export const read = <T>(name: string, fallback: T, isValid?: (value: any) => unknown): Read<T> =>
+const read = <T>(name: string, fallback: T, isValid?: (value: any) => unknown): Read<T> =>
   readLocal(name, fallback, isValid)
-export const demoLedger = (): LedgerData => migrateLedger({ ...sample(), bills: demoBills() })
-export const readPersonal = (): Read<LedgerData | null> => read('personal', null, isLedger)
-
-export function loadLedger(profile: Local, today: string): Read<LedgerData> {
-  const result: Read<LedgerData | null> = read(profile, null, isLedger)
-  if (result.value) return { ...result, value: migrateLedger(result.value) }
-  const blank = profile === 'demo' && !result.error ? demoLedger() : migrateLedger(fresh(today))
-  return { ...result, value: blank }
-}
-
-/** What was saved the last time the app was open. */
-export function loadAll(today: string) {
-  const workspace: Read<Workspace> = read('workspace', 'account', isWorkspace)
-  return {
-    profile: workspace.value,
-    ledger: loadLedger(workspace.value === 'personal' ? 'personal' : 'demo', today),
-    personal: readPersonal(),
-    prefs: read<Partial<Preferences>>('preferences', {}, isPreferences),
-    reminders: read<ReminderState>('reminders', {}, isObject).value,
-    error: workspace.error,
-  }
-}
 
 /** False when the phone could not keep it. */
 export function store(name: string, value: unknown) {
@@ -50,17 +26,30 @@ export function store(name: string, value: unknown) {
     return false
   }
 }
-export function remove(name: string) {
+function remove(name: string) {
   try {
     localStorage.removeItem('moneymanager:salary:1:' + name)
   } catch {}
 }
 
-/** Only a complete ledger ever takes the place of the one that is saved. */
-export function storeLedger(profile: Local, ledger: LedgerData) {
-  try {
-    return isLedger(ledger) && store(profile, ledger)
-  } catch {
-    return false
-  }
+/** Where the account keeps its copy. See account.js. */
+export const disk = {
+  read: (name: string, isValid?: (value: any) => unknown) => read<any>(name, null, isValid).value,
+  write: store,
+  remove,
+}
+
+/** What this phone remembers apart from the account. */
+export function loadPhone() {
+  // Earlier versions kept made-up figures and people here.
+  for (const name of ['demo', 'accounts', 'workspace']) remove(name)
+  const { value, error } = read<Partial<Preferences>>('preferences', {}, isPreferences)
+  const prefs: PhonePrefs = { theme: value.theme, hidden: value.hidden, notify: value.notify }
+  return { prefs, error, reminders: read<ReminderState>('reminders', {}, isObject).value }
+}
+
+/** Before there were accounts, entries could be kept on the phone itself. They can move into the account. */
+export function onThisPhone(): LedgerData | null {
+  const { value } = read<LedgerData | null>('personal', null, isLedger)
+  return value?.rows.length ? migrateLedger(value) : null
 }

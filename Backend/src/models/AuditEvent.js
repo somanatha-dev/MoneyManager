@@ -8,5 +8,7 @@ const schema = define({
   at: { type: Date, required: true },
 })
 expireAt(schema, 'at', 365 * 86400)
+// What happened to one account.
+schema.index({ target: 1, at: -1 })
 
 module.exports = { name: 'AuditEvent', collection: 'audit', schema }

@@ -16,7 +16,7 @@ import { useColors } from '@/theme/ThemeProvider'
 import type { Category } from '@/types'
 
 export function CategoryForm({ id }: SheetOptions['category']) {
-  const { db, save, close, error } = useApp()
+  const { db, save, close, error, assist } = useApp()
   const c = useColors()
   const item = db.cats.find((cat) => cat.id === id)
   const [name, setName] = useState(item?.name || '')
@@ -25,7 +25,9 @@ export function CategoryForm({ id }: SheetOptions['category']) {
   const [fixed, setFixed] = useState(item?.fixed || false)
   const [message, setMessage] = useState('')
   const [freshId] = useState(uid)
-  const shown = icon || guessIcon(name)
+  // What AI chose is only for the name it was asked about.
+  const [byAI, setByAI] = useState<{ name?: string; icon?: string }>({})
+  const shown = (byAI.name === name.trim() && byAI.icon) || icon || guessIcon(name)
 
   function submit() {
     const title = name.trim()
@@ -76,11 +78,18 @@ export function CategoryForm({ id }: SheetOptions['category']) {
                   haptic="select"
                   color={on ? c.onSelect : c.ink}
                   background={on ? c.select : c.raised}
-                  onPress={() => setIcon(choice)}
+                  onPress={() => {
+                    setIcon(choice)
+                    setByAI({})
+                  }}
                 />
               )
             })}
           </Chips>
+          {assist?.icon?.({
+            ...{ name, shown, byItself: !icon },
+            choose: (icon: string) => setByAI({ name: name.trim(), icon }),
+          })}
         </Field>
         <Field label="Usually">
           <Segments

@@ -21,8 +21,20 @@ function axisFor(kind, groups) {
   const last = groups.length - 1
   if (kind === 'Week') return groups.map((_, i) => [i, ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun'][i]])
   if (kind === 'Year') return ['Jan', 'Mar', 'May', 'Jul', 'Sep', 'Nov'].map((name, i) => [i * 2, name])
-  if (kind === 'Month') return [[0, label(groups[0].a)], [7, '8'], [14, '15'], [21, '22'], [last, String(last + 1)]]
-  return last ? [[0, label(groups[0].a)], [last, label(groups[last].a)]] : [[0, label(groups[0].a)]]
+  if (kind === 'Month')
+    return [
+      [0, label(groups[0].a)],
+      [7, '8'],
+      [14, '15'],
+      [21, '22'],
+      [last, String(last + 1)],
+    ]
+  return last
+    ? [
+        [0, label(groups[0].a)],
+        [last, label(groups[last].a)],
+      ]
+    : [[0, label(groups[0].a)]]
 }
 
 function PickedPeriod({ group, name }) {
@@ -34,7 +46,11 @@ function PickedPeriod({ group, name }) {
         <strong>{name}</strong>
         <span className="row-amount">{fmt(group.amount)}</span>
       </div>
-      <Entries rows={group.rows.slice(0, 3)} dated={!oneDay} empty={group.checked ? 'Nothing spent.' : 'Nothing was added.'} />
+      <Entries
+        rows={group.rows.slice(0, 3)}
+        dated={!oneDay}
+        empty={group.checked ? 'Nothing spent.' : 'Nothing was added.'}
+      />
       <button
         type="button"
         className="text-button"

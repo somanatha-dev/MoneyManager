@@ -1,9 +1,10 @@
 import './setup'
 import { screen } from 'expo-router/testing-library'
-import { clock, fresh, sample } from '@/domain/model.js'
+import { clock, fresh } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
 import { account } from '@/state/account'
 import type { LedgerData } from '@/types'
+import { book } from './fixtures/ledger.js'
 import { keep, kept, open, pause, tap, type } from './phone'
 
 // The app with an account. The server is only as real as these screens need.
@@ -44,10 +45,17 @@ beforeEach(() => {
     }
     if (path.startsWith('/bootstrap')) return answer({ data: { me: owner, preferences: {}, ledger }, meta })
     if (path === '/admin/people' && method === 'GET') return answer({ data: { people: [person] }, meta })
+    // This one has no assistant yet. The rest of the app does not need it.
+    if (path === '/assistant') return answer({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404)
     if (path !== '/auth/session') sent.push({ path, method: method!, body })
     if (path === '/admin/people/u2/access')
       return answer({ data: { person: { ...person, ...body, revision: 2 } }, meta })
     if (path === '/ledger') return answer({ data: { ledger }, meta })
+    if (path === '/imports/validate') {
+      ledger = body.ledger
+      return answer({ data: { importId: 'i1' }, meta })
+    }
+    if (path === '/imports/i1/commit') return answer({ data: { ledger }, meta: { ...meta, operation: 'o1' } })
     return answer({ data: {}, meta })
   }) as any
 })
@@ -118,14 +126,79 @@ test('someone new starts with their own numbers', async () => {
   expect(screen.queryAllByText('Start with your numbers')).toHaveLength(0)
 })
 
-test('what is only on this phone stays, and can be opened or brought in', async () => {
-  const own = migrateLedger(sample())
+test('a new account is empty: no entry, no bill and no amount that they did not type', async () => {
+  ledger = null
+  await open('/')
+  await signIn()
+  expect(screen.getAllByText('Start with your numbers').length).toBeGreaterThan(0)
+  await pause()
+  ledger = blank()
+  await tap('Fill this in later')
+  expect(sent).toMatchObject([{ path: '/ledger', body: { opening: { opening: 0 } } }])
+  expect(account.get().db).toMatchObject({ rows: [], bills: [], rates: [], plans: [], goals: [], opening: 0 })
+  expect(screen.getAllByText('Three numbers and you’re set').length).toBeGreaterThan(0)
+  for (const page of ['Home', 'Activity', 'Plan', 'Reports']) {
+    await tap(page)
+    await pause(1500)
+    expect(screen.queryAllByText(/₹[1-9]/)).toHaveLength(0)
+    expect(screen.queryAllByText(/[Ss]ample|[Dd]emo\b/)).toHaveLength(0)
+  }
+})
+
+test('nothing made-up is left on a phone that had it', async () => {
+  for (const name of ['demo', 'accounts', 'workspace']) keep(name, 'demo')
+  await open('/')
+  for (const name of ['demo', 'accounts', 'workspace']) expect(kept(name)).toBeNull()
+  expect(screen.getAllByText('Welcome back')).toHaveLength(1)
+  expect(screen.queryAllByText(/[Ss]ample/)).toHaveLength(0)
+})
+
+test('entries from before there were accounts stay on the phone, and can be brought in', async () => {
+  const own = migrateLedger(book())
   keep('personal', own)
   await open('/')
-  await tap('Open what is on this phone')
-  expect(screen.queryAllByText('Welcome back')).toHaveLength(0)
-  expect(kept('workspace')).toBe('personal')
+  expect(screen.getAllByText(/^The entries that are only on this phone are still here/)).toHaveLength(1)
+  await signIn()
+  await tap('Your profile')
+  await tap(/^Backup/)
+  await tap('Bring in what is on this phone')
+  expect(sent).toEqual([])
+  await tap('Replace')
+  expect(sent.map(({ path }) => path)).toEqual(['/imports/validate', '/imports/i1/commit'])
+  expect(sent[0].body.ledger.rows).toHaveLength(own.rows.length)
+  expect(account.get().db!.rows).toHaveLength(own.rows.length)
   expect(kept('personal')).toEqual(own)
+})
+
+test('an account can be emptied, after a warning', async () => {
+  ledger = migrateLedger({ ...book(), enabled: false })
+  await open('/profile')
+  await signIn()
+  await tap(/^Backup/)
+  await tap('Erase everything and start again')
+  expect(screen.getAllByText(/^This erases your \d+ entries/)).toHaveLength(1)
+  expect(sent).toEqual([])
+  await tap('Erase everything')
+  expect(sent[0]).toMatchObject({ path: '/imports/validate', body: { ledger: { rows: [], opening: 0 } } })
+  expect(account.get().db!.rows).toEqual([])
+  expect(screen.getAllByText('Everything is erased. You start from nothing.')).toHaveLength(1)
+  await tap('Undo')
+  expect(sent.at(-1)!.path).toMatch(/^\/operations\/.+\/undo$/)
+})
+
+test('after the server refused a change, the next one can be saved', async () => {
+  await open('/')
+  await signIn()
+  refuse['/entries'] = { status: 409, code: 'LEDGER_CONFLICT', message: 'Not that amount.' }
+  for (const digit of ['4', '7']) {
+    await tap('Add an entry')
+    await tap(digit)
+    await tap('Dining')
+    await tap('Save')
+    if (digit === '4') expect(screen.getAllByText(/Not that amount\./).length).toBeGreaterThan(0)
+    refuse = {}
+  }
+  expect(sent).toMatchObject([{ path: '/entries', body: { amount: 700 } }])
 })
 
 test('an admin turns off someone’s access, and confirms who they are when asked', async () => {

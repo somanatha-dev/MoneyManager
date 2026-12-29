@@ -1,5 +1,6 @@
 const mongoose = require('mongoose')
 const models = require('../models')
+const { problem } = require('./problem')
 
 /** Opens the database and gives back every collection, ready to use. Tests pass a prefix of their own. */
 async function connect(uri, { prefix = '', pool = 20 } = {}) {
@@ -19,8 +20,8 @@ async function connect(uri, { prefix = '', pool = 20 } = {}) {
   try {
     const { setName, msg, maxWireVersion } = await db.db.admin().command({ hello: 1 })
     if (!setName && msg !== 'isdbgrid')
-      throw Error('Saving safely needs a replica set. Atlas always has one.')
-    if (maxWireVersion < 25) throw Error('MongoDB 8.0 or newer is needed.')
+      throw problem('Saving safely needs a replica set. Atlas always has one.')
+    if (maxWireVersion < 25) throw problem('MongoDB 8.0 or newer is needed.')
     const store = {
       db,
       /** Everything inside happens, or none of it. It is tried again if two of them collide. */
@@ -42,6 +43,16 @@ const validatorOf = ({ schema, rules }) => ({
   ...rules,
 })
 
+/** A new version can bring new rules, and not every database user may change them. Nothing was changed then. */
+function explain(error) {
+  if (error.code !== 13) throw error
+  throw problem(
+    'The database user in MONGODB_URI may not update the rules of its collections, which this version needs. ' +
+      'In Atlas, open Database Access, edit that user, choose the role "Atlas admin", wait a minute and try again. ' +
+      'Afterwards you can set the old role back.'
+  )
+}
+
 /** Creates what is missing. Running it again changes nothing. */
 async function prepare(store) {
   const found = new Map((await store.db.db.listCollections().toArray()).map((c) => [c.name, c.options]))
@@ -56,7 +67,7 @@ async function prepare(store) {
           if (error.codeName !== 'NamespaceExists') throw error
         })
       else if (JSON.stringify(options.validator) !== JSON.stringify(validator))
-        await store.db.db.command({ collMod: collection.name, validator })
+        await store.db.db.command({ collMod: collection.name, validator }).catch(explain)
       if (model.schema.indexes().length) await store[key].createIndexes()
     })
   )

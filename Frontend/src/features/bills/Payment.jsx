@@ -1,4 +1,3 @@
-import { billCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Dialog } from '../../components/Dialog.jsx'
@@ -6,6 +5,7 @@ import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { allowance, dayIsOver } from '../../domain/allowance.js'
 import { fullDate, likelyMatches, recordBill } from '../../domain/bills.js'
+import { billCommand } from '../../domain/commands.js'
 import { datePart, label, parseAmount, toInput } from '../../domain/model.js'
 import { BillChoices, BillHead, DayStepper } from './parts.jsx'
 
@@ -20,7 +20,9 @@ function LinkExisting({ matches, id, pick }) {
   const [search, setSearch] = useState('')
   const rows = db.rows
     .filter((row) => row.type === 'expense' && !row.bill)
-    .filter((row) => `${describe(db, row, fmt)} ${row.date} ${row.amount / 100}`.toLowerCase().includes(search.toLowerCase()))
+    .filter((row) =>
+      `${describe(db, row, fmt)} ${row.date} ${row.amount / 100}`.toLowerCase().includes(search.toLowerCase())
+    )
     .sort((a, b) => matches.includes(b) - matches.includes(a) || b.date.localeCompare(a.date))
   return (
     <>
@@ -37,7 +39,13 @@ function LinkExisting({ matches, id, pick }) {
       </div>
       <div className="link-list">
         {rows.map((row) => (
-          <button key={row.id} type="button" className="choice" aria-pressed={row.id === id} onClick={() => pick(row.id)}>
+          <button
+            key={row.id}
+            type="button"
+            className="choice"
+            aria-pressed={row.id === id}
+            onClick={() => pick(row.id)}
+          >
             <span>{describe(db, row, fmt)}</span>
             {row.id === id && <Icon name="check" />}
           </button>
@@ -68,7 +76,7 @@ export function Payment({ b, item, back, onPaid }) {
     setMessage('')
     setSeparate(false)
   }
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
     if (linking && !linkId) return setMessage('Choose the expense first.')
     if (!linking && !amount) return setMessage('Enter what you paid.')
@@ -80,7 +88,7 @@ export function Payment({ b, item, back, onPaid }) {
         ...(linking ? { existingEntryId: linkId } : { ...fields, time, date, amount, separate }),
       })
       const message = b.name + (linking ? ' linked.' : refill ? ' refill recorded.' : ' marked as paid.')
-      if (!await save(next, message, command)) return
+      if (!save(next, message, command)) return
       close(back ? 99 : 1)
       onPaid?.()
     } catch (failure) {
@@ -91,7 +99,12 @@ export function Payment({ b, item, back, onPaid }) {
   return (
     <Dialog
       title={(refill ? 'Record a refill of ' : 'Mark as paid: ') + b.name}
-      header={<BillHead {...{ b, back }} text={item.due ? 'Due ' + label(item.due, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Refill'} />}
+      header={
+        <BillHead
+          {...{ b, back }}
+          text={item.due ? 'Due ' + label(item.due, { weekday: 'short', day: 'numeric', month: 'short' }) : 'Refill'}
+        />
+      }
     >
       <form className="form" onSubmit={submit} onChange={clear}>
         {linking ? (

@@ -8,10 +8,13 @@ import { Stack } from 'expo-router'
 import * as SplashScreen from 'expo-splash-screen'
 import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
+import { Crash } from '@/shell/Crash'
 import { ThemeReveal } from '@/shell/ThemeReveal'
 import { SavedApp } from '@/state/SavedApp'
 
 SplashScreen.preventAutoHideAsync()
+
+export { Crash as ErrorBoundary }
 
 export const unstable_settings = { anchor: '(tabs)' }
 

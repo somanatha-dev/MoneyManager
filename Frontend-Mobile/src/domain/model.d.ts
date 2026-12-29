@@ -24,6 +24,8 @@ export const sum: (rows: { amount: number }[]) => number
 export const ofType: (rows: Row[], type: EntryType) => Row[]
 export const expenses: (rows: Row[]) => Row[]
 export const inbound: (row: Row) => boolean
+/** The order of two dates. */
+export const byDate: (a: string, b: string) => number
 export const newest: (a: Row, b: Row) => number
 export const during: (rows: Row[], from: string, to: string) => Row[]
 export const effective: <T extends Since>(series: T[], month: string) => Partial<T>
@@ -34,8 +36,6 @@ export function changeEntry(db: LedgerData, record: Row, remove?: boolean): Ledg
 export function outstanding(db: LedgerData, loan: Row, except?: string | null): number
 export function periods(kind: string, anchor: string, custom: string[], today: string): Period
 export function fresh(start: string): LedgerData
-export const demoDate: string
-export function sample(): LedgerData
 export const mask: string
 export function formatAmount(amount: number, hidden: boolean, positive?: boolean): string
 export function findMatches(rows: Row[], db: LedgerData, filters?: Partial<Filters>, hidden?: boolean): Row[]

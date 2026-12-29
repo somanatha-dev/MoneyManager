@@ -1,15 +1,16 @@
-import { addCategoryCommand, editCategoryCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { IconButton, Segments } from '../../components/controls.jsx'
 import { CategoryTile } from '../../components/entries.jsx'
 import { Field, FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
+import { entryCount } from '../../components/words.js'
 import { categoryLook, guessIcon, iconChoices, newCategory, rankCategories } from '../../domain/categories.js'
+import { addCategoryCommand, editCategoryCommand } from '../../domain/commands.js'
 import { levels, uid } from '../../domain/model.js'
 
 export function CategoryForm({ modal: { id } }) {
-  const { db, save, close, error } = useApp()
+  const { db, save, close, error, assist } = useApp()
   const item = db.cats.find((cat) => cat.id === id)
   const [name, setName] = useState(item?.name || '')
   const [icon, setIcon] = useState(item ? categoryLook(item).icon : null)
@@ -17,9 +18,11 @@ export function CategoryForm({ modal: { id } }) {
   const [fixed, setFixed] = useState(item?.fixed || false)
   const [message, setMessage] = useState('')
   const [freshId] = useState(uid)
-  const shown = icon || guessIcon(name)
+  // What AI chose is only for the name it was asked about.
+  const [byAI, setByAI] = useState({})
+  const shown = (byAI.name === name.trim() && byAI.icon) || icon || guessIcon(name)
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
     const title = name.trim()
     if (!title || db.cats.some((cat) => cat.id !== item?.id && cat.name.toLowerCase() === title.toLowerCase()))
@@ -29,7 +32,7 @@ export function CategoryForm({ modal: { id } }) {
     const command = item
       ? editCategoryCommand(item.id, { name: title, icon: shown, level, fixed })
       : addCategoryCommand(category)
-    if (await save({ ...db, cats }, title + (item ? ' updated.' : ' added.'), command)) close()
+    if (save({ ...db, cats }, title + (item ? ' updated.' : ' added.'), command)) close()
   }
 
   return (
@@ -56,10 +59,17 @@ export function CategoryForm({ modal: { id } }) {
               icon={choice}
               label={'Use the ' + choice + ' icon'}
               aria-pressed={choice === shown}
-              onClick={() => setIcon(choice)}
+              onClick={() => {
+                setIcon(choice)
+                setByAI({})
+              }}
             />
           ))}
         </div>
+        {assist.icon({
+          ...{ name, shown, byItself: !icon },
+          choose: (icon) => setByAI({ name: name.trim(), icon }),
+        })}
       </div>
       <div className="field">
         <span className="field-name">Usually</span>
@@ -87,7 +97,7 @@ export function Categories() {
     save(
       { ...db, cats: db.cats.map((cat) => (cat.id === item.id ? { ...cat, archived: value } : cat)) },
       `${item.name} ${value ? 'put away' : 'is back'}.`,
-      editCategoryCommand(item.id, { archived: value }),
+      editCategoryCommand(item.id, { archived: value })
     )
   return (
     <div className="form">
@@ -100,7 +110,7 @@ export function Categories() {
               <span className="row-text">
                 <strong>{cat.name}</strong>
                 <small>
-                  {cat.count === 1 ? '1 entry' : cat.count + ' entries'}, {levels[cat.level].toLowerCase()}
+                  {entryCount(cat.count)}, {levels[cat.level].toLowerCase()}
                 </small>
               </span>
             </button>

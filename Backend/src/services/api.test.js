@@ -1,70 +1,31 @@
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
-const { startTest } = require('../db/testStore')
-const { sample, summary, outstanding, periods } = require('../../../Frontend/src/domain/model.js')
-const { demoBills, unpaid } = require('../../../Frontend/src/domain/bills.js')
+const { once } = require('node:events')
+const fs = require('node:fs')
+const os = require('node:os')
+const path = require('node:path')
+const { createApp } = require('../app')
+const { startTest, createClient, join } = require('../db/testStore')
+const { summary, outstanding, periods } = require('../../../Frontend/src/domain/model.js')
+const { unpaid } = require('../../../Frontend/src/domain/bills.js')
 const { allowance } = require('../../../Frontend/src/domain/allowance.js')
 const { spendingGroups } = require('../../../Frontend/src/domain/chartData.js')
-const { follow } = require('../../../Frontend/src/domain/sync.js')
+const { demoBills, sample } = require('../../../Frontend/tests/fixtures/ledger.js')
 const today = '2026-12-27'
 const month = (db) => summary(db, '2026-12-01', today)
 test('connected API in isolated replica set', async (t) => {
-  const { config, secret, messages, store, close } = await startTest()
+  const { config, owner, messages, store, close } = await startTest()
   t.after(close)
-  const email = 'owner@example.test',
-    password = 'Test-' + randomUUID()
-  function client() {
-    let auth,
-      mark,
-      rev = 0
-    async function request(path, body, options = {}) {
-      const { method = body ? 'POST' : 'GET', status = 200, key = randomUUID(), version = rev } = options
-      const held = mark
-      const response = await fetch(config.origin + '/api/v1/' + path, {
-        method,
-        headers: {
-          'X-Client': 'native',
-          'If-Match': '"' + version + '"',
-          'Idempotency-Key': key,
-          'Content-Type': 'application/json',
-          ...(auth ? { Authorization: 'Bearer ' + auth } : {}),
-        },
-        body: body ? JSON.stringify(body) : undefined,
-      })
-      const value = await response.json()
-      assert.ok(
-        [].concat(status).includes(response.status),
-        path + ' ' + response.status + ' ' + JSON.stringify(value.error)
-      )
-      if (value.data?.token) auth = value.data.token
-      if (!value.meta?.mark) return value
-      // Every answer is followed the way the apps do it, and must lead to exactly what is stored.
-      rev = value.meta.revision
-      mark = value.meta.mark
-      if (value.data.ledger || !held || !value.meta.replayed) request.db = follow(request.db, value.data)
-      if (method !== 'GET') assert.deepEqual(request.db, (await stored()).data.ledger, path)
-      return value
-    }
-    const get = async (path) =>
-      (
-        await fetch(config.origin + '/api/v1/' + path, {
-          headers: { 'X-Client': 'native', Authorization: 'Bearer ' + auth },
-        })
-      ).json()
-    const stored = () => get('ledger/changes?since=')
-    /** Catches up from the last answer, like an app that was in the background. */
-    request.sync = () => request('ledger/changes?since=' + mark)
-    request.mark = () => mark
-    return request
-  }
+  const { email, password } = owner
+  const client = () => createClient(config)
   const a = client(),
     b = client()
-  await t.test('authentication, one-time setup and origin checks', async () => {
+  await t.test('authentication and origin checks', async () => {
     await a('ledger/changes', null, { status: 401 })
-    const setup = { email, name: 'Test admin', password, token: secret }
-    await a('auth/setup', setup)
-    await a('auth/setup', setup, { status: 422 })
+    await a('auth/sessions', { email, password: 'not-the-password' }, { status: 401 })
+    // There is no other way in than signing in.
+    for (const old of ['setup', 'invitations/accept']) await a('auth/' + old, {}, { status: 401 })
     await a('auth/sessions', { email, password }, { status: 201 })
     const forged = await fetch(config.origin + '/api/v1/ledger', {
       method: 'POST',
@@ -152,10 +113,7 @@ test('connected API in isolated replica set', async (t) => {
     assert.equal(a.db.reviewed[row.date], undefined)
   })
   await t.test('multiple devices and access isolation', async () => {
-    const account = await a('admin/people', { email: 'member@example.test', name: 'Other' }, { status: 201 })
-    const id = account.data.person.id
-    await b('auth/invitations/accept', { token: account.data.link.split('#')[1], password })
-    await b('auth/sessions', { email: 'member@example.test', password }, { status: 201 })
+    const { id } = await join(a, b, { email: 'member@example.test', name: 'Other', password })
     await b('admin/people', null, { status: 403 })
     await b('ledger', {}, { status: 201 })
     await b('entries/' + fixture.rows[0].id, { amount: 1 }, { method: 'PATCH', status: 404 })
@@ -171,9 +129,7 @@ test('connected API in isolated replica set', async (t) => {
     await b('auth/sessions', { email: 'member@example.test', password }, { status: 201 })
     const admin = 'admin/people/' + id
     const v = (await a(admin)).data.revision
-    const mail = await a(admin + '/recovery', {}, { version: v })
-    assert.equal(mail.data.link, undefined)
-    await a(admin + '/access', { on: false }, { method: 'PUT', version: v + 1 })
+    await a(admin + '/access', { on: false }, { method: 'PUT', version: v })
     await b('ledger/changes', null, { status: 401 })
     const second = client()
     await second('auth/sessions', { email, password }, { status: 201 })
@@ -243,6 +199,8 @@ test('connected API in isolated replica set', async (t) => {
     const prev = (await c('ledger/changes')).meta.revision
     const d = client()
     await d('auth/sessions', { email, password }, { status: 201 })
+    // Either of them can win, and each takes in the answer. So both know the ledger, as the apps do.
+    await d('ledger/changes')
     const body = { type: 'income', note: 'Race', amount: 5757, date: '2026-12-27', time: '15:36' }
     const one = async (call) =>
       (await call('entries', body, { version: prev, status: [200, 412] })).error?.code || 'ok'
@@ -280,42 +238,6 @@ test('connected API in isolated replica set', async (t) => {
     await a('entries', { ...payment, time: '12:00', date: loan.date }, { status: 409 })
     await a('imports/validate', { ...sample(), opening: 0.01 }, { status: 422 })
     await a('me', { role: 'Admin' }, { method: 'PATCH', status: 422, version: 1 })
-  })
-
-  await t.test('recovery reaches only verified owner, rejects replay and revokes old sessions', async () => {
-    const mail = 'recipient@example.test',
-      newPassword = 'New-' + randomUUID()
-    const account = await a('admin/people', { email: mail, name: 'Recipient' }, { status: 201 })
-    const link = account.data.link.split('#')[1],
-      id = account.data.person.id
-    const c = client()
-    await c('auth/invitations/accept', { token: link, password })
-    await c('auth/invitations/accept', { token: link, password }, { status: 422 })
-    await c('auth/sessions', { email: mail, password }, { status: 201 })
-    const path = 'admin/people/' + id
-    const version = async () => (await a(path)).data.revision
-    await a(path + '/recovery', {}, { version: await version(), status: 422 })
-    await c('me/email-verifications', { email: mail, currentPassword: password })
-    await c('auth/email/confirm', { token: messages.at(-1).link.split('#')[1] })
-    await c('auth/sessions', { email: mail, password }, { status: 201 })
-    const result = await a(path + '/recovery', {}, { version: await version() })
-    assert.equal(messages.at(-1).to, mail)
-    const token = messages.at(-1).link.split('#')[1]
-    assert.ok(!JSON.stringify(result).includes(token))
-    await c('auth/recovery/complete', { token, password: newPassword })
-    await c('auth/session', null, { status: 401 })
-    await c('auth/recovery/complete', { token, password: newPassword }, { status: 422 })
-    await c('auth/sessions', { email: mail, password: newPassword }, { status: 201 })
-    await c('me/password', { password, currentPassword: newPassword }, { method: 'PUT' })
-    await c('auth/session', null, { status: 401 })
-    await c('auth/sessions', { email: mail, password }, { status: 201 })
-    await a(path + '/role', { role: 'Admin' }, { method: 'PUT', version: await version() })
-    await c('auth/session', null, { status: 401 })
-    await c('auth/sessions', { email: mail, password }, { status: 201 })
-    await c('admin/people')
-    await c('admin/people/' + id + '/access', { on: false }, { method: 'PUT', status: 403 })
-    await c('auth/sessions', null, { method: 'DELETE' })
-    await c('auth/session', null, { status: 401 })
   })
 
   await t.test('rollback after an injected failure leaves no orphan or partial revision', async () => {
@@ -374,8 +296,8 @@ test('connected API in isolated replica set', async (t) => {
     } finally {
       await second.db.close()
     }
-    const server = require('../app').createApp(second, config).listen(0, '127.0.0.1')
-    await require('node:events').once(server, 'listening')
+    const server = createApp(second, config).listen(0, '127.0.0.1')
+    await once(server, 'listening')
     try {
       const root = 'http://127.0.0.1:' + server.address().port + '/api/v1/health/'
       assert.equal((await fetch(root + 'live')).status, 200)
@@ -384,6 +306,105 @@ test('connected API in isolated replica set', async (t) => {
       await new Promise((resolve) => server.close(resolve))
     }
     await a('operations/' + result.meta.operation + '/undo', {})
+  })
+  await t.test('a phone behind a host that hands out cookies is still a phone', async () => {
+    const cookie = '__cf_bm=abc; route=1'
+    const send = (path, options) =>
+      fetch(config.origin + '/api/v1/' + path, {
+        ...options,
+        headers: {
+          'X-Client': 'native',
+          Cookie: cookie,
+          'Content-Type': 'application/json',
+          ...options.headers,
+        },
+      })
+    const signIn = await send('auth/sessions', { method: 'POST', body: JSON.stringify({ email, password }) })
+    assert.equal(signIn.status, 201)
+    const { token } = (await signIn.json()).data
+    const Authorization = 'Bearer ' + token
+    assert.equal((await send('bootstrap', { headers: { Authorization } })).status, 200)
+    assert.equal((await send('auth/session', { method: 'DELETE', headers: { Authorization } })).status, 200)
+    // A browser that is signed in here never counts as a phone, whatever it says.
+    const browser = { Cookie: 'mm_csrf=x', Origin: '' }
+    assert.equal((await send('auth/recovery', { method: 'POST', body: '{}', headers: browser })).status, 403)
+  })
+  await t.test('a large upload is only read from someone who is signed in', async () => {
+    const send = (path, size) =>
+      fetch(config.origin + '/api/v1/' + path, {
+        method: 'POST',
+        headers: { 'X-Client': 'native', 'Content-Type': 'application/json' },
+        body: JSON.stringify({ ledger: 'x'.repeat(size) }),
+      })
+    assert.equal((await send('imports/validate', 3000000)).status, 401)
+    assert.equal((await send('auth/sessions', 100000)).status, 413)
+  })
+  await t.test('pages only run what belongs to them', async () => {
+    const website = fs.mkdtempSync(path.join(os.tmpdir(), 'money-website-'))
+    const index = path.join(website, 'index.html')
+    fs.writeFileSync(index, '<style>a{}</style><script>1</script><script type="module" src="/a.js"></script>')
+    fs.writeFileSync(path.join(website, 'favicon.svg'), '<svg xmlns="http://www.w3.org/2000/svg"/>')
+    const server = createApp(store, { ...config, website, production: true }).listen(0, '127.0.0.1')
+    await once(server, 'listening')
+    const at = 'http://127.0.0.1:' + server.address().port
+    const rule = (response, name) =>
+      response.headers
+        .get('content-security-policy')
+        .split('; ')
+        .filter((one) => one.startsWith(name + ' '))
+    try {
+      const home = await fetch(at + '/')
+      const html = await home.text()
+      const [, nonce] = /<style nonce="([^"]+)">/.exec(html)
+      assert.ok(html.includes(`<script nonce="${nonce}">1`))
+      assert.ok(html.includes('<script type="module" src="/a.js">'))
+      for (const name of ['script-src', 'style-src'])
+        assert.deepEqual(rule(home, name), [`${name} 'self' 'nonce-${nonce}'`])
+      assert.doesNotMatch(home.headers.get('content-security-policy'), /unsafe/)
+      assert.deepEqual(rule(home, 'default-src'), ["default-src 'none'"])
+      assert.deepEqual(rule(home, 'form-action'), ["form-action 'self'"])
+      assert.match(home.headers.get('permissions-policy'), /camera=\(\)/)
+      assert.equal(home.headers.get('cache-control'), 'no-store')
+      // It is read once, and gets a new nonce every time.
+      fs.writeFileSync(index, 'something else')
+      const again = await (await fetch(at + '/')).text()
+      assert.ok(again.includes('<script nonce="') && !again.includes(nonce))
+      // A second rule of the same name would be ignored by browsers.
+      assert.deepEqual(rule(await fetch(at + '/account/login'), 'form-action'), ["form-action 'none'"])
+      const icon = await fetch(at + '/favicon.svg')
+      assert.equal(icon.headers.get('cache-control'), 'public, max-age=86400')
+      const missing = await fetch(at + '/robots.txt')
+      assert.deepEqual([missing.status, missing.headers.get('cache-control')], [404, 'no-store'])
+    } finally {
+      await new Promise((resolve) => server.close(resolve))
+      fs.rmSync(website, { recursive: true })
+    }
+  })
+  await t.test('callers are told their own address', async () => {
+    const answer = await fetch(config.origin + '/api/v1/health/live', {
+      headers: { 'X-Forwarded-For': '203.0.113.7' },
+    })
+    assert.deepEqual(await answer.json(), { live: true, you: '203.0.113.7' })
+  })
+  await t.test('guessing one account from many addresses is slowed down too', async () => {
+    const attempt = async (email, i) => {
+      const { status } = await fetch(config.origin + '/api/v1/auth/sessions', {
+        method: 'POST',
+        headers: {
+          ...{ 'X-Client': 'native', 'Content-Type': 'application/json' },
+          'X-Forwarded-For': '198.51.100.' + i,
+        },
+        body: JSON.stringify({ email, password: 'not-the-password' }),
+      })
+      return status
+    }
+    const found = []
+    for (let i = 0; i < 52; i += 13)
+      found.push(
+        ...(await Promise.all(Array.from({ length: 13 }, (_, k) => attempt('Someone@example.test', i + k))))
+      )
+    assert.deepEqual([found.filter((x) => x === 401).length, found.filter((x) => x === 429).length], [50, 2])
+    assert.equal(await attempt('another@example.test', 90), 401)
   })
   await t.test('guessing a password is slowed down, signing in is not', async () => {
     const attempt = (word) =>

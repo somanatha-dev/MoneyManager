@@ -1,7 +1,11 @@
+const fs = require('node:fs')
 const path = require('node:path')
 const { connect } = require('./src/db')
 const { keepClean } = require('./src/db/cleaner')
+const { problem } = require('./src/db/problem')
 const { createApp } = require('./src/app')
+const { createGroq } = require('./src/ai/groq')
+const { createMessages } = require('./src/services/messages')
 require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true })
 function config() {
   const port = Number(process.env.PORT || 4080)
@@ -10,26 +14,18 @@ function config() {
   const origin = new URL(process.env.PUBLIC_APP_URL || 'http://127.0.0.1:5173').origin
   const devOrigins = production || process.env.PUBLIC_APP_URL ? [] : [apiOrigin, 'http://localhost:5173']
   if (production && (!process.env.MONGODB_URI || !origin.startsWith('https:')))
-    throw Error('Set MONGODB_URI and PUBLIC_APP_URL for production.')
-  let deliver
-  if (process.env.SMTP_URL && process.env.MAIL_FROM) {
-    const sender = require('nodemailer').createTransport(process.env.SMTP_URL)
-    deliver = (to, purpose, link) =>
-      sender.sendMail({
-        to,
-        from: process.env.MAIL_FROM,
-        subject: purpose === 'verify' ? 'Verify your MoneyManager address' : 'MoneyManager password recovery',
-        text:
-          'Use this private link within 20 minutes to continue.\n' +
-          link +
-          '\nIgnore this if you did not request it.',
-      })
-  }
+    throw problem('Set MONGODB_URI and PUBLIC_APP_URL for production.')
+  const proxies = process.env.TRUST_PROXY?.trim() || (production ? '1' : '')
+  if (!/^\d?$/.test(proxies)) throw problem('TRUST_PROXY is the number of proxies in front of this server.')
   return {
     port,
+    production,
     origin,
     devOrigins,
-    deliver,
+    // On a host, requests come in from outside. Here, nobody else on the network can reach the server.
+    host: process.env.HOST?.trim() || (production ? '0.0.0.0' : '127.0.0.1'),
+    trustProxy: proxies ? Number(proxies) : 'loopback',
+    ...createMessages(process.env),
     uri: process.env.MONGODB_URI || require('./src/db/local').uri(),
   }
 }
@@ -40,15 +36,34 @@ async function main() {
   const settings = config()
   const store = await connect(settings.uri)
   const stopCleaning = keepClean(store)
-  const server = createApp(store, settings).listen(settings.port, '127.0.0.1', () => {
-    console.log('MoneyManager API listening on http://127.0.0.1:' + settings.port)
-    console.log('Open ' + settings.origin + ' in your browser')
+  // The only place that gives the assistant a way out. Starting the server sends nothing.
+  settings.ai = createGroq({
+    env: process.env,
+    store,
+    transport: fetch,
+    log: ({ task, model, ms, tokens, problem }) =>
+      console.log(`AI ${task}, ${model}: ${problem || 'ok'}, ${ms} ms, ${tokens ?? 'unknown'} tokens`),
   })
-  const stop = () =>
+  const server = createApp(store, settings).listen(settings.port, settings.host, () => {
+    console.log('MoneyManager is listening on http://' + settings.host + ':' + settings.port)
+    // The built website is right here. Without it, the one from `npm run dev` is used.
+    const here = fs.existsSync(path.join(__dirname, '../Frontend/dist')) && settings.devOrigins[0]
+    console.log('Open ' + (here || settings.origin) + ' in your browser')
+    console.log('Codes for forgotten passwords: ' + (settings.codes?.how ?? 'not set up'))
+    if (settings.warning)
+      console.log('  ' + settings.warning + ' See Backend/README.md, Forgotten passwords.')
+  })
+  // Longer than a proxy keeps a connection open. Otherwise it sometimes uses one that has just been closed.
+  server.keepAliveTimeout = 65000
+  server.headersTimeout = 66000
+  const stop = () => {
+    // A request that never ends must not keep an old version running.
+    setTimeout(() => process.exit(1), 10000).unref()
     server.close(async () => {
       stopCleaning()
       await store.db.close()
     })
+  }
   process.once('SIGINT', stop)
   process.once('SIGTERM', stop)
   server.on('error', async (err) => {
@@ -59,11 +74,12 @@ async function main() {
 }
 if (require.main === module)
   main().catch((e) => {
+    process.exitCode = 1
+    if (e.public) return console.error(e.message)
     console.error(
       'Startup failed. Check MONGODB_URI in Backend/.env, and that Atlas allows this network address.',
       e.name,
       e.code || ''
     )
-    process.exitCode = 1
   })
 module.exports = { config }

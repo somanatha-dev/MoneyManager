@@ -2,22 +2,21 @@ import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { CardHead } from '../../components/cards.jsx'
 import { IconButton } from '../../components/controls.jsx'
+import { questionsFor } from '../assistant/words.js'
 
-const questions = [
-  'Why did I spend more this month?',
-  'Which bills are due next week?',
-  'Can I buy a ₹5,000 smartwatch before payday?',
-]
-
-// The preview answers these from sample data. Nothing is sent anywhere.
+// The chat answers from the entries of this account.
 export function AskCard() {
-  const { ask } = useApp()
+  const { ask, assist, db, today } = useApp()
   const [text, setText] = useState('')
   if (!ask) return null
+  const ai = assist.state === 'on'
+  const questions = questionsFor(db, today, ai).first
   return (
     <section className="card home-ask">
-      <CardHead title="Ask about your money">
-        <span className="tag">Sample answers</span>
+      <CardHead title={ai ? 'Ask AI about your money' : 'Ask about your money'}>
+        <button type="button" className="text-button" onClick={() => ask()}>
+          Open chat
+        </button>
       </CardHead>
       <div className="chips">
         {questions.map((question) => (
@@ -35,7 +34,7 @@ export function AskCard() {
       >
         <input
           aria-label="Your question"
-          placeholder="Type a question"
+          placeholder={ai ? 'Ask anything, in your own words' : 'Type a question'}
           value={text}
           maxLength={300}
           onChange={(event) => setText(event.target.value)}

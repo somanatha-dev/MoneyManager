@@ -27,8 +27,15 @@ export function Loan({ modal }) {
         ]}
       />
       <div>
-        <Pair name={'Borrowed ' + label(loan.date)} value={fmt(loan.amount)} onClick={() => open('entry', { id: loan.id })} />
-        <Pair name="Pay back by" value={loan.due ? label(loan.due) + (rest && loan.due < today ? ', late' : '') : 'No date'} />
+        <Pair
+          name={'Borrowed ' + label(loan.date)}
+          value={fmt(loan.amount)}
+          onClick={() => open('entry', { id: loan.id })}
+        />
+        <Pair
+          name="Pay back by"
+          value={loan.due ? label(loan.due) + (rest && loan.due < today ? ', late' : '') : 'No date'}
+        />
       </div>
       <div>
         <h3 className="heading small">Repayments</h3>

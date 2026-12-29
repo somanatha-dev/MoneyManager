@@ -1,17 +1,21 @@
+import { Redirect } from 'expo-router'
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button } from '@/components/buttons'
-import { Between, Card, Empty, Standout } from '@/components/cards'
+import { Avatar, Between, Card, Empty, RowItem, Standout } from '@/components/cards'
 import { FindField } from '@/components/fields'
 import { Columns, Page, PageHead } from '@/components/Page'
 import { Text } from '@/components/Text'
+import { label } from '@/domain/model.js'
+import { initials, isAdmin, isSuper } from '@/domain/people.js'
 import { useApp } from '@/state/app'
 import { display } from '@/theme/type'
+import type { Person } from '@/types'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow'
 
 function Summary() {
   const { accounts, open } = useApp()
-  const { people } = accounts
+  const people = accounts.people.filter((person) => !person.erasedOn)
   return (
     <Standout>
       <Between>
@@ -29,31 +33,82 @@ function Summary() {
       <View style={styles.note}>
         <PrivacyNote />
       </View>
-      <Button tone="primary" size="large" icon="userPlus" onPress={() => open('invite')}>
-        Create account
-      </Button>
+      <View style={styles.buttons}>
+        <Button style={styles.button} tone="primary" size="large" icon="userPlus" onPress={() => open('invite')}>
+          Create account
+        </Button>
+        {isSuper(accounts.me) && (
+          <Button style={styles.button} size="large" icon="clock" onPress={() => open('history')}>
+            Changes
+          </Button>
+        )}
+      </View>
     </Standout>
+  )
+}
+
+/** Someone whose account was deleted, until it is erased. */
+function DeletedRow({ person, first }: { person: Person; first?: boolean }) {
+  const { open } = useApp()
+  return (
+    <RowItem
+      first={first}
+      arrow
+      style={{ minHeight: 72 }}
+      lead={<Avatar name={initials(person.name)} tint={person.tint} off />}
+      title={person.name}
+      text={'Erased on ' + label(person.erasedOn!, { day: 'numeric', month: 'long' })}
+      onPress={() => open('person', { id: person.id })}
+    />
+  )
+}
+
+function Group({ title, people }: { title: string; people: Person[] }) {
+  return (
+    <Card style={{ paddingBottom: 8 }}>
+      <View style={styles.title}>
+        <Text kind="heading" accessibilityRole="header">
+          {title}
+        </Text>
+        <Text kind="sub">{String(people.length)}</Text>
+      </View>
+      {people.map((person, i) => {
+        const Row = person.erasedOn ? DeletedRow : PersonRow
+        return <Row key={person.id} person={person} first={!i} />
+      })}
+    </Card>
   )
 }
 
 function PeopleList() {
   const { people } = useApp().accounts
   const [query, setQuery] = useState('')
-  const shown = people.filter((person) =>
-    `${person.name} ${person.email}`.toLowerCase().includes(query.trim().toLowerCase())
+  const found = people.filter((person) =>
+    `${person.name} ${person.email} ${person.phone}`.toLowerCase().includes(query.trim().toLowerCase())
   )
+  const here = found.filter((person) => !person.erasedOn)
+  const groups: [string, Person[]][] = [
+    ['Admins', here.filter((person) => person.role === 'Admin')],
+    ['Members', here.filter((person) => person.role === 'Member')],
+    ['Deleted', found.filter((person) => person.erasedOn)],
+  ]
   return (
-    <Card style={{ paddingVertical: 10 }}>
+    <View style={{ gap: 12 }}>
       {people.length > 6 && <FindField label="Find a person" value={query} change={setQuery} />}
-      {shown.map((person, i) => (
-        <PersonRow key={person.id} person={person} first={!i} />
-      ))}
-      {!shown.length && <Empty icon="user">{people.length ? 'No one by that name.' : 'No accounts yet.'}</Empty>}
-    </Card>
+      {groups.map(([title, members]) => members.length > 0 && <Group key={title} title={title} people={members} />)}
+      {!found.length && (
+        <Card>
+          <Empty icon="user">{people.length ? 'No one by that name.' : 'No accounts yet.'}</Empty>
+        </Card>
+      )}
+    </View>
   )
 }
 
 export function People() {
+  const { accounts } = useApp()
+  // Whoever is not an admin, or not any more, has nothing to do here.
+  if (!accounts.signedOut && !isAdmin(accounts.me)) return <Redirect href="/profile" />
   return (
     <Page bare head={<PageHead plain title="People" back="Profile" />}>
       <Columns
@@ -66,4 +121,10 @@ export function People() {
   )
 }
 
-const styles = StyleSheet.create({ note: { marginVertical: 16 } })
+const styles = StyleSheet.create({
+  note: { marginVertical: 16 },
+  // One below the other where both do not fit.
+  buttons: { flexDirection: 'row', flexWrap: 'wrap', gap: 8 },
+  button: { flexGrow: 1, paddingHorizontal: 14 },
+  title: { flexDirection: 'row', alignItems: 'baseline', gap: 8 },
+})

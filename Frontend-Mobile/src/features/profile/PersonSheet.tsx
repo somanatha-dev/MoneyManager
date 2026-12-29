@@ -1,29 +1,29 @@
-import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Button, IconButton } from '@/components/buttons'
+import { Button, IconButton, TextButton } from '@/components/buttons'
 import { Avatar, Empty, RowItem, Tile } from '@/components/cards'
 import { Segments, Switch } from '@/components/controls'
 import { Form, Message } from '@/components/fields'
 import { Sheet, useSlot } from '@/components/Sheet'
 import { Text } from '@/components/Text'
-import { firstName, initials, personStatus, roles } from '@/domain/people.js'
+import { label } from '@/domain/model.js'
+import { can, firstName, initials, personStatus, roleNotes, rolesFor, showMobile } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
+import { useColors } from '@/theme/ThemeProvider'
 import type { Person } from '@/types'
-import { CopyButton } from './CopyButton'
 import { useAccess } from './useAccess'
 
 function PersonHead({ person }: { person: Person }) {
   const { back, dismiss } = useSlot()
   return (
     <View style={styles.head}>
-      <Avatar name={initials(person.name)} tint={person.tint} off={!person.on} size={50} />
+      <Avatar name={initials(person.name)} tint={person.tint} off={!person.on || !!person.erasedOn} size={50} />
       <View style={{ flex: 1 }}>
         <Text kind="heading" accessibilityRole="header">
           {person.name}
         </Text>
         <Text kind="sub" numberOfLines={1}>
-          {person.on ? personStatus(person) : person.email}
+          {person.on && !person.invited ? personStatus(person) : person.email}
         </Text>
       </View>
       <IconButton filled icon={back ? 'left' : 'close'} label={back ? 'Back' : 'Close'} onPress={dismiss} />
@@ -31,11 +31,124 @@ function PersonHead({ person }: { person: Person }) {
   )
 }
 
+/** Closed, but everything is still there for a while. */
+function Deleted({ person }: { person: Person }) {
+  const { accounts, open, close, setToast } = useApp()
+  const { busy, message, run } = useTask()
+  const name = firstName(person.name)
+  return (
+    <Form>
+      <Text color="muted">
+        {name}’s account is deleted. Everything in it is kept until{' '}
+        {label(person.erasedOn!, { day: 'numeric', month: 'long' })}, and then erased for good.
+      </Text>
+      <Message>{message}</Message>
+      <Button
+        tone="primary"
+        size="large"
+        icon="repeat"
+        disabled={busy}
+        onPress={() =>
+          run(async () => {
+            await accounts.bringBack(person)
+            setToast({ message: name + '’s account is back.' })
+            close()
+          })
+        }
+      >
+        Restore account
+      </Button>
+      <Button tone="danger" size="large" onPress={() => open('removePerson', { id: person.id })}>
+        Erase it now
+      </Button>
+    </Form>
+  )
+}
+
+function Controls({ person }: { person: Person }) {
+  const { accounts, open, setToast } = useApp()
+  const { me } = accounts
+  const { danger } = useColors()
+  const toggle = useAccess()
+  const { busy, message, run } = useTask()
+  const { id } = person
+  const name = firstName(person.name)
+  return (
+    <Form>
+      <View>
+        <RowItem
+          first
+          lead={<Tile icon="lock" />}
+          title="Can sign in"
+          text={person.on ? 'On' : `Off. Nothing ${name} saved is lost`}
+          end={<Switch on={person.on} label={name + ' can sign in'} change={() => toggle(person)} />}
+        />
+        <RowItem
+          lead={<Tile icon="edit" />}
+          title="Details"
+          text={showMobile(person.phone) || 'No mobile number yet'}
+          arrow
+          onPress={() => open('personDetails', { id })}
+        />
+        <RowItem
+          lead={<Tile icon="key" />}
+          title="New password"
+          text={person.invited ? 'If the first one got lost' : `If ${name} forgot it`}
+          arrow
+          onPress={() => open('personPassword', { id })}
+        />
+        {!person.invited && (
+          <RowItem
+            lead={<Tile icon="signout" />}
+            title="Sign out everywhere"
+            text="If a phone is lost or shared"
+            end={
+              <Button
+                size="small"
+                disabled={busy}
+                onPress={() =>
+                  run(async () => {
+                    await accounts.signOutEverywhere(person)
+                    setToast({ message: `${name} is signed out on every device.` })
+                  })
+                }
+              >
+                Sign out
+              </Button>
+            }
+          />
+        )}
+        <RowItem
+          lead={<Tile icon="clock" />}
+          title="Changes"
+          text="What admins did with this account"
+          arrow
+          onPress={() => open('history', { id })}
+        />
+      </View>
+      {can(me, person, 'role') && (
+        <>
+          <Segments
+            label="Role"
+            values={rolesFor(me)}
+            value={person.role}
+            select={(role) => role !== person.role && run(() => accounts.setRole(person, role))}
+          />
+          <Text color="muted">{roleNotes[person.role]}</Text>
+        </>
+      )}
+      <Message>{message}</Message>
+      {can(me, person, 'remove') && (
+        <TextButton icon="trash" color={danger} style={styles.remove} onPress={() => open('removePerson', { id })}>
+          Delete account
+        </TextButton>
+      )}
+    </Form>
+  )
+}
+
 export function PersonSheet({ id }: { id: string }) {
   const { accounts } = useApp()
-  const toggle = useAccess()
-  const { busy, message, setMessage, run } = useTask()
-  const [sent, setSent] = useState(false)
   const person = accounts.people.find((item) => item.id === id)
   if (!person)
     return (
@@ -43,54 +156,15 @@ export function PersonSheet({ id }: { id: string }) {
         <Empty icon="user">This account is gone.</Empty>
       </Sheet>
     )
-  const name = firstName(person.name)
   return (
     <Sheet title={person.name} header={<PersonHead person={person} />}>
-      <Form>
-        <View>
-          <RowItem
-            first
-            lead={<Tile icon="lock" />}
-            title="Can sign in"
-            text={person.on ? 'On' : `Off. Nothing ${name} saved is lost`}
-            end={<Switch on={person.on} label={name + ' can sign in'} change={() => toggle(person)} />}
-          />
-          <RowItem
-            lead={<Tile icon="link" />}
-            title="New sign-in link"
-            text={person.invited ? `${name} has not joined yet` : `If ${name} forgets the password`}
-            end={
-              // Until they have a password, an admin may pass the link on. After that it only goes to their own inbox.
-              accounts.real && !person.invited ? (
-                <Button
-                  size="small"
-                  disabled={busy || sent}
-                  onPress={() => run(() => accounts.recover(person).then(() => setSent(true)))}
-                >
-                  {sent ? 'Sent' : busy ? 'Sending' : 'Send'}
-                </Button>
-              ) : (
-                <CopyButton size="small" text={() => accounts.link(person)} fail={setMessage}>
-                  Copy
-                </CopyButton>
-              )
-            }
-          />
-        </View>
-        <Message>{message}</Message>
-        <Segments
-          label="Role"
-          values={roles}
-          value={person.role}
-          select={(role) => run(() => accounts.setRole(person, role))}
-        />
-        <Text color="muted">An admin can also create accounts. Neither can see another person’s money.</Text>
-      </Form>
+      {person.erasedOn ? <Deleted person={person} /> : <Controls person={person} />}
     </Sheet>
   )
 }
 
 const styles = StyleSheet.create({
+  remove: { alignSelf: 'center' },
   head: {
     flexDirection: 'row',
     alignItems: 'center',

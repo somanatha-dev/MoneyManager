@@ -1,6 +1,6 @@
-import { createContext, isValidElement, use, useState, type Dispatch, type ReactNode, type SetStateAction } from 'react'
+import { createContext, isValidElement, use, useState, type Dispatch, type SetStateAction } from 'react'
 import { Keyboard } from 'react-native'
-import type { PreviewSheet } from '@/features/preview/types'
+import type { AssistantView } from '@/features/assistant/types'
 import type { Bill, BillItem, Category, Row } from '@/types'
 
 type DateChoice = {
@@ -30,8 +30,9 @@ export type SheetOptions = {
     /** Starts from details written by the assistant, and hands them back instead of saving. */
     draft?: Bill
     onReview?: (bill: Bill) => void
-    describe?: ReactNode
   }
+  /** Everything the assistant shows apart from its chat. */
+  assist: AssistantView
   backup: object
   begin: object
   bill: { b: Bill; item?: BillItem | null }
@@ -42,7 +43,10 @@ export type SheetOptions = {
   categories: object
   category: { id?: string }
   /** What an entry was for: one of your categories, or a new one. */
-  chooseCategory: { choose: (category: Category) => void }
+  chooseCategory: {
+    /** `note` are typed words that say more than the category does. */
+    choose: (category: Category, note?: string) => void
+  }
   choice: ListChoice
   /** Asks for the password again. `done` hears whether it was right. */
   confirm: { done: (sure: boolean) => void }
@@ -53,6 +57,8 @@ export type SheetOptions = {
   editBill: { b: Bill; item?: BillItem | null }
   filters: object
   entry: { id?: string; copy?: boolean; type?: string; date?: string; cat?: string; loan?: string }
+  /** What admins did with one person, or with everyone. */
+  history: { id?: string }
   invite: object
   list: Dates & { title: string; type?: string; addType?: string; fixed?: boolean }
   loan: { id: string }
@@ -63,11 +69,14 @@ export type SheetOptions = {
   password: object
   payment: { b: Bill; item: ToPay; onPaid?: () => void }
   person: { id: string }
-  preview: PreviewSheet
+  personDetails: { id: string }
+  personPassword: { id: string }
   priority: Dates & { level: number }
   reminder: object
+  removePerson: { id: string }
   resume: { b: Bill }
   reveal: { next: AnySheet }
+  /** `preview` shows what the question looks like, whether or not it is time for it. */
   review: { date: string; preview?: boolean }
   salary: object
   search: object

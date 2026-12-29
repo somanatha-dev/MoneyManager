@@ -12,6 +12,10 @@ dist
 dist-ssr
 *.local
 
+# Settings and keys. Vite would build VITE_ ones into the public files.
+.env
+.env.*
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

@@ -1,17 +1,19 @@
-import { AppContext, useApp } from './context.js'
+import { Activity as Keep, memo, startTransition, useEffect, useState } from 'react'
+import { AppContext, ChatContext, useApp } from './context.js'
 import { Dialogs } from './dialogs.jsx'
 import { Avatar } from '../components/cards.jsx'
 import { IconButton } from '../components/controls.jsx'
 import { FormError } from '../components/fields.jsx'
 import { BrandMark, Icon } from '../components/icons.jsx'
-import { initials } from '../domain/people.js'
+import { initials, isAdmin } from '../domain/people.js'
 import { Activity } from '../features/activity/Activity.jsx'
+import { prepareChat } from '../features/assistant/load.js'
+import { LazyChat } from '../features/assistant/parts.jsx'
 import { Bills } from '../features/bills/Bills.jsx'
 import { Home } from '../features/home/Home.jsx'
 import { Plan } from '../features/plan/Plan.jsx'
 import { People } from '../features/profile/People.jsx'
 import { Profile } from '../features/profile/Profile.jsx'
-import { SignedOut } from '../features/profile/SignedOut.jsx'
 import { Reports } from '../features/reports/Reports.jsx'
 
 const screens = { Home, Activity, Plan, Reports, Bills, Profile, People }
@@ -22,15 +24,11 @@ const tabs = [
   ['Reports', 'bars'],
 ]
 
-function useActiveTab() {
-  const { page, assist } = useApp()
-  if (assist?.chat) return -1
-  return tabs.findIndex(([name]) => name === (page === 'Bills' ? 'Plan' : page))
-}
+const tabOf = (page) => tabs.findIndex(([name]) => name === (page === 'Bills' ? 'Plan' : page))
 
-function NavLinks() {
+function NavLinks({ page }) {
   const { navigate } = useApp()
-  const active = useActiveTab()
+  const active = tabOf(page)
   return tabs.map(([name, icon], index) => (
     <button
       key={name}
@@ -54,8 +52,8 @@ function AddButton() {
   )
 }
 
-function Rail() {
-  const { page, navigate, prefs, changePrefs, toggleTheme, accounts } = useApp()
+function Rail({ page }) {
+  const { navigate, prefs, changePrefs, toggleTheme, accounts } = useApp()
   const dark = prefs.theme === 'dark'
   return (
     <nav className="rail" aria-label="Main">
@@ -64,7 +62,7 @@ function Rail() {
           <BrandMark />
         </button>
         <AddButton />
-        <NavLinks />
+        <NavLinks page={page} />
       </div>
       <div>
         <IconButton
@@ -92,13 +90,13 @@ function Rail() {
   )
 }
 
-function Dock() {
-  const active = useActiveTab()
+function Dock({ page }) {
+  const active = tabOf(page)
   return (
     <nav className="dock" aria-label="Main">
       <div className="dock-inner">
         <div className="dock-links" data-tab={active < 0 ? undefined : active} style={{ '--tab': Math.max(0, active) }}>
-          <NavLinks />
+          <NavLinks page={page} />
         </div>
         <AddButton />
       </div>
@@ -106,15 +104,15 @@ function Dock() {
   )
 }
 
-function Toast() {
-  const { toast, setToast, save, prefs } = useApp()
-  const undo = toast.previous ? () => save(toast.previous, 'Change undone.', false) : toast.undo
+function Toast({ toast }) {
+  const { setToast, prefs } = useApp()
+  const { message, undo, problem } = toast
   return (
-    <div className="toast" role="status" key={toast.message}>
-      <span className="tile good round">
-        <Icon name="check" size={18} weight={2.4} />
+    <div className="toast" role="status" key={message}>
+      <span className={problem ? 'tile warn round' : 'tile good round'}>
+        <Icon name={problem ? 'info' : 'check'} size={18} weight={2.4} />
       </span>
-      <span>{prefs.hidden ? toast.message.replace(/₹[\d,.]+/g, '••••') : toast.message}</span>
+      <span>{prefs.hidden ? message.replace(/₹[\d,.]+/g, '••••') : message}</span>
       {undo ? (
         <button type="button" className="btn small outline" onClick={undo}>
           Undo
@@ -126,49 +124,87 @@ function Toast() {
   )
 }
 
-export function Shell({ context, stack, workspace, warning }) {
-  const { page, prefs, assist, accounts, toast } = context
-  const Screen = screens[page]
-  const dialogOpen = stack.length > 0
-  if (accounts.signedOut)
+/** One page. It is drawn again when the ledger changes, but not when another page opens. */
+const Page = memo(function Page({ name, seen }) {
+  const { date } = useApp()
+  const Screen = screens[name]
+  return (
+    <div className={'page page-' + name.toLowerCase()} data-seen={seen}>
+      {/* Reports open on the day or month that is chosen on the other pages. */}
+      <Screen key={name === 'Reports' ? date : undefined} />
+    </div>
+  )
+})
+
+const waiting = window.requestIdleCallback || ((work) => setTimeout(work, 200))
+/**
+ * All pages. The open one is drawn first. The others follow while nothing else is going on, and stay ready
+ * out of sight, so that going to one only has to show it.
+ */
+function Pages({ page, seen }) {
+  const { accounts } = useApp()
+  const [ready, prepare] = useState(false)
+  useEffect(() => {
+    waiting(() => {
+      startTransition(() => prepare(true))
+      prepareChat()
+    })
+  }, [])
+  return Object.keys(screens).map((name) => {
+    const open = name === page
+    const wanted = ready && (name !== 'People' || isAdmin(accounts.me))
     return (
-      <AppContext.Provider value={context}>
-        <SignedOut />
-      </AppContext.Provider>
+      (open || wanted || seen.includes(name)) && (
+        <Keep key={name} mode={open ? 'visible' : 'hidden'}>
+          <Page name={name} seen={seen.includes(name) || undefined} />
+        </Keep>
+      )
     )
+  })
+}
+
+export function Shell({ context, chat, page, seen, stack, toast, warning, notice }) {
+  const dialogOpen = stack.length > 0
   return (
     <AppContext.Provider value={context}>
-      <a
-        className="skip"
-        href="#main"
-        onClick={(event) => {
-          // The address already names the current page, so move focus without changing it.
-          event.preventDefault()
-          document.getElementById('main').focus()
-        }}
-      >
-        Skip to content
-      </a>
-      {assist?.bar}
-      <div className="app" data-page={assist?.chat ? 'Ask' : page}>
-        <Rail />
-        <main className={'main ' + page.toLowerCase()} id="main" tabIndex={-1} data-private={prefs.hidden}>
-          {assist?.conversation}
-          {!dialogOpen && warning && (
-            <div className="wide home-banner">
-              <FormError>{warning}</FormError>
-            </div>
-          )}
-          {!assist?.chat && (
-            <div className={'page page-' + page.toLowerCase()} key={workspace + page}>
-              <Screen />
-            </div>
-          )}
-        </main>
-        <Dock />
-      </div>
-      <Dialogs stack={stack} />
-      {!dialogOpen && toast && <Toast />}
+      <ChatContext.Provider value={chat}>
+        <a
+          className="skip"
+          href="#main"
+          onClick={(event) => {
+            // The address already names the current page, so move focus without changing it.
+            event.preventDefault()
+            document.getElementById('main').focus()
+          }}
+        >
+          Skip to content
+        </a>
+        <div className="app" data-page={page}>
+          <Rail page={page} />
+          <main
+            className={page === 'Ask' ? 'main' : 'main ' + page.toLowerCase()}
+            id="main"
+            tabIndex={-1}
+            data-private={context.prefs.hidden}
+          >
+            {page === 'Ask' && <LazyChat />}
+            {!dialogOpen && warning && (
+              <div className="wide home-banner">
+                <FormError>{warning}</FormError>
+              </div>
+            )}
+            {notice && (
+              <p className="wide banner home-banner" role="status">
+                {notice}
+              </p>
+            )}
+            <Pages page={page} seen={seen} />
+          </main>
+          <Dock page={page} />
+        </div>
+        <Dialogs stack={stack} />
+        {!dialogOpen && toast && <Toast toast={toast} />}
+      </ChatContext.Provider>
     </AppContext.Provider>
   )
 }

@@ -16,9 +16,18 @@ export function readBackup(text: string): LedgerData {
   return migrateLedger(ledger)
 }
 
+const started = 'moneymanager-'
+/** Removes the files that were made for sharing. They hold every entry, and whoever wanted one has their own copy. */
+export function clearBackups() {
+  try {
+    for (const item of Paths.cache.list()) if (item instanceof File && item.name.startsWith(started)) item.delete()
+  } catch {}
+}
+
 /** Opens the phone's share sheet, where the file can be kept or sent. */
 export async function shareBackup(ledger: LedgerData, today: string) {
-  const file = new File(Paths.cache, `moneymanager-${today}.json`)
+  clearBackups()
+  const file = new File(Paths.cache, started + today + '.json')
   file.create({ overwrite: true })
   await file.write(backupText(ledger, today))
   await Sharing.shareAsync(file.uri, {

@@ -1,21 +1,43 @@
+require('../ai/guard')
 const { connect } = require('./index')
 const { uri } = require('./local')
+const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const { createApp } = require('../app')
-const { bootstrap } = require('../services/identity')
-async function startTest() {
+const { makeSuperAdmin } = require('../services/identity')
+const { createGroq } = require('../ai/groq')
+const fake = require('../ai/fake')
+const { follow } = require('../../../Frontend/src/domain/sync.js')
+
+/** Who can sign in from the start. The password is a different one in every run. */
+const owner = {
+  email: 'owner@example.test',
+  name: 'Test owner',
+  phone: '9000000001',
+  password: 'Test-' + randomUUID(),
+}
+
+/**
+ * A private set of collections and a server for them. With `answers`, a pretend Groq gives those. Nothing is ever sent:
+ * emails and codes end up in `messages`.
+ */
+async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
   const prefix = 'test_' + randomUUID().replaceAll('-', '') + '_'
   const store = await connect(uri('money_test'), { prefix })
   const messages = []
   const config = {
     origin: 'http://127.0.0.1',
     now: () => Date.parse('2026-12-27T16:00:00Z'),
-    deliver: async (to, purpose, link) => messages.push({ to, purpose, link }),
+    deliver: async (to, link) => messages.push({ to, link }),
+    codes: { by: 'mobile', send: async (to, code) => messages.push({ to, code }) },
+    ...extra,
   }
+  const groq = answers && fake.fakeGroq(answers)
+  if (groq) config.ai = createGroq({ env: { ...fake.env, ...env }, store, transport: groq.transport })
   const server = createApp(store, config).listen(0, '127.0.0.1')
   await require('node:events').once(server, 'listening')
   config.origin += ':' + server.address().port
-  const secret = await bootstrap(store).catch(async (error) => {
+  await makeSuperAdmin(store, { ...owner, ...who }).catch(async (error) => {
     await close()
     throw error
   })
@@ -29,6 +51,58 @@ async function startTest() {
     }
     await store.db.close()
   }
-  return { store, secret, config, messages, close }
+  return { store, owner: { ...owner, ...who }, config, messages, groq, close }
 }
-module.exports = { startTest }
+/** An app in a test. It follows every answer the way the real ones do, and checks that nothing is missed. */
+function createClient(config) {
+  let auth,
+    mark,
+    rev = 0
+  async function request(path, body, options = {}) {
+    const { method = body ? 'POST' : 'GET', status = 200, key = randomUUID(), version = rev } = options
+    const held = mark
+    const response = await fetch(config.origin + '/api/v1/' + path, {
+      method,
+      headers: {
+        'X-Client': 'native',
+        'If-Match': '"' + version + '"',
+        'Idempotency-Key': key,
+        'Content-Type': 'application/json',
+        ...(auth ? { Authorization: 'Bearer ' + auth } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    })
+    const value = await response.json()
+    assert.ok(
+      [].concat(status).includes(response.status),
+      path + ' ' + response.status + ' ' + JSON.stringify(value.error)
+    )
+    if (value.data?.token) auth = value.data.token
+    if (!value.meta?.mark) return value
+    // Every answer is followed the way the apps do it, and must lead to exactly what is stored.
+    rev = value.meta.revision
+    mark = value.meta.mark
+    if (value.data.ledger || !held || !value.meta.replayed) request.db = follow(request.db, value.data)
+    if (method !== 'GET') assert.deepEqual(request.db, (await stored()).data.ledger, path)
+    return value
+  }
+  const get = async (path) =>
+    (
+      await fetch(config.origin + '/api/v1/' + path, {
+        headers: { 'X-Client': 'native', Authorization: 'Bearer ' + auth },
+      })
+    ).json()
+  const stored = () => get('ledger/changes?since=')
+  /** Catches up from the last answer, like an app that was in the background. */
+  request.sync = () => request('ledger/changes?since=' + mark)
+  request.mark = () => mark
+  return request
+}
+/** Creates an account, and lets its owner sign in for the first time like a new person would. */
+async function join(admin, person, { password, ...details }) {
+  const { data } = await admin('admin/people', details, { status: 201 })
+  await person('auth/sessions', { email: details.email, password: data.password }, { status: 201 })
+  await person('me/first-password', { password }, { method: 'PUT' })
+  return data.person
+}
+module.exports = { startTest, createClient, join }

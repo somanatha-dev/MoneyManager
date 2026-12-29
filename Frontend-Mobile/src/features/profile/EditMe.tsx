@@ -3,14 +3,14 @@ import { Button } from '@/components/buttons'
 import { RowItem, Tile } from '@/components/cards'
 import { Field, Form, Input, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
-import { validEmail } from '@/domain/people.js'
+import { mobile, showMobile } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
 import type { Me } from '@/types'
 
 export function EditMe() {
   const { accounts, close, open, setToast } = useApp()
-  const [draft, setDraft] = useState<Me>(accounts.me)
+  const [draft, setDraft] = useState<Me>({ ...accounts.me, phone: showMobile(accounts.me.phone) })
   const { busy, message, setMessage, run } = useTask()
   const change = (patch: Partial<Me>) => {
     setDraft((old) => ({ ...old, ...patch }))
@@ -18,9 +18,9 @@ export function EditMe() {
   }
   function submit() {
     if (!draft.name.trim()) return setMessage('Enter your name.')
-    if (!validEmail(draft.email)) return setMessage('Enter an email like name@example.com.')
+    if (draft.phone.trim() && !mobile(draft.phone)) return setMessage('Enter a mobile number with ten digits.')
     run(async () => {
-      await accounts.edit({ ...draft, name: draft.name.trim(), email: draft.email.trim(), phone: draft.phone.trim() })
+      await accounts.edit({ ...draft, name: draft.name.trim(), phone: draft.phone.trim() })
       setToast({ message: 'Your details are saved.' })
       close()
     })
@@ -49,26 +49,17 @@ export function EditMe() {
             change={(name) => change({ name })}
           />
         </Field>
-        <Field label="Email" hint={accounts.real ? 'You can change your email on the website.' : undefined}>
-          <Input
-            label="Email"
-            value={draft.email}
-            editable={!accounts.real}
-            maxLength={120}
-            inputMode="email"
-            autoCapitalize="none"
-            autoComplete="email"
-            returnKeyType="done"
-            change={(email) => change({ email })}
-          />
+        <Field label="Email" hint="You can change your email on the website.">
+          <Input label="Email" value={draft.email} editable={false} change={() => {}} />
         </Field>
-        <Field label="Phone">
+        <Field label="Mobile number" hint="A code goes here if you forget your password.">
           <Input
-            label="Phone"
+            label="Mobile number"
             value={draft.phone}
             maxLength={20}
             inputMode="tel"
             autoComplete="tel"
+            placeholder="98765 43210"
             change={(phone) => change({ phone })}
           />
         </Field>

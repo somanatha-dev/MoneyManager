@@ -3,15 +3,15 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const { startTest } = require('../db/testStore')
+const { connect } = require('../db')
 const { clean } = require('../db/cleaner')
-const { sample } = require('../../../Frontend/src/domain/model.js')
-const { demoBills } = require('../../../Frontend/src/domain/bills.js')
+const { uri } = require('../db/local')
 const { follow } = require('../../../Frontend/src/domain/sync.js')
+const { demoBills, sample } = require('../../../Frontend/tests/fixtures/ledger.js')
 
 test('storage', async (t) => {
-  const { config, secret, store, close } = await startTest()
+  const { config, owner, store, close } = await startTest()
   t.after(close)
-  const account = { email: 'owner@example.test', password: 'Test-' + randomUUID() }
   let auth, revision, mark, db
   async function call(
     path,
@@ -36,8 +36,7 @@ test('storage', async (t) => {
   }
   const add = (fields, options) =>
     call('entries', { type: 'expense', cat: 'food', date: '2026-12-26', time: '10:00', ...fields }, options)
-  await call('auth/setup', { ...account, name: 'Owner', token: secret })
-  await call('auth/sessions', account)
+  await call('auth/sessions', { email: owner.email, password: owner.password })
   revision = 0
   assert.equal((await call('bootstrap')).data.ledger, null)
   assert.equal((await call('ledger/changes?since=x')).error.code, 'NO_LEDGER')
@@ -79,6 +78,20 @@ test('storage', async (t) => {
     })
     // Not by accident: the same documents are welcome once nothing is wrong with them.
     await insert({ rev: 1 }).then(({ insertedId }) => entries.deleteOne({ _id: insertedId }))
+  })
+
+  await t.test('a database from an earlier version takes the new rules', async () => {
+    const { users, db } = store
+    const { name } = users.collection
+    const rules = async () => (await db.db.listCollections({ name }).toArray())[0].options.validator
+    const older = await rules()
+    older.$jsonSchema.properties.role.enum = ['Admin', 'Member']
+    await db.db.command({ collMod: name, validator: older })
+    await users.collection.dropIndex('role_1')
+    const again = await connect(uri('money_test'), { prefix: name.slice(0, -'users'.length), pool: 2 })
+    await again.db.close()
+    assert.ok((await rules()).$jsonSchema.properties.role.enum.includes('Super admin'))
+    assert.ok((await users.collection.indexes()).some(({ name, unique }) => name === 'role_1' && unique))
   })
 
   await t.test('a save writes only what changed', async () => {
@@ -165,7 +178,7 @@ test('storage', async (t) => {
     assert.equal(db.bills.at(-1).id, next)
     assert.equal(db.bills.at(-1).group, 'example0')
     const start = await call('bootstrap?since=' + mark)
-    assert.deepEqual([start.data.me.name, start.data.ledger], ['Owner', undefined])
+    assert.deepEqual([start.data.me.name, start.data.ledger], [owner.name, undefined])
   })
 
   await t.test('every read has an index and looks at nothing it does not return', async () => {
@@ -194,7 +207,10 @@ test('storage', async (t) => {
       'own ledger': store.ledgers.find({ owner: user, state: 'active' }),
       'to clean': store.ledgers.find({ expires: { $lt: new Date() }, state: { $ne: 'active' } }),
       'a save': store.operations.find({ owner: user, key: 'x' }),
-      email: store.users.find({ email: account.email }),
+      email: store.users.find({ email: owner.email }),
+      'the super admin': store.users.find({ role: 'Super admin' }),
+      'accounts to erase': store.users.find({ removed: { $lt: new Date() } }),
+      'what happened to someone': store.audit.find({ target: user }).sort({ at: -1 }),
       'sign out everywhere': store.sessions.find({ user }),
     }
     for (const [name, query] of Object.entries(reads)) {

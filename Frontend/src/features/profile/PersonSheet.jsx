@@ -1,0 +1,167 @@
+import { useApp } from '../../app/context.js'
+import { useTask } from '../../app/hooks.js'
+import { CloseButton, Dialog } from '../../components/Dialog.jsx'
+import { Avatar } from '../../components/cards.jsx'
+import { Empty, Segments, Switch } from '../../components/controls.jsx'
+import { FormError } from '../../components/fields.jsx'
+import { Icon } from '../../components/icons.jsx'
+import { label } from '../../domain/model.js'
+import { can, firstName, initials, personStatus, roleNotes, rolesFor, showMobile } from '../../domain/people.js'
+import { useAccess } from './useAccess.js'
+
+function Action({ icon, name, text, onClick, children }) {
+  const inside = (
+    <>
+      <span className="tile">
+        <Icon name={icon} />
+      </span>
+      <span className="row-text">
+        <strong>{name}</strong>
+        <small>{text}</small>
+      </span>
+    </>
+  )
+  return (
+    <div className="row">
+      {onClick ? (
+        <button type="button" className="row-main" onClick={onClick}>
+          {inside}
+          <Icon name="right" size={19} />
+        </button>
+      ) : (
+        inside
+      )}
+      {children}
+    </div>
+  )
+}
+
+/** Closed, but everything is still there for a while. */
+function Deleted({ person }) {
+  const { accounts, open, close, setToast } = useApp()
+  const { busy, message, run } = useTask()
+  const name = firstName(person.name)
+  return (
+    <div className="form">
+      <p>
+        {name}’s account is deleted. Everything in it is kept until{' '}
+        {label(person.erasedOn, { day: 'numeric', month: 'long' })}, and then erased for good.
+      </p>
+      <FormError>{message}</FormError>
+      <button
+        type="button"
+        className="btn primary large"
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            await accounts.bringBack(person)
+            setToast({ message: name + '’s account is back.' })
+            close()
+          })
+        }
+      >
+        <Icon name="repeat" />
+        Restore account
+      </button>
+      <button type="button" className="btn large danger" onClick={() => open('removePerson', { id: person.id })}>
+        Erase it now
+      </button>
+    </div>
+  )
+}
+
+function Controls({ person }) {
+  const { accounts, open, setToast } = useApp()
+  const { me } = accounts
+  const toggle = useAccess()
+  const { busy, message, run } = useTask()
+  const name = firstName(person.name)
+  const to = (kind) => () => open(kind, { id: person.id })
+  return (
+    <div className="form">
+      <div>
+        <Action icon="lock" name="Can sign in" text={person.on ? 'On' : `Off. Nothing ${name} saved is lost`}>
+          <Switch on={person.on} label={name + ' can sign in'} change={() => toggle(person)} />
+        </Action>
+        <Action
+          icon="edit"
+          name="Details"
+          text={showMobile(person.phone) || 'No mobile number yet'}
+          onClick={to('personDetails')}
+        />
+        <Action
+          icon="key"
+          name="New password"
+          text={person.invited ? 'If the first one got lost' : `If ${name} forgot it`}
+          onClick={to('personPassword')}
+        />
+        {!person.invited && (
+          <Action icon="signout" name="Sign out everywhere" text="If a phone is lost or shared">
+            <button
+              type="button"
+              className="btn small"
+              disabled={busy}
+              onClick={() =>
+                run(async () => {
+                  await accounts.signOutEverywhere(person)
+                  setToast({ message: `${name} is signed out on every device.` })
+                })
+              }
+            >
+              Sign out
+            </button>
+          </Action>
+        )}
+        <Action icon="clock" name="Changes" text="What admins did with this account" onClick={to('history')} />
+      </div>
+      {can(me, person, 'role') && (
+        <>
+          <Segments
+            label="Role"
+            values={rolesFor(me)}
+            value={person.role}
+            select={(role) => role !== person.role && run(() => accounts.setRole(person, role))}
+          />
+          <p>{roleNotes[person.role]}</p>
+        </>
+      )}
+      <FormError>{message}</FormError>
+      {can(me, person, 'remove') && (
+        <div className="start-other">
+          <button type="button" className="text-button danger-text" onClick={to('removePerson')}>
+            <Icon name="trash" size={18} />
+            Delete account
+          </button>
+        </div>
+      )}
+    </div>
+  )
+}
+
+export function PersonSheet({ modal, back }) {
+  const { accounts } = useApp()
+  const person = accounts.people.find((item) => item.id === modal.id)
+  if (!person)
+    return (
+      <Dialog title="Person" back={back}>
+        <Empty icon="user">This account is gone.</Empty>
+      </Dialog>
+    )
+  return (
+    <Dialog
+      title={person.name}
+      header={
+        <header className="sheet-head bill-head">
+          <Avatar name={initials(person.name)} tint={person.tint} off={!person.on || !!person.erasedOn} />
+          <span className="row-text">
+            <strong className="heading">{person.name}</strong>
+            <small className="sub">{person.on && !person.invited ? personStatus(person) : person.email}</small>
+          </span>
+          <CloseButton back={back} />
+        </header>
+      }
+    >
+      {person.erasedOn ? <Deleted person={person} /> : <Controls person={person} />}
+    </Dialog>
+  )
+}

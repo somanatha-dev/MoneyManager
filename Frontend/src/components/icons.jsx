@@ -1,9 +1,8 @@
 import { glyphs } from './glyphs.js'
 
-export function Icon({ name, size = 20, weight = 1.75, className }) {
+export function Icon({ name, size = 20, weight = 1.75 }) {
   return (
     <svg
-      className={className}
       width={size}
       height={size}
       viewBox="0 0 24 24"

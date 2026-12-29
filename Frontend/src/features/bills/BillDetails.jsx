@@ -1,4 +1,3 @@
-import { billCommand, occurrenceCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { Dialog } from '../../components/Dialog.jsx'
 import { DayStamp } from '../../components/cards.jsx'
@@ -6,6 +5,7 @@ import { Empty } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { payments } from '../../domain/billCards.js'
 import { amend, cadence, fullDate, retire } from '../../domain/bills.js'
+import { billCommand, occurrenceCommand } from '../../domain/commands.js'
 import { label, sum } from '../../domain/model.js'
 import { BillHead } from './parts.jsx'
 
@@ -33,7 +33,10 @@ function Bars({ rows }) {
       {list.map((row) => (
         <span key={row.id}>
           <b>{fmt(row.amount)}</b>
-          <i data-now={row.amount === newest || undefined} style={{ height: prefs.hidden ? 40 : Math.max(6, (row.amount / top) * 64) }} />
+          <i
+            data-now={row.amount === newest || undefined}
+            style={{ height: prefs.hidden ? 40 : Math.max(6, (row.amount / top) * 64) }}
+          />
         </span>
       ))}
     </div>
@@ -50,14 +53,16 @@ export function BillDetails({ b, item, back }) {
   return (
     <Dialog
       title={b.name}
-      header={<BillHead
+      header={
+        <BillHead
           {...{ b, back }}
           text={
             recent.length
               ? `${fmt(sum(recent))} over the last ${recent.length === 1 ? 'bill' : recent.length + ' bills'}`
               : cadence(b.interval) + (live ? (paused ? ', paused' : '') : ', stopped')
           }
-        />}
+        />
+      }
     >
       <div className="form">
         {recent.length > 1 && (
@@ -86,7 +91,9 @@ export function BillDetails({ b, item, back }) {
               <button
                 type="button"
                 className="chip"
-                onClick={async () => await save(retire(db, live, today, 'paused'), b.name + ' paused.', billCommand(live, 'pause')) && close()}
+                onClick={() =>
+                  save(retire(db, live, today, 'paused'), b.name + ' paused.', billCommand(live, 'pause')) && close()
+                }
               >
                 <Icon name="pause" size={18} />
                 Pause
@@ -117,7 +124,13 @@ export function BillDetails({ b, item, back }) {
                   type="button"
                   className="text-button"
                   aria-label={'Skip ' + fullDate(other.due)}
-                  onClick={() => save(amend(db, other, { skip: true }), b.name + ' skipped once.', occurrenceCommand(other, { skip: true }))}
+                  onClick={() =>
+                    save(
+                      amend(db, other, { skip: true }),
+                      b.name + ' skipped once.',
+                      occurrenceCommand(other, { skip: true })
+                    )
+                  }
                 >
                   Skip
                 </button>

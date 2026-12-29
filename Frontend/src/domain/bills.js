@@ -1,4 +1,4 @@
-import { label, advance, changeEntry, datePart, dayOf, shift, uid } from './model.js'
+import { label, advance, changeEntry, datePart, dayOf, shift, uid, byDate } from './model.js'
 
 export const templates = [
   'Electricity',
@@ -27,20 +27,6 @@ export function rule(template = 7) {
     status: 'active',
   }
 }
-export const demoBills = () =>
-  [
-    ['Home Wi-Fi', 1, '2026-12-29', 1, 79900],
-    ['Electricity', 0, '2027-01-05', 2, 120000],
-    ['LPG cylinder', 2, '2027-01-14', 3, null],
-  ].map(([name, template, start, interval, amount], i) => ({
-    ...rule(template),
-    id: 'example' + i,
-    group: 'example' + i,
-    name,
-    start,
-    interval,
-    amount,
-  }))
 export const cadence = (n) =>
   n === null ? 'When I refill' : n === 0 ? 'Once' : n === 1 ? 'Monthly' : 'Every ' + n + ' months'
 export function relative(day, today) {
@@ -104,7 +90,7 @@ export function unpaid(db, today) {
     // Include detached invoices, including a deleted payment on an old rule.
     for (const day of Object.keys(b.changes)) include(day)
   }
-  return items.sort((a, b) => a.due.localeCompare(b.due) || a.original.localeCompare(b.original))
+  return items.sort((a, b) => byDate(a.due, b.due) || byDate(a.original, b.original))
 }
 const replaceBill = (db, b) => ({ ...db, bills: db.bills.map((t) => (t.id === b.id ? b : t)) })
 export function amend(db, item, patch) {

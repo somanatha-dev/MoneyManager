@@ -57,11 +57,16 @@ export function Calendar({ rows, picked, pick }) {
     return { day, amount: sum(during(rows, day, day)) }
   })
   // One very expensive day should not turn every other day pale.
-  const spent = cells.map((cell) => cell.amount).filter(Boolean).sort((a, b) => a - b)
+  const spent = cells
+    .map((cell) => cell.amount)
+    .filter(Boolean)
+    .sort((a, b) => a - b)
   const top = spent[Math.floor(spent.length * 0.85)] || 1
   const comingOn = (day) => [
     ...items.filter((item) => item.due === day).map((item) => ({ name: item.b.name, icon: billIcon(item.b) })),
-    ...openLoans(db).filter((loan) => loan.due === day).map((loan) => ({ name: loan.note, icon: 'user' })),
+    ...openLoans(db)
+      .filter((loan) => loan.due === day)
+      .map((loan) => ({ name: loan.note, icon: 'user' })),
   ]
   return (
     <div className="calendar">

@@ -1,15 +1,14 @@
 const { define, link, text, expireAt } = require('./fields')
 
-/** A link that works once: set up, invite, recover or verify. Only its SHA-256 is stored. */
+/** Works once: a link that confirms an address, or a right code that lets someone choose a new password. Only its SHA-256 is stored. */
 const schema = define({
   _id: Buffer,
-  purpose: { type: String, enum: ['setup', 'invite', 'recover', 'verify'], required: true },
-  /** Missing for the very first account, which does not exist yet. */
-  user: link({ required: false }),
+  purpose: { type: String, enum: ['recover', 'verify'], required: true },
+  user: link(),
   email: text(120),
   expires: { type: Date, required: true },
 })
-// A new link replaces the last one of its kind.
+// A new one replaces the last one of its kind.
 schema.index({ user: 1, purpose: 1 }, { unique: true })
 expireAt(schema, 'expires')
 

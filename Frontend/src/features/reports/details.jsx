@@ -5,6 +5,7 @@ import { DayStamp } from '../../components/cards.jsx'
 import { Empty, Pair } from '../../components/controls.jsx'
 import { CategoryTile, Entries } from '../../components/entries.jsx'
 import { Icon } from '../../components/icons.jsx'
+import { entryCount } from '../../components/words.js'
 import { allowance, dayIsOver } from '../../domain/allowance.js'
 import { spentByCategory } from '../../domain/insights.js'
 import {
@@ -58,7 +59,11 @@ export function AllowanceDetail() {
         {share?.kept > 0 && (
           <Pair name={kept.length === 1 ? 'Kept for ' + kept[0].b.name : 'Kept for bills'} value={minus(share.kept)} />
         )}
-        <Pair total name={free < 0 ? 'Over your limit' : share ? 'Free to spend' : 'Left at the end'} value={fmt(Math.abs(free))} />
+        <Pair
+          total
+          name={free < 0 ? 'Over your limit' : share ? 'Free to spend' : 'Left at the end'}
+          value={fmt(Math.abs(free))}
+        />
         {share && (
           <Pair
             name={
@@ -227,7 +232,7 @@ export function EntryList({ modal }) {
     <div className="form">
       <div className="between">
         <strong className="figure">{fmt(sum(rows))}</strong>
-        <span className="sub">{rows.length === 1 ? '1 entry' : rows.length + ' entries'}</span>
+        <span className="sub">{entryCount(rows.length)}</span>
       </div>
       {category && !hasLevel && rows.length > 0 && (
         <SplitBar

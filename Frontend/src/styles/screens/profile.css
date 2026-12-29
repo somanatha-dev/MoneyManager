@@ -122,8 +122,46 @@
 .people-summary .privacy-note {
   margin: 16px 0;
 }
+.people-summary .buttons {
+  flex-wrap: wrap;
+}
+.people-summary .btn {
+  padding-inline: 14px;
+}
+.people-groups {
+  display: grid;
+  gap: 12px;
+  align-content: start;
+}
 .people-list {
-  padding-block: 10px;
+  padding-bottom: 8px;
+}
+.people-list .heading .sub {
+  margin-left: 4px;
+  font-family: var(--text);
+}
+.given {
+  display: grid;
+  gap: 10px;
+  margin: 0 0 18px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--raised);
+  text-align: left;
+}
+.given dt {
+  color: var(--muted);
+  font-size: 14px;
+}
+.given dd {
+  margin: 0;
+  font-size: 18px;
+  font-weight: 600;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.history .row:last-child {
+  border-bottom: 0;
 }
 .ready {
   text-align: center;
@@ -156,19 +194,6 @@
 .ready > p {
   margin: 8px auto 16px;
   color: var(--muted);
-}
-.ready > .link-field {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 56px;
-  padding: 0 18px;
-  border-radius: 27px;
-  background: var(--raised);
-  color: var(--ink);
-  font-weight: 500;
-  overflow-wrap: anywhere;
-  text-align: left;
 }
 .password-field {
   position: relative;
@@ -237,7 +262,7 @@
 .restore span {
   flex: 1 1 220px;
 }
-.signed-out {
+.trouble {
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -250,10 +275,16 @@
   color: var(--hero-ink);
   text-align: center;
 }
-.signed-out p {
+.trouble svg {
+  width: 72px;
+  margin-bottom: 12px;
+  /* The accent of the light theme would hardly show on the blue behind it. */
+  --accent: var(--hero-ink);
+}
+.trouble p {
   color: var(--hero-muted);
 }
-.signed-out .btn {
+.trouble .btn {
   width: 100%;
   max-width: 340px;
   margin-top: 22px;
@@ -273,6 +304,12 @@
   }
   .main.people {
     align-items: start;
+  }
+}
+/* The list below says the same where the heading has no room. */
+@media (max-width: 1199px) {
+  .people-count {
+    display: none;
   }
 }
 @media (min-width: 960px) {

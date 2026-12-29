@@ -11,16 +11,24 @@ You need Node 22.17 or newer. On a fresh checkout run `npm ci` in each folder on
 3. In `Frontend`, run `npm run dev` and open [MoneyManager](http://127.0.0.1:5173/). The website always uses port 5173, so nothing else may be running there.
 4. For the phone, see the [app's guide](../Frontend-Mobile/README.md).
 
-**The first account.** Run `npm.cmd run admin` here. It prints a private link that works once, for 20 minutes. Open it on this computer and choose your own email and password. Everyone else is invited from **Profile → People**. Once an account exists the command refuses to make another link.
+**The first account is the super admin.** Run this here, with your own email, mobile number and name:
 
-| Command | What it does |
-| --- | --- |
-| `npm.cmd run admin` | Makes the link for the first account. Add `-- --file` to get it as a file |
-| `npm.cmd run localdb` | Starts the private MongoDB on this computer |
-| `npm.cmd test` | Tests the API and the database, on temporary collections in the private MongoDB |
-| `npm.cmd run e2e:dev` | Uses the connected website in Chrome, from invitation to sign-out |
-| `npm.cmd run e2e` | The same on the built website. Run `npm run build` in Frontend first |
-| `npm.cmd run contract` | Writes `openapi.json`, the list of all requests |
+```powershell
+npm.cmd run superadmin name@example.com 9876543210 "Your name"
+```
+
+It asks for a password, which does not show while you type. If there are admin accounts already, it asks whether one of them is yours: that one can become the super admin and keep all its entries. Then sign in. Everyone else gets their account from **Profile → People**. The same command gives you a new password if you are ever locked out.
+
+| Command                     | What it does                                                                                                      |
+| --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
+| `npm.cmd run superadmin`    | Makes the super admin, or gives them a new password. See above                                                    |
+| `npm.cmd run localdb`       | Starts the private MongoDB on this computer                                                                       |
+| `npm.cmd test`              | Tests the API and the database, on temporary collections in the private MongoDB                                   |
+| `npm.cmd run e2e:dev`       | Uses the connected website in Chrome, from sign-in to sign-out                                                    |
+| `npm.cmd run e2e`           | The same on the built website. Run `npm run build` in Frontend first                                              |
+| `npm.cmd run e2e:assistant` | Uses the assistant in Chrome, with a stand-in for the AI                                                          |
+| `npm.cmd run ai -- status`  | Whether AI is ready and how much it was used. `off` and `on` are its switch. See [the assistant](AI-ASSISTANT.md) |
+| `npm.cmd run contract`      | Writes `openapi.json`, the list of all requests                                                                   |
 
 The browser tests need `PLAYWRIGHT_PATH` (where Playwright is) and `CHROME_PATH` (where Chrome is).
 
@@ -28,40 +36,53 @@ The browser tests need `PLAYWRIGHT_PATH` (where Playwright is) and `CHROME_PATH`
 
 All settings are in `Backend/.env`. Never commit that file, and never put its values in the website or the app.
 
-| Setting | Purpose |
-| --- | --- |
-| `MONGODB_URI` | The database, with its name at the end of the address. It must be a replica set, as every Atlas cluster is |
-| `PORT` | Where the server listens. The default is 4080 |
-| `PUBLIC_APP_URL` | The address people open. Links in invitations start with it, and browsers may only write from it. Leave it empty while developing |
-| `SMTP_URL`, `MAIL_FROM` | The mail server for checking addresses and forgotten passwords. Without both, these two answer that email is not set up |
+| Setting                            | Purpose                                                                                                                                                                  |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `MONGODB_URI`                      | The database, with its name at the end of the address. It must be a replica set, as every Atlas cluster is                                                               |
+| `PORT`                             | Where the server listens. The default is 4080                                                                                                                            |
+| `PUBLIC_APP_URL`                   | The address people open. Links in emails start with it, and browsers may only write from it. Leave it empty while developing                                             |
+| `NODE_ENV`, `TRUST_PROXY`, `HOST`  | Only on a host. `production`, how many proxies stand in front (one if empty), and where to listen (everywhere if empty). [Putting it online](../DEPLOY.md) explains them |
+| `SMTP_URL`, `MAIL_FROM`            | The mail server for checking a new address. It also sends the codes for forgotten passwords when `SMS_PROVIDER` is empty                                                 |
+| `SMS_PROVIDER`, `FAST2SMS_API_KEY` | Codes for forgotten passwords by text message. See [Forgotten passwords](#forgotten-passwords)                                                                           |
+| `GROQ_API_KEY`, `AI_…`             | AI for the assistant, on Groq's Free plan only. Without them it works from the entries alone. [The assistant](AI-ASSISTANT.md) lists them all                            |
 
 ## Where things are
 
-| Folder | Contents |
-| --- | --- |
-| `src/models` | One Mongoose schema for each collection. `fields.js` has the types they share |
-| `src/db` | The connection, turning stored records into what the apps use and back, saving a change, cleaning up |
-| `src/services` | `money.js` has every change to a ledger, `identity.js` accounts and links, `validation.js` what is accepted |
-| `src/routes`, `src/controllers` | The addresses of the API, and the sign-in and invitation pages |
-| `src/middlewares` | Who is asking, and whether they may |
-| `src/pages` | Style and script of the sign-in pages |
+| Folder                          | Contents                                                                                                                                                                                                                       |
+| ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
+| `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `recovery.js` and `messages.js` codes for forgotten passwords, `validation.js` what is accepted |
+| `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
+| `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
+| `src/routes`, `src/controllers` | The addresses of the API, and the sign-in pages                                                                                                                                                                                |
+| `src/middlewares`               | Who is asking, and whether they may                                                                                                                                                                                            |
+| `src/pages`                     | Style and script of the sign-in pages                                                                                                                                                                                          |
 
 ## The database
 
-| Collection | One document is | Found by (indexes, besides `_id`) |
-| --- | --- | --- |
-| `users` | A person who can sign in | Email, unique |
-| `sessions` | One signed-in browser or phone. Only a hash of its key is stored | Person. Deleted by itself when it ends |
-| `tokens` | One private link: set up, invite, recover, verify | Person and purpose, unique. Deleted by itself when it ends |
-| `ledgers` | One person's settings, plans, salary and counters | Person, only one active. End date, for the clean-up |
-| `entries` | One entry | Id. Last change. Moment. Loan, salary month and bill date, only for the few entries that have them |
-| `categories` | One category | Id. Name, unique |
-| `bills` | One bill schedule with its changed dates | Id |
-| `reviews` | The checked days of one month, in a single number | Month |
-| `removals` | What was deleted, so that other devices delete it too | Change. Deleted by itself after 90 days |
-| `operations` | One save: proof that it was done, and how to undo it | Person and key, unique. Deleted by itself after 24 hours |
-| `audit` | Who changed whose access | Deleted by itself after a year |
-| `locks` | One document that keeps two changes of admins apart | |
+| Collection      | One document is                                                                               | Found by (indexes, besides `_id`)                                                                       |
+| --------------- | --------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| `users`         | A person who can sign in                                                                      | Email, unique. The one super admin. Deleted accounts                                                    |
+| `sessions`      | One signed-in browser or phone. Only a hash of its key is stored                              | Person. Deleted by itself when it ends                                                                  |
+| `tokens`        | One proof that works once: a right code, or a link to check an address. Only a hash is stored | Person and purpose, unique. Deleted by itself when it ends                                              |
+| `codes`         | The last code someone was sent, scrambled, and how often they asked and guessed               | Person. Deleted by itself after a day                                                                   |
+| `ledgers`       | One person's settings, plans, salary and counters                                             | Person, only one active. End date, for the clean-up                                                     |
+| `entries`       | One entry                                                                                     | Id. Last change. Moment. Loan, salary month and bill date, only for the few entries that have them      |
+| `categories`    | One category                                                                                  | Id. Name, unique                                                                                        |
+| `bills`         | One bill schedule with its changed dates                                                      | Id                                                                                                      |
+| `reviews`       | The checked days of one month, in a single number                                             | Month                                                                                                   |
+| `goals`         | One savings goal                                                                              | Id                                                                                                      |
+| `hints`         | The category someone asked to remember for a description                                      | Id. Description, unique                                                                                 |
+| `removals`      | What was deleted, so that other devices delete it too                                         | Change. Deleted by itself after 90 days                                                                 |
+| `operations`    | One save: proof that it was done, and how to undo it                                          | Person and key, unique. Deleted by itself after 24 hours                                                |
+| `conversations` | One chat with the assistant: its title and subject, never entries or totals                   | Person and last change                                                                                  |
+| `turns`         | One question and its answer                                                                   | Person and key, unique. Chat and moment. Ledger. Deleted by itself after a day when chats are not saved |
+| `proposals`     | One change the assistant prepared. It can be saved once                                       | Chat. Deleted by itself after a day when it has no chat                                                 |
+| `dismissals`    | One observation somebody does not want to see again                                           | Person and key, unique                                                                                  |
+| `aibudget`      | One document that counts what AI used. Numbers only                                           |                                                                                                         |
+| `audit`         | What an admin did with whose account                                                          | Person and moment. Deleted by itself after a year                                                       |
+| `locks`         | One document that keeps two changes of admins apart                                           |                                                                                                         |
 
 - **Types.** Money is whole paise as a 64-bit integer, so sums never drift. Dates and moments are real dates. Links between collections are ObjectIds. MongoDB checks every document against the schema too, so nothing malformed gets in by another way.
 - **Every index on a person's records starts with their ledger.** A question therefore only ever touches the records of one person, however many people there are. `npm test` checks that the main reads use an index and look at no more documents than they return.
@@ -84,10 +105,40 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 
 - **Website:** a cookie that scripts cannot read, plus a token against forged requests. It ends after 30 minutes without use, or after seven days.
 - **Phone app:** a key in the phone's encrypted storage. It ends after 30 days without use, or after 180 days.
-- Turning off access, a new password and a recovery end every session of that person at once.
-- Inviting people, changing access and restoring a backup need a password that was typed in the last 15 minutes.
+- Turning off access, deleting an account and every new password end every session of that person at once.
+- Signing in is the only way in. There is no sign-up, and no link that opens an account.
+- Everything an admin does with other people, changing your own mobile number and restoring a backup need a password that was typed in the last 15 minutes.
 - An address may fail to sign in 25 times in 15 minutes. One account may ask 300 things in a minute.
-- An admin never sees anyone's money, and never gets the link for a forgotten password. That only goes to the person's own checked address, so keep a second admin.
+
+### Who may do what
+
+|                                                                                                         | Super admin (one person) | Admin                | Member |
+| ------------------------------------------------------------------------------------------------------- | ------------------------ | -------------------- | ------ |
+| Looks after                                                                                             | Admins and members       | Members              | Nobody |
+| Creates accounts                                                                                        | Admins and members       | Members              | –      |
+| Switches sign-in on and off, gives a new password, signs out everywhere, changes name and mobile number | Yes                      | Yes                  | –      |
+| Makes a member an admin, or an admin a member                                                           | Yes                      | –                    | –      |
+| Changes someone's email                                                                                 | Yes                      | –                    | –      |
+| Deletes, restores and erases accounts                                                                   | Yes                      | –                    | –      |
+| Sees everything that admins did                                                                         | Yes                      | One member at a time | –      |
+| Sees other people's money                                                                               | Never                    | Never                | Never  |
+
+- The rules are in `Frontend/src/domain/people.js`. The server checks every request with them, and both apps use the same file to show only what is allowed. `src/services/people.test.js` tries every action with every role.
+- Admins do not see other admins, or the super admin.
+- Nobody can change, demote or delete the super admin in the apps. Only the command above can make one, and the database itself refuses a second one.
+- **A password from an admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored.
+- **A deleted account is closed at once** and can be restored for 30 days. Then the clean-up of the server erases it with everything in it. The super admin can also erase it earlier.
+- **What this cannot prevent:** an admin who gives someone a new password could sign in with it first, choose another one and see that person's entries. The person would notice, because their own password stops working, and the change is listed under **Changes** for a year. So only make people admins whom you trust.
+
+### Forgotten passwords
+
+"Forgot your password?" sends a code with six digits to the mobile number in the account. It works for 10 minutes and allows five guesses. A person gets at most one code a minute and five a day. The answer is the same whether or not the account exists.
+
+| `SMS_PROVIDER`         | What happens                                                                                                                                                            |
+| ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `fast2sms`             | A text message through [Fast2SMS](https://docs.fast2sms.com/reference/quick-sms.md), with your own `FAST2SMS_API_KEY`. It costs money for each message, paid in advance |
+| `window`               | The code appears in the window of the server. Only for trying it out, and refused in production                                                                         |
+| empty, or not finished | The code goes by email if `SMTP_URL` and `MAIL_FROM` are set. Otherwise the page says that codes are not set up, and an admin can give a new password                   |
 
 ## Before it goes online
 

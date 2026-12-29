@@ -5,6 +5,7 @@ const fs = require('node:fs')
 const path = require('node:path')
 const os = require('node:os')
 const { MongoClient } = require('mongoose').mongo
+const { problem } = require('./problem')
 const dir = path.join(process.env.LOCALAPPDATA || os.homedir(), 'MoneyManager', 'local-rs-v1')
 const port = 27178,
   set = 'moneyLocal',
@@ -30,7 +31,7 @@ async function local() {
   const dbPath = path.join(dir, 'data'),
     key = path.join(dir, 'internal.key')
   if (!fs.existsSync(privatePath)) {
-    if (occupied || fs.existsSync(dbPath)) throw Error('Local database port or directory already in use')
+    if (occupied || fs.existsSync(dbPath)) throw problem('Local database port or directory already in use')
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 })
     fs.writeFileSync(
       privatePath,
@@ -49,7 +50,7 @@ async function local() {
       process.env.MONGOD_PATH ||
       (process.platform === 'win32' ? 'C:/Program Files/MongoDB/Server/8.3/bin/mongod.exe' : 'mongod')
     if (path.isAbsolute(bin) && !fs.existsSync(bin))
-      throw Error('Set MONGOD_PATH to the installed mongod executable.')
+      throw problem('Set MONGOD_PATH to the installed mongod executable.')
     const proc = spawn(
       bin,
       [
@@ -93,7 +94,7 @@ async function local() {
       await wait()
       hello = await db.command({ hello: 1 })
     }
-    if (hello.setName !== set || !hello.isWritablePrimary) throw Error('Unexpected local database topology')
+    if (hello.setName !== set || !hello.isWritablePrimary) throw problem('Unexpected local database topology')
     if (!occupied) {
       try {
         await db.command({ createUser: 'moneyLocalAdmin', pwd: root, roles: ['root'] })
@@ -110,12 +111,14 @@ async function local() {
   )
   try {
     const db = admin.db()
-    if (!(await db.command({ usersInfo: 'moneyApp' })).users.length)
-      await db.command({
-        createUser: 'moneyApp',
-        pwd: password,
-        roles: ['money_manager', 'money_test'].map((db) => ({ role: 'readWrite', db })),
-      })
+    // `dbAdmin` lets a new version of the server update the rules of its collections.
+    const roles = ['money_manager', 'money_test'].flatMap((db) => [
+      { role: 'readWrite', db },
+      { role: 'dbAdmin', db },
+    ])
+    const [user] = (await db.command({ usersInfo: 'moneyApp' })).users
+    if (!user) await db.command({ createUser: 'moneyApp', pwd: password, roles })
+    else if (user.roles.length < roles.length) await db.command({ grantRolesToUser: 'moneyApp', roles })
   } finally {
     await admin.close()
   }
@@ -123,7 +126,7 @@ async function local() {
 }
 if (require.main === module)
   local().catch((e) => {
-    console.error('Local database startup failed', e.code || e.name)
+    console.error('Local database startup failed.', e.public ? e.message : e.code || e.name)
     process.exitCode = 1
   })
 module.exports = { uri, dir, local }

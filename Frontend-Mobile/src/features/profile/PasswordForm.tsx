@@ -1,7 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button } from '@/components/buttons'
-import { Note } from '@/components/cards'
 import { Field, Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
@@ -15,7 +14,6 @@ const strength = (text: string) => (text.length < 8 ? 0 : text.length < 12 ? 1 :
 
 export function PasswordForm() {
   const { accounts, close, setToast } = useApp()
-  const { real } = accounts
   const c = useColors()
   const [current, setCurrent] = useState('')
   const [text, setText] = useState('')
@@ -24,8 +22,7 @@ export function PasswordForm() {
   const submit = () =>
     run(async () => {
       await accounts.changePassword(text, current)
-      const done = 'Your password is changed. Other devices have to sign in again.'
-      setToast({ message: real ? done : 'Sample only. No password was saved.' })
+      setToast({ message: 'Your password is changed. Other devices have to sign in again.' })
       close()
     })
   return (
@@ -34,33 +31,30 @@ export function PasswordForm() {
       footer={
         <>
           <Message>{message}</Message>
-          <Button tone="primary" size="large" disabled={!level || busy || (real && !current)} onPress={submit}>
+          <Button tone="primary" size="large" disabled={!level || busy || !current} onPress={submit}>
             {busy ? 'Changing' : 'Change password'}
           </Button>
         </>
       }
     >
       <Form>
-        {real && (
-          <Field label="Current password">
-            <PasswordInput
-              label="Current password"
-              autoFocus
-              value={current}
-              autoComplete="current-password"
-              change={(value) => {
-                setCurrent(value)
-                setMessage('')
-              }}
-            />
-          </Field>
-        )}
+        <Field label="Current password">
+          <PasswordInput
+            label="Current password"
+            autoFocus
+            value={current}
+            autoComplete="current-password"
+            change={(value) => {
+              setCurrent(value)
+              setMessage('')
+            }}
+          />
+        </Field>
         <Field label="New password">
           <PasswordInput
             label="New password"
-            autoFocus={!real}
             value={text}
-            autoComplete={real ? 'new-password' : 'off'}
+            autoComplete="new-password"
             change={(value) => {
               setText(value)
               setMessage('')
@@ -78,7 +72,6 @@ export function PasswordForm() {
         <Text color="muted" accessibilityLiveRegion="polite">
           {text ? names[level] : 'Use 8 letters or more.'}
         </Text>
-        {!real && <Note icon="info">These accounts are a sample, so this is not saved anywhere.</Note>}
       </Form>
     </Sheet>
   )

@@ -38,7 +38,7 @@ export type Category = {
 }
 export type RankedCategory = Category & { count: number; last: string }
 export type Rate = { since: string; salary?: number; payday?: number }
-type SpendPlan = { since: string; budget?: number | null; fixed?: number; fixedDay?: number | null }
+export type Plan = { since: string; budget?: number | null; fixed?: number; fixedDay?: number | null }
 
 export type BillChange = { due?: string; amount?: number; skip?: boolean; dismissed?: boolean }
 export type Bill = {
@@ -80,18 +80,34 @@ export type BillCard = {
   key: string
 }
 
+/** Something to save for. The money stays part of the cash balance until it is spent. */
+export type Goal = {
+  id: string
+  name: string
+  target: number
+  monthly: number
+  saved: number
+  /** The last month in which something was put aside. */
+  last?: string
+  done?: boolean
+}
+/** Which category to suggest for these words, because the person asked to remember it. */
+export type Hint = { id: string; words: string; cat: string }
+
 export type LedgerData = {
   version?: number
   start: string
   opening: number
   rows: Row[]
   rates: Rate[]
-  plans: SpendPlan[]
+  plans: Plan[]
   reviewed: Record<string, boolean>
   reminder: string
   enabled: boolean
   cats: Category[]
   bills: Bill[]
+  goals?: Goal[]
+  hints?: Hint[]
   /** The month whose salary is already part of the opening cash. */
   included?: string | null
 }
@@ -136,34 +152,51 @@ export type Preferences = {
   dayFirst: boolean
   showDay: boolean
   showInsights: boolean
-  exploring?: boolean
   /** Nightly notifications from this phone. */
   notify?: boolean
   version?: number
 }
-export type Filters = {
+/** "over" leaves out the exact amount, and "atLeast" includes it. */
+export type Limits = { over?: number; atLeast?: number; under?: number; atMost?: number }
+export type Filters = Limits & {
   q: string
   bill: string
   type: string
   cat: string
-  level: string
+  level: string | number
   from: string
   to: string
+  cats?: string[]
+  /** Bills only, or everyday spending only. */
+  fixed?: boolean
 }
 /** The days a report covers, and the ones it compares them with. */
 export type Period = { from: string; to: string; length: number; prevFrom: string; prevTo: string }
-/** Sample data, a ledger that is only on this phone, or the ledger of whoever is signed in. */
-export type Workspace = 'demo' | 'personal' | 'account'
-
-export type Role = 'Member' | 'Admin'
-export type Me = { id: string; name: string; email: string; phone: string; role: Role; revision?: number }
+export type Role = 'Member' | 'Admin' | 'Super admin'
+export type Me = {
+  id: string
+  name: string
+  email: string
+  phone: string
+  role: Role
+  revision?: number
+  /** Signed in with a password from an admin. Nothing opens until they chose their own. */
+  temporary?: boolean
+}
 export type Person = {
   id: string
   name: string
   email: string
+  phone: string
   role: Role
   on: boolean
   tint: string
+  /** Has never signed in. */
   invited?: boolean
+  temporary?: boolean
+  /** The account is deleted, and everything in it is erased on this day. */
+  erasedOn?: string
   revision?: number
 }
+/** Something an admin did with an account. Nobody in `by` means you did it. */
+export type PersonEvent = { id: string; by: string; name: string; action: string; at: string }

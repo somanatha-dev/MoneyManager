@@ -1,22 +1,28 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Button } from '@/components/buttons'
+import { Button, TextButton } from '@/components/buttons'
 import { Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
-import { label } from '@/domain/model.js'
+import { fresh, label } from '@/domain/model.js'
+import { migrateLedger } from '@/domain/storage.js'
 import { chooseBackup, readBackup, shareBackup } from '@/lib/backup'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
+import { onThisPhone } from '@/state/store'
 import { useColors } from '@/theme/ThemeProvider'
 import type { LedgerData } from '@/types'
+
+/** What takes the place of the ledger. An empty one is `from` nowhere. */
+type Found = { ledger: LedgerData; from?: string }
 
 const count = (ledger: LedgerData) => (ledger.rows.length === 1 ? '1 entry' : ledger.rows.length + ' entries')
 
 export function Backup() {
-  const { db, today, restore, close, accounts, started, onPhone } = useApp()
+  const { db, today, restore, close, started } = useApp()
+  const [onPhone] = useState(onThisPhone)
   const c = useColors()
-  const [found, setFound] = useState<{ ledger: LedgerData; from: string } | null>(null)
+  const [found, setFound] = useState<Found | null>(null)
   const { busy, message, setMessage, run } = useTask()
 
   async function keep() {
@@ -37,16 +43,24 @@ export function Backup() {
       setMessage('That file is not a MoneyManager backup. Nothing was changed.')
     }
   }
-  function describe({ ledger, from }: NonNullable<typeof found>) {
+  function describe({ ledger, from }: Found) {
+    if (!from)
+      return `This erases your ${count(db)}, bills, goals and plans, here and in your account. Then you start from nothing.`
     const since = label(ledger.start, { day: 'numeric', month: 'short', year: 'numeric' })
     const after = started ? `It replaces the ${count(db)} here now.` : 'It becomes the start of your account.'
     return `${from} has ${count(ledger)} since ${since}. ${after}`
   }
 
+  async function replace() {
+    const { ledger, from } = found!
+    await restore(ledger, from ? undefined : 'Everything is erased. You start from nothing.')
+    close(99)
+  }
+
   return (
     <Sheet title="Backup">
       <Form>
-        <Text color="muted">The file holds every entry, bill and plan you see here. Keep it somewhere private.</Text>
+        <Text color="muted">The file holds every entry, bill and plan of your account. Keep it somewhere private.</Text>
         {started && (
           <Button tone="primary" size="large" icon="download" onPress={keep}>
             {`Save a file (${count(db)})`}
@@ -55,7 +69,7 @@ export function Backup() {
         <Button size="large" icon="in" disabled={busy} onPress={choose}>
           Restore from a file
         </Button>
-        {accounts.real && onPhone && (
+        {onPhone && (
           <Button
             size="large"
             icon="phone"
@@ -68,14 +82,10 @@ export function Backup() {
         {found && (
           <View style={[styles.found, { backgroundColor: c.warnSoft }]}>
             <Text color="warn">{describe(found)}</Text>
-            <Button
-              tone={started ? 'danger' : 'primary'}
-              disabled={busy}
-              onPress={() => run(() => restore(found.ledger).then(() => close(99)))}
-            >
-              {busy ? 'Working on it' : started ? 'Replace' : 'Use it'}
+            <Button tone={started ? 'danger' : 'primary'} disabled={busy} onPress={() => run(replace)}>
+              {busy ? 'Working on it' : !found.from ? 'Erase everything' : started ? 'Replace' : 'Use it'}
             </Button>
-            {busy && accounts.real && (
+            {busy && !!found.from && (
               <Text kind="sub" color="warn">
                 Every entry is checked first. A few years of them can take a minute.
               </Text>
@@ -83,9 +93,17 @@ export function Backup() {
           </View>
         )}
         <Message>{message}</Message>
+        {started && !found && (
+          <TextButton style={styles.again} disabled={busy} onPress={() => setFound({ ledger: migrateLedger(fresh(today)) })}>
+            Erase everything and start again
+          </TextButton>
+        )}
       </Form>
     </Sheet>
   )
 }
 
-const styles = StyleSheet.create({ found: { gap: 12, padding: 16, borderRadius: 22 } })
+const styles = StyleSheet.create({
+  found: { gap: 12, padding: 16, borderRadius: 22 },
+  again: { alignSelf: 'center' },
+})

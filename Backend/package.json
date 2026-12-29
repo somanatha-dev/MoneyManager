@@ -4,12 +4,14 @@
   "description": "",
   "main": "server.js",
   "scripts": {
-    "test": "node --test src/services/*.test.js",
+    "test": "node --test src/**/*.test.js",
     "start": "node server.js",
     "localdb": "node src/db/local.js",
-    "admin": "node src/db/admin.js",
+    "superadmin": "node src/db/superadmin.js",
+    "ai": "node src/ai/cli.js",
     "e2e": "node src/controllers/browser.mjs",
     "e2e:dev": "node src/controllers/browser.mjs --vite",
+    "e2e:assistant": "node src/controllers/assistant.browser.mjs --vite",
     "contract": "node src/routes/contract.js"
   },
   "nodemonConfig": {

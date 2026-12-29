@@ -1,10 +1,10 @@
-import { reviewCommand } from '../../domain/commands.js'
 import { useApp } from '../../app/context.js'
 import { CloseButton, Dialog } from '../../components/Dialog.jsx'
 import { FormError } from '../../components/fields.jsx'
 import { glyphs } from '../../components/glyphs.js'
 import { Icon } from '../../components/icons.jsx'
 import { categoryLook } from '../../domain/categories.js'
+import { reviewCommand } from '../../domain/commands.js'
 import { during, expenses, inbound, label, names, sum, twelve } from '../../domain/model.js'
 
 const minutes = (time) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5))
@@ -28,7 +28,11 @@ function DayArc({ rows, hidden }) {
         return (
           <g key={row.id}>
             <circle cx={x} cy={y} r={radius} style={{ '--part': Math.round(part * 100) + '%' }} />
-            <path className="arc-icon" transform={`translate(${x - 10} ${y - 10}) scale(.8333)`} d={glyphs[icon] || glyphs.tag} />
+            <path
+              className="arc-icon"
+              transform={`translate(${x - 10} ${y - 10}) scale(.8333)`}
+              d={glyphs[icon] || glyphs.tag}
+            />
           </g>
         )
       })}
@@ -57,7 +61,7 @@ function question(rows, day, today) {
 }
 
 export function Review({ modal, back }) {
-  const { db, today, open, close, save, fmt, error, snooze, prefs } = useApp()
+  const { assist, db, today, open, close, save, fmt, error, snooze, prefs } = useApp()
   const day = modal.date || today
   const rows = during(db.rows, day, day).sort((a, b) => a.time.localeCompare(b.time))
   const spending = expenses(rows)
@@ -69,10 +73,10 @@ export function Review({ modal, back }) {
       ? 'Tonight'
       : label(day, { weekday: 'short', day: 'numeric', month: 'short' })
 
-  async function confirm() {
+  function confirm() {
     if (modal.preview) return close()
     const next = { ...db, reviewed: { ...db.reviewed, [day]: true } }
-    if (await save(next, spending.length ? 'Day checked.' : 'Nothing spent that day.', reviewCommand(day))) close()
+    if (save(next, spending.length ? 'Day checked.' : 'Nothing spent that day.', reviewCommand(day))) close()
   }
 
   return (
@@ -109,6 +113,7 @@ export function Review({ modal, back }) {
           </button>
         ))}
       </div>
+      {!checked && !modal.preview && assist.day(day)}
       <div className="review-actions">
         <FormError>{error}</FormError>
         {!checked && (

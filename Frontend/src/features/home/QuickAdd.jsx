@@ -1,9 +1,16 @@
-import { entryCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { AskButton } from '../../components/PageHead.jsx'
 import { Icon } from '../../components/icons.jsx'
-import { categoryLook, exactCategory, matchCategories, newCategory, parseQuick, withCategory } from '../../domain/categories.js'
+import {
+  categoryLook,
+  exactCategory,
+  matchCategories,
+  newCategory,
+  parseQuick,
+  withCategory,
+} from '../../domain/categories.js'
+import { entryCommand } from '../../domain/commands.js'
 import { changeEntry, levels, parseAmount, uid } from '../../domain/model.js'
 
 // "450 toys" on one line: the amount, the category and, when it is new, its icon.
@@ -20,7 +27,7 @@ export function QuickAdd() {
   const look = category && categoryLook(category)
   const value = parseAmount(amount)
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
     if (!value || !category) return setNag(true)
     const note = known && words.toLowerCase() !== known.name.toLowerCase() ? words : ''
@@ -30,7 +37,7 @@ export function QuickAdd() {
       fixed: !!category.fixed,
     }
     const command = entryCommand(row, { category: known ? null : category, allowDuplicate: true })
-    if (!await save(changeEntry(withCategory(db, category), row), `${category.name}, ${fmt(value)}`, command)) return
+    if (!save(changeEntry(withCategory(db, category), row), `${category.name}, ${fmt(value)}`, command)) return
     setText('')
     setLevel(null)
     renew(uid())

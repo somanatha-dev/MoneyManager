@@ -1,10 +1,12 @@
-import type { Bill, Category, LedgerData, Row } from '@/types'
+import type { Bill, Category, Goal, Hint, LedgerData, Row } from '@/types'
 
-type Kind = 'rows' | 'cats' | 'bills'
+type Kind = 'rows' | 'cats' | 'bills' | 'goals' | 'hints'
 export type Changes = {
   rows: Row[]
   cats: Category[]
   bills: Bill[]
+  goals?: Goal[]
+  hints?: Hint[]
   removed: Partial<Record<Kind, string[]>>
   /** The checked days of each month in which one changed. */
   reviewed: Record<string, string[]>

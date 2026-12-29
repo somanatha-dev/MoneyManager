@@ -1,95 +1,122 @@
-import { useEffect, useEffectEvent, useLayoutEffect, useRef, useState } from 'react'
-import { flushSync } from 'react-dom'
-import { homeDefaults, initialFilters, pageFrom } from './context.js'
-import { useAccounts, useShortcuts, useToast } from './hooks.js'
-import { useOnline } from './useOnline.js'
-import { startCommand } from '../domain/commands.js'
-import { Shell } from './Shell.jsx'
-import { applyTheme, endReveal, revealTheme } from './theme.js'
-import { demoBills, unpaid } from '../domain/bills.js'
 import {
-  clock,
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react'
+import { flushSync } from 'react-dom'
+import { chatView, useAssist } from '../features/assistant/useAssist.jsx'
+import { useAssistant } from '../features/assistant/useAssistant.js'
+import { withPassword } from '../domain/account.js'
+import { apply } from '../domain/apply.js'
+import { unpaid } from '../domain/bills.js'
+import { startCommand } from '../domain/commands.js'
+import { placeOf } from '../domain/filters.js'
+import { isAdmin } from '../domain/people.js'
+import {
   datePart,
   dayOf,
-  demoDate,
   dueReview,
   earlier,
   effective,
   formatAmount,
   fresh,
   lastDay,
-  sample,
   summary,
 } from '../domain/model.js'
-import { isLedger, isPreferences, migrateLedger, migratePrefs, readLocal, writeLocal } from '../domain/storage.js'
+import { isPreferences, migrateLedger, readLocal, writeLocal } from '../domain/storage.js'
+import { accountsOf } from './accounts.js'
+import { homeDefaults, initialFilters, pageFrom } from './context.js'
+import { useClock, useNews, useShortcuts, useSteady, useToast } from './hooks.js'
+import { serverTime } from './http.js'
+import { account, assistantHttp, shown } from './session.js'
+import { Shell } from './Shell.jsx'
+import { applyTheme, endReveal, revealTheme } from './theme.js'
 
 // These change saved figures, so they never open while amounts are hidden.
 const protectedDialogs = ['salary', 'budget', 'opening', 'setup', 'payment', 'editBill', 'resume', 'begin']
-const preferenceDefaults = { theme: 'light', hidden: false, ...homeDefaults }
-const demoLedger = () => migrateLedger({ ...sample(), bills: demoBills() })
+// These work before an account has a ledger. Everything else first asks for the starting numbers.
+const needsNothing = [
+  ...['begin', 'backup', 'confirm', 'custom', 'me', 'password', 'reveal'],
+  ...['invite', 'person', 'personDetails', 'personPassword', 'removePerson', 'history'],
+]
+const notSaved = 'Could not save. What you typed is still here. This browser’s storage is full or switched off.'
+/** The chat has an address of its own, with the id of the chat that is open: #Ask/65f0… */
+const chatIn = (hash) => /^#Ask(?:\/([0-9a-f]{24}))?$/.exec(hash)
+const pageOf = (name) => (name === 'Ask' ? 'Ask' : pageFrom(name))
+const count = (n) => (n === 1 ? '1 change' : n + ' changes')
 
-function loadLedger(profile, real) {
-  const result = readLocal(profile, null, isLedger)
-  if (result.value) return { ...result, value: migrateLedger(result.value) }
-  const blank = profile === 'demo' && !result.error ? demoLedger() : migrateLedger(fresh(real))
-  return { ...result, value: blank }
-}
+/** The app of whoever is signed in: their ledger, and which page and sheets are open. */
+export function Ledger() {
+  const online = useSyncExternalStore(account.subscribe, shown)
+  const now = useClock()
+  const today = now.slice(0, 10)
+  const [blank] = useState(() => migrateLedger(fresh(today)))
+  const { me, offline, waiting, problem: refused } = online
+  const started = !!online.db
+  const db = online.db ?? blank
+  const reminderKey = 'reminders.' + me.id
 
-// The one place that holds the ledger, preferences, open dialogs and history.
-export function Ledger({ openChat, remote }) {
-  const hostedDemo = document.documentElement.dataset.server === 'demo'
-  const reminderKey = remote ? 'reminders.' + remote.me.id : 'reminders'
-  const [initial] = useState(() => {
-    if (remote)
-      return {
-        profile: 'personal',
-        ledger: { value: remote.db || migrateLedger(fresh(clock(Date.now() + remote.offset).slice(0, 10))) },
-      }
-    if (hostedDemo) return { profile: 'demo', ledger: loadLedger('demo') }
-    const workspace = readLocal('workspace', 'demo', (value) => value === 'demo' || value === 'personal')
-    return {
-      profile: workspace.value,
-      workspaceError: workspace.error,
-      ledger: loadLedger(workspace.value, clock().slice(0, 10)),
-    }
-  })
-  const latestSaved = useRef(null)
-  const [profile, setProfile] = useState(initial.profile)
-  const [db, setDb] = useState(initial.ledger.value)
-  const [blocked, setBlocked] = useState(initial.ledger.error)
-  const [personal, setPersonal] = useState(() => (remote || hostedDemo ? {} : readLocal('personal', null, isLedger)))
-  const [prefState] = useState(() => readLocal('preferences', {}, isPreferences))
-  const [prefs, setPrefs] = useState(() =>
-    migratePrefs({ ...preferenceDefaults, ...prefState.value, ...remote?.preferences })
-  )
-  const [timestamp, tick] = useState(Date.now)
-  const [page, setPage] = useState(() => pageFrom(location.hash.slice(1)))
+  /** The theme and hidden amounts belong to this browser. The Home page follows the account. */
+  const [kept] = useState(() => readLocal('preferences', {}, isPreferences))
+  const [device, setDevice] = useState(() => ({
+    theme: kept.value.theme || 'light',
+    hidden: !!kept.value.hidden,
+  }))
+  const prefs = useMemo(() => ({ ...homeDefaults, ...online.prefs, ...device }), [online.prefs, device])
+  const [page, setPage] = useState(() => (chatIn(location.hash) ? 'Ask' : pageFrom(location.hash.slice(1))))
+  /** Pages that were open before. They are still there, exactly as they were left. */
+  const [seen, setSeen] = useState([])
   const [cursor, setCursor] = useState(null)
   const [reportFrom, setReportFrom] = useState(null)
   const [filters, setFilters] = useState(initialFilters)
-  const [stack, setStack] = useState(() => (remote && !remote.db ? [{ kind: 'begin' }] : []))
+  const [stack, setStack] = useState(() => (started ? [] : [{ kind: 'begin' }]))
   const [error, setError] = useState('')
-  const [reminderState, setReminderState] = useState(
+  const [reminders, setReminders] = useState(
     () => readLocal(reminderKey, {}, (value) => !!value && typeof value === 'object').value
   )
-  const sampleAccounts = useAccounts(!remote)
 
-  const now = clock(timestamp + (remote?.offset || 0))
-  const real = now.slice(0, 10)
-  const demo = profile === 'demo'
-  const today = demo ? demoDate : real
   const date = cursor || today
   const month = datePart(date)
-  const data = summary(db, month + '-01', earlier(today, lastDay(month)))
-  const rate = effective(db.rates, month)
+  const data = useMemo(() => summary(db, month + '-01', earlier(today, lastDay(month))), [db, month, today])
+  const items = useMemo(() => unpaid(db, today), [db, today])
+  const rate = useMemo(() => effective(db.rates, month), [db, month])
   const payDate = dayOf(month, rate.payday || 1)
   const salaryDue = Boolean(db.included !== month && rate.salary && !data.salary && payDate <= today)
   const current = stack.at(-1)
   const [toast, setToast] = useToast(!!current)
 
-  const online = useOnline(remote, setDb, setToast, setError, !!current)
-  const accounts = remote ? online.accounts : sampleAccounts
-  const allowed = (view) => (view === 'People' && accounts.me.role !== 'Admin' ? 'Profile' : view)
+  /** Says what went wrong: in the open sheet, or else in a message and at the top of the page. */
+  function warn(failure) {
+    setError(failure.message)
+    if (!current) setToast({ message: failure.message, problem: true })
+    return false
+  }
+  const {
+    info,
+    on,
+    active,
+    thread,
+    chats: threads,
+    busy,
+    ...talk
+  } = useAssistant({
+    http: assistantHttp,
+    who: me.id,
+    ready: started,
+    online: !offline,
+    closed: prefs.hidden,
+    report: setError,
+  })
+  const chats = useSteady(talk)
+  useNews(() => account.look(started && !!current))
+  /** Where the chat was opened from, and whether there is a page to go back to. */
+  const [origin, setOrigin] = useState({ moved: false, y: 0 })
+  const allowed = (view) => (view === 'People' && !isAdmin(me) ? 'Profile' : view)
 
   function selectDay(day) {
     setCursor(day === today ? null : day)
@@ -101,198 +128,204 @@ export function Ledger({ openChat, remote }) {
 
   function navigate(view, source = null) {
     view = allowed(view)
-    if (view === page) return
+    if (view === page) return close(99)
     if (view === 'Reports') setReportFrom(source)
-    history.pushState({ page: view, depth: 0 }, '', '#' + view)
-    setPage(view)
+    // Opened from a sheet, the new page takes the sheet's place, so that Back leads to the page below it.
+    history[stack.length ? 'replaceState' : 'pushState']({ page: view, depth: 0 }, '', '#' + view)
+    setOrigin({ moved: true, y: window.scrollY })
+    setStack([])
+    show(view)
     window.scrollTo({ top: 0 })
+  }
+  function show(view) {
+    setSeen((pages) => (pages.includes(page) ? pages : [...pages, page]))
+    setPage(view)
+  }
+  /** Opens Activity with these filters, in the month they are about. */
+  function showEntries(wanted) {
+    const place = placeOf(wanted, today)
+    setFilters(place.filters)
+    if (place.month) goMonth(place.month)
+    navigate('Activity')
+  }
+  /** Opens the chat, with a question to answer or with what is on the screen as its subject. */
+  function ask(question = '', scope) {
+    if (question || scope) chats.create(question, scope)
+    navigate('Ask')
+  }
+  function leaveChat() {
+    if (origin.moved) history.back()
+    else navigate('Home')
   }
 
   // Rapid changes always build on the newest preferences, even while a theme is being revealed.
-  const latestPrefs = useRef(prefs)
-  async function changePrefs(change) {
-    if (remote && 'chart' in change && !(await online.preferences(change))) return false
-    const next = { ...latestPrefs.current, ...change }
-    const recolour = next.theme !== latestPrefs.current.theme
-    latestPrefs.current = next
-    const commit = () => setPrefs(latestPrefs.current)
+  const newest = useRef(device)
+  function changePrefs({ theme, hidden, ...home }) {
+    if (Object.keys(home).length) account.changePrefs(home)
+    if (theme === undefined && hidden === undefined) return
+    const next = { theme: theme ?? newest.current.theme, hidden: hidden ?? newest.current.hidden }
+    const recolour = next.theme !== newest.current.theme
+    newest.current = next
+    const commit = () => setDevice(newest.current)
     if (recolour) revealTheme(() => flushSync(commit))
     else {
-      if ('hidden' in change) endReveal()
+      endReveal()
       commit()
     }
     try {
-      if (prefState.error) throw Error()
-      if (remote) {
-        const device = readLocal('preferences', {}, isPreferences).value
-        writeLocal('preferences', { ...device, theme: next.theme, hidden: next.hidden })
-      } else writeLocal('preferences', next)
+      if (kept.error) throw Error()
+      writeLocal('preferences', { ...next, version: 2 })
     } catch {
       setError('Preferences will last for this session. Browser storage is unavailable.')
     }
-    return true
   }
-  function toggleTheme() {
-    changePrefs({ theme: latestPrefs.current.theme === 'dark' ? 'light' : 'dark' })
-  }
+  const toggleTheme = () => changePrefs({ theme: newest.current.theme === 'dark' ? 'light' : 'dark' })
 
   function open(kind, options = {}) {
     setError('')
+    if (!started && !needsNothing.includes(kind)) kind = 'begin'
     const dialog = { kind, ...options }
-    const reveals = protectedDialogs.includes(kind) || (kind === 'entry' && (options.id || options.type === 'salary'))
+    const reveals =
+      protectedDialogs.includes(kind) ||
+      (kind === 'entry' && (options.id || options.type === 'salary')) ||
+      // Names of chats, goals and prepared changes all repeat amounts.
+      (kind === 'assist' && options.view !== 'settings')
     history.pushState({ page, depth: stack.length + 1 }, '')
     setStack((items) => [...items, prefs.hidden && reveals ? { kind: 'reveal', next: dialog } : dialog])
   }
 
   function close(count = 1) {
-    if (remote && stack.length === 1 && current?.kind === 'begin' && !online.started) {
-      location.replace('/demo')
-      return
-    }
     const n = Math.min(stack.length, Number.isInteger(count) ? count : 1)
     if (n && history.state?.depth >= n) history.go(-n)
     setStack((list) => list.slice(0, -n))
   }
 
+  const onPop = useEffectEvent((event) => {
+    const next = pageOf(event.state?.page)
+    if (next !== page) show(next)
+    setStack((list) => list.slice(0, event.state?.depth || 0))
+    const [, id] = chatIn(location.hash) || []
+    if (next === 'Ask' && id && active) chats.select(id)
+    if (page === 'Ask' && next !== 'Ask') requestAnimationFrame(() => window.scrollTo(0, origin.y))
+  })
   useEffect(() => {
-    history.replaceState({ page: pageFrom(location.hash.slice(1)), depth: 0 }, '')
-    function pop(event) {
-      setPage(pageFrom(event.state?.page))
-      setStack((list) => list.slice(0, event.state?.depth || 0))
-    }
+    const chat = chatIn(location.hash)
+    history.replaceState({ page: chat ? 'Ask' : pageFrom(location.hash.slice(1)), depth: 0 }, '')
+    const pop = (event) => onPop(event)
     window.addEventListener('popstate', pop)
     return () => window.removeEventListener('popstate', pop)
   }, [])
+  // Keeps the address on the chat that is open, so that a reload or a bookmark finds it again.
+  const { conversation } = thread
+  const named = useRef(null)
+  useEffect(() => {
+    if (page !== 'Ask' || !chatIn(location.hash)) return
+    // Right after a reload no chat is open yet. The address still says which one to open.
+    if (!conversation && !named.current) return
+    named.current = conversation
+    const address = '#Ask' + (conversation ? '/' + conversation : '')
+    if (location.hash !== address) history.replaceState(history.state, '', address)
+  }, [page, conversation])
+  const openChatInAddress = useEffectEvent(() => {
+    const [, id] = chatIn(location.hash) || []
+    if (id && page === 'Ask') chats.select(id)
+  })
+  useEffect(() => {
+    if (!active) return
+    const timer = setTimeout(() => openChatInAddress(), 0)
+    return () => clearTimeout(timer)
+  }, [active])
 
-  async function start(next) {
-    if (remote) {
-      if (await online.save(startCommand(next))) setStack([])
-      return
-    }
-    const stored = readLocal('personal', null, isLedger)
-    if (stored.error || stored.value) {
-      setPersonal(stored)
-      setError(stored.error || 'A ledger already exists. Close setup and open your ledger.')
-      return
-    }
-    try {
-      writeLocal('personal', migrateLedger(next))
-      setPersonal({ value: next })
-    } catch {
-      setError('Could not save. Your draft is still here. Check browser storage and retry.')
-      return
-    }
-    switchProfile('personal')
-  }
-  function begin() {
-    if (hostedDemo) return location.assign('/')
-    if (personal.value || personal.error) switchProfile('personal')
-    else open('begin')
-  }
+  /** Opens a sheet that asks for the password, and waits for the answer. */
+  const confirm = () => new Promise((done) => open('confirm', { done }))
   function reveal(next) {
     changePrefs({ hidden: false })
     setStack((items) => [...items.slice(0, -1), next])
   }
 
-  function switchProfile(next) {
-    if (remote || hostedDemo) return location.assign(next === 'demo' ? '/demo' : '/')
-    if (profile === next) return close()
-    const ledger = loadLedger(next, real)
-    try {
-      writeLocal('workspace', next)
-    } catch {
-      setError('Browser storage is unavailable. Try switching workspaces again when it is enabled.')
-      return
-    }
-    history.replaceState({ page: 'Home', depth: 0 }, '', '#Home')
-    latestSaved.current = null
-    setProfile(next)
-    setDb(ledger.value)
-    setPersonal(readLocal('personal', null, isLedger))
-    setBlocked(ledger.error)
-    setError('')
-    setToast(null)
-    setCursor(null)
-    setPage('Home')
-    setFilters(initialFilters)
-    setStack([])
-    window.scrollTo({ top: 0 })
-  }
+  // ---- Changing the ledger
 
-  function save(next, message = '', intent = true) {
-    if (remote) return online.save(intent, message)
-    const undoable = intent !== false
-    if (blocked) {
-      setError(blocked)
+  // A second quick tap still holds the ledger that the first one already replaced.
+  const replaced = useRef(null)
+  useEffect(() => {
+    replaced.current = null
+  }, [db])
+  /**
+   * Changes the ledger. It shows at once, and is sent in the background. `command` is the change as the server is
+   * told it, and `next` the ledger after it, if that is known already. `undone` is told when it was taken back.
+   */
+  function save(next, message, command, undone) {
+    if (replaced.current === db) return false
+    if (!started) {
+      open('begin')
       return false
     }
     try {
-      if (latestSaved.current === db) return false
-      const latest = readLocal(profile, null, isLedger)
-      if (latest.error) throw new Error(latest.error)
-      if (latest.value && JSON.stringify(migrateLedger(latest.value)) !== JSON.stringify(db)) {
-        setDb(migrateLedger(latest.value))
-        setToast(null)
-        setError('This workspace changed in another tab. Check your draft and try saving again.')
-        return false
-      }
-      if (!isLedger(next)) throw Error('Invalid ledger')
-      writeLocal(profile, next)
-      latestSaved.current = db
-    } catch {
-      setError('Could not save. Your draft is still here. Enable browser storage or free up space, then retry.')
-      return false
+      next ??= apply(db, command, today)
+    } catch (failure) {
+      return warn(failure)
     }
-    setDb(next)
+    const key = account.save(command, next, message, undone)
+    if (!key) return warn({ message: notSaved })
+    replaced.current = db
     setError('')
-    setToast(message ? { message, previous: undoable ? db : null } : null)
+    setToast(message ? { message, undo: () => undo(key, next, db) } : null)
     return true
   }
+  function undo(key, after, before) {
+    account.undo(key, after, before)
+    setToast({ message: 'Change undone.' })
+  }
+  /** Puts the ledger of a backup in the place of this one. Throws what went wrong. */
+  async function restore(next, message = 'Restored from your file.') {
+    const key = await withPassword(() => account.restore(next), steady.confirm)
+    setError('')
+    setToast({ message, undo: key ? () => undo(key) : undefined })
+    // The chat that is open was about the old entries.
+    chats.reset()
+  }
+  /** The first ledger of an account. */
+  function start(next) {
+    const ledger = migrateLedger(next)
+    if (account.save(startCommand(ledger), ledger)) close(99)
+    else setError(notSaved)
+  }
 
-  function storeReminder(next) {
-    setReminderState(next)
+  // A change that the server refused is taken back, long after its sheet has closed.
+  const tell = useEffectEvent((message) => setToast({ message, problem: true }))
+  useEffect(() => {
+    if (!refused) return
+    const timer = setTimeout(() => tell(refused), 0)
+    return () => clearTimeout(timer)
+  }, [refused])
+
+  // ---- The nightly review
+
+  function storeReminders(next) {
+    setReminders(next)
     try {
       writeLocal(reminderKey, next)
     } catch {
       setError('The reminder state could not be saved in this browser.')
     }
   }
-
   function snooze(day) {
-    storeReminder({
-      ...reminderState,
-      snooze: { date: day, until: Date.now() + 900000, workspace: profile },
-    })
+    storeReminders({ ...reminders, snooze: { date: day, until: serverTime() + 900000 } })
     setToast({ message: 'I’ll ask again in 15 minutes.' })
     close()
   }
-
   const checkReminder = useEffectEvent(() => {
-    if (current || accounts.signedOut) return
-    const snoozed = reminderState.snooze?.workspace === profile ? reminderState.snooze : null
-    const again = snoozed && timestamp >= snoozed.until && !db.reviewed[snoozed.date]
-    const day = demo ? again && snoozed.date : dueReview(db, now, { ...reminderState, snooze: snoozed }, timestamp)
+    // The review would cover the chat in the middle of a question. It comes when the chat is left.
+    if (current || page === 'Ask' || !started) return
+    const day = dueReview(db, now, reminders, serverTime())
     if (!day) return
     open('review', { date: day })
-    storeReminder({
-      sent: demo ? reminderState.sent : [...new Set([...(reminderState.sent || []).slice(-14), day])],
-      snooze: snoozed ? null : reminderState.snooze,
-    })
+    storeReminders({ sent: [...new Set([...(reminders.sent || []).slice(-14), day])], snooze: null })
   })
-
-  useEffect(() => {
-    const refresh = () => tick(Date.now())
-    const timer = setInterval(refresh, 15000)
-    window.addEventListener('focus', refresh)
-    return () => {
-      clearInterval(timer)
-      window.removeEventListener('focus', refresh)
-    }
-  }, [])
   useEffect(() => {
     const timer = setTimeout(() => checkReminder(), 0)
     return () => clearTimeout(timer)
-  }, [timestamp, current, db, demo])
+  }, [now, current, db, page])
   useLayoutEffect(() => applyTheme(prefs.theme), [prefs.theme])
 
   const add = (options) => open('entry', { date: page === 'Activity' ? date : today, ...options })
@@ -303,61 +336,44 @@ export function Ledger({ openChat, remote }) {
       hide: () => changePrefs({ hidden: !prefs.hidden }),
       theme: toggleTheme,
     },
-    !!current || accounts.signedOut
+    !!current
   )
 
-  const context = {
-    page: allowed(page),
-    online: remote ? online : null,
-    db,
-    data,
-    items: unpaid(db, today),
-    month,
-    date,
-    today,
-    real,
-    now,
-    // The demo day is fixed, so its clock is too.
-    time: demo ? '21:30' : now.slice(11, 16),
-    demo,
-    prefs,
-    filters,
-    reportFrom,
-    error,
-    rate,
-    payDate,
-    salaryDue,
-    accounts,
-    toast,
-    hasLedger: online.started || !!personal.value || !!personal.error,
-    fmt: (value, credit) => formatAmount(value, prefs.hidden, credit),
-    // Assistance exists only as a sample preview, so the personal workspace does not offer it.
-    ask: demo ? openChat : null,
-    add,
-    begin,
-    start,
-    open,
-    close,
-    reveal,
-    save,
-    resetDemo: () => save(demoLedger(), 'The demo is back to its first day.'),
-    changePrefs,
-    toggleTheme,
-    switchProfile,
-    goMonth,
-    selectDay,
-    navigate,
-    setFilters,
-    setToast,
-    snooze,
-  }
-
+  const steady = useSteady({
+    ...{ add, ask, start, open, close, confirm, reveal, save, restore, warn, leaveChat, snooze },
+    ...{ changePrefs, toggleTheme, goMonth, selectDay, navigate, showEntries },
+  })
+  const { me: owner, people } = online
+  const accounts = useMemo(() => accountsOf({ me: owner, people }, steady), [owner, people, steady])
+  const { revision } = online
+  const assist = useAssist({ info, active, chats, db, today, revision, steady })
+  const fmt = useCallback((value, credit) => formatAmount(value, prefs.hidden, credit), [prefs.hidden])
+  const time = now.slice(11, 16)
+  const context = useMemo(
+    () => ({
+      ...steady,
+      ...{ assist, db, data, items, month, date, today, time, prefs, filters, reportFrom, error },
+      ...{ rate, payDate, salaryDue, accounts, started, fmt, setFilters, setToast },
+      ask: active ? steady.ask : null,
+    }),
+    [
+      steady, assist, db, data, items, month, date, today, time, prefs, filters, reportFrom, error, rate, payDate,
+      salaryDue, accounts, started, fmt, setToast, active,
+    ] // prettier-ignore
+  )
+  const whole = { ...chats, info, on, active, thread, chats: threads, busy }
+  const chat =
+    page === 'Ask' || current?.kind === 'assist' ? { chats: whole, view: chatView(whole, assist, context) } : null
+  const masked = prefs.hidden ? refused.replace(/₹[\d,.]+/g, '••••') : refused
+  const connection = waiting.length
+    ? `Not connected. ${count(waiting.length)} will be sent as soon as possible. Keep this tab open.`
+    : 'Not connected. These are your figures from a moment ago.'
   return (
     <Shell
-      context={context}
-      stack={stack}
-      workspace={profile}
-      warning={error || blocked || prefState.error || initial.workspaceError}
+      {...{ context, chat, seen, stack, toast }}
+      page={allowed(page)}
+      warning={error || masked || kept.error}
+      notice={offline ? connection : ''}
     />
   )
 }

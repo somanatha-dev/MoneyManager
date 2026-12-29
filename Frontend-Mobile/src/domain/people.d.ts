@@ -1,13 +1,34 @@
 import type { Me, Person, Role } from '@/types'
 
-export const roles: Role[]
-export const roleNotes: Record<Role, string>
+type Who = Pick<Me, 'role'>
+type Action =
+  'access' | 'details' | 'password' | 'devices' | 'role' | 'email' | 'remove' | 'restore' | 'erase' | 'history'
+
+export const isSuper: (me: Who) => boolean
+export const isAdmin: (me: Who) => boolean
+export const leads: (me: Who, person: Who) => boolean
+/** Only decides what is offered. The server checks it again. */
+export const can: (me: Who, person: Who, action: Action) => boolean
+/** The roles that this person may give to someone. */
+export const rolesFor: (me: Who) => Role[]
+export const roleNotes: Record<'Member' | 'Admin', string> & Partial<Record<Role, string>>
+/** How many of the others can sign in, in words. */
+export const accessText: (people: Person[]) => string
+/** For how many days a deleted account can be restored. */
+export const keptFor: number
 export const tints: string[]
-export const sampleMe: Omit<Me, 'id'>
-export const samplePeople: () => Person[]
 export const initials: (name: string) => string
 export const firstName: (name: string) => string
 export const validEmail: (email: string) => boolean
+/** Ten digits, or nothing if it is not an Indian mobile number. */
+export const mobile: (text: string) => string
+export const showMobile: (phone: string) => string
+export function personProblem(
+  details: Pick<Person, 'name' | 'email' | 'phone'>,
+  others: Person[],
+  password?: string | null
+): string
+export const givenText: (person: Person, password: string) => string
 export const personStatus: (person: Person) => string
-export const createPerson: (people: Person[], id: string, details: Pick<Person, 'name' | 'email' | 'role'>) => Person
-export const inviteLink: (person: Person) => string
+export const historyWords: Record<string, string>
+export const historyIcons: Record<string, string>

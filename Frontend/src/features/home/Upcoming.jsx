@@ -1,4 +1,3 @@
-import { occurrenceCommand, reviewCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { CardHead, DayStamp, Payday } from '../../components/cards.jsx'
@@ -7,6 +6,7 @@ import { Entries } from '../../components/entries.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { nextPayday } from '../../domain/allowance.js'
 import { amend, relative } from '../../domain/bills.js'
+import { occurrenceCommand, reviewCommand } from '../../domain/commands.js'
 import { notices, openLoans } from '../../domain/insights.js'
 import { datePart, effective, lastDay, shift } from '../../domain/model.js'
 import { BillDue } from '../bills/BillDue.jsx'
@@ -53,11 +53,18 @@ function EmptyDay({ day }) {
         <button
           type="button"
           className="btn small"
-          onClick={() => save({ ...db, reviewed: { ...db.reviewed, [day]: true } }, 'Nothing spent that day.', reviewCommand(day))}
+          onClick={() =>
+            save({ ...db, reviewed: { ...db.reviewed, [day]: true } }, 'Nothing spent that day.', reviewCommand(day))
+          }
         >
           Nothing
         </button>
-        <IconButton className="filled" icon="plus" label="Add what I spent that day" onClick={() => add({ date: day })} />
+        <IconButton
+          className="filled"
+          icon="plus"
+          label="Add what I spent that day"
+          onClick={() => add({ date: day })}
+        />
       </span>
     </div>
   )
@@ -117,7 +124,13 @@ export function Upcoming({ current }) {
           <IconButton
             icon="close"
             label="Dismiss bill reminder"
-            onClick={() => save(amend(db, item, { dismissed: true }), 'Reminder dismissed.', occurrenceCommand(item, { dismissed: true }))}
+            onClick={() =>
+              save(
+                amend(db, item, { dismissed: true }),
+                'Reminder dismissed.',
+                occurrenceCommand(item, { dismissed: true })
+              )
+            }
           />
         </div>
       ))}

@@ -11,7 +11,7 @@ export function Filters() {
   const { db, today, month, filters, setFilters, prefs, close } = useApp()
   const set = (name: keyof FilterValues, value: string) => setFilters({ ...filters, [name]: value })
   const bills = [...new Map(db.bills.map((bill) => [bill.group, bill.name]))]
-  const lists: [name: keyof FilterValues, title: string, all: string, options: Option[]][] = [
+  const lists: [name: 'type' | 'cat' | 'level' | 'bill', title: string, all: string, options: Option[]][] = [
     ['type', 'Type', 'All types', Object.entries(names).map(([value, title]) => ({ value, title }))],
     ['cat', 'Category', 'All categories', db.cats.map((cat) => ({ value: cat.id, title: cat.name }))],
     ['level', 'How necessary', 'Any', levels.map((title, i) => ({ value: String(i), title }))],
@@ -21,7 +21,7 @@ export function Filters() {
     <Field key={name} label={title} style={{ flex: 1 }}>
       <Select
         label={title}
-        value={filters[name]}
+        value={String(filters[name])}
         options={[{ value: '', title: all }, ...options]}
         change={(value) => set(name, value)}
       />

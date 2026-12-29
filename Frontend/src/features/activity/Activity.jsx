@@ -4,7 +4,10 @@ import { Standout, Strip } from '../../components/cards.jsx'
 import { IconButton } from '../../components/controls.jsx'
 import { DayGroup, DayGroups } from '../../components/entries.jsx'
 import { Field, Query } from '../../components/fields.jsx'
+import { Icon } from '../../components/icons.jsx'
 import { AskButton, MonthButton, PageHead } from '../../components/PageHead.jsx'
+import { entryCount } from '../../components/words.js'
+import { clearFilters, filterChips } from '../../domain/filters.js'
 import { spentByCategory } from '../../domain/insights.js'
 import { during, earlier, expenses, findMatches, lastDay, levels, names, sum } from '../../domain/model.js'
 import { Calendar } from './Calendar.jsx'
@@ -75,7 +78,10 @@ export function Activity() {
   const to = filters.to || earlier(today, lastDay(month))
   const rows = findMatches(during(db.rows, from, to), db, filters, prefs.hidden)
   const everyday = expenses(data.rows).filter((row) => !row.fixed && (!cat || row.cat === cat))
-  const top = spentByCategory(db, expenses(data.rows).filter((row) => !row.fixed)).slice(0, 2)
+  const top = spentByCategory(
+    db,
+    expenses(data.rows).filter((row) => !row.fixed)
+  ).slice(0, 2)
   const perDay = [...new Set(everyday.map((row) => row.date))].map((day) => [day, sum(during(everyday, day, day))])
   const [highest] = perDay.sort((a, b) => b[1] - a[1])[0] || []
   // Picking another month makes the picked day stale.
@@ -92,6 +98,10 @@ export function Activity() {
     if (matchMedia('(max-width: 699px)').matches) open('review', { date: next })
   }
   const showCategory = (id) => setFilters({ ...filters, cat: id })
+  // A category that has its own button above needs no second one here.
+  const applied = filterChips({ ...filters, ...((filters.from || filters.to) && { from, to }) }, db, today).filter(
+    ({ drop }) => drop[0] !== 'cat' || !top.some(({ id }) => id === cat)
+  )
 
   return (
     <>
@@ -107,7 +117,12 @@ export function Activity() {
               All
             </button>
             {top.map(({ id, name }) => (
-              <button type="button" key={id} aria-pressed={cat === id} onClick={() => showCategory(cat === id ? '' : id)}>
+              <button
+                type="button"
+                key={id}
+                aria-pressed={cat === id}
+                onClick={() => showCategory(cat === id ? '' : id)}
+              >
                 <span>{name}</span>
               </button>
             ))}
@@ -136,10 +151,26 @@ export function Activity() {
       </Standout>
       <div className="activity-list">
         {filtering && <Filters close={() => showFilters(false)} />}
-        {assist?.activity(rows, from, to)}
+        {applied.length > 0 && (
+          <div className="chips" role="group" aria-label="Filters in use">
+            {applied.map(({ label: name, drop }) => (
+              <button
+                type="button"
+                className="chip"
+                key={drop[0]}
+                aria-label={`Remove ${name}`}
+                onClick={() => setFilters(clearFilters(filters, drop))}
+              >
+                {name}
+                <Icon name="close" size={15} />
+              </button>
+            ))}
+          </div>
+        )}
+        {assist.activity({ rows, from, to, filters })}
         {filtered && (
           <p className="note activity-found">
-            {rows.length === 1 ? '1 entry' : rows.length + ' entries'}
+            {entryCount(rows.length)}
             {type || cat || level || bill ? ', ' + fmt(sum(rows)) : ''}
           </p>
         )}

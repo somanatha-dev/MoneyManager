@@ -78,7 +78,13 @@ function OtherFields({ form }) {
       {!editing && (
         <div className="chips" role="group" aria-label="Entry type">
           {otherTypes.map(([key, title]) => (
-            <button type="button" className="chip" key={key} aria-pressed={type === key} onClick={() => chooseType(key)}>
+            <button
+              type="button"
+              className="chip"
+              key={key}
+              aria-pressed={type === key}
+              onClick={() => chooseType(key)}
+            >
               {title}
             </button>
           ))}
@@ -245,6 +251,7 @@ export function Entry({ modal, back }) {
   const when = `${draft.day === today ? 'Today' : draft.day ? label(draft.day, { weekday: 'short', day: 'numeric', month: 'short' }) : 'No date'}, ${draft.time ? twelve(draft.time) : 'no time'}`
   const saveLabel = duplicate ? 'Save anyway' : 'Save'
   const row = { ...form.toRow(), cat: draft.category?.id || 'draft' }
+  const suggestion = assist.suggest({ note: draft.note, cat: draft.category?.id || '' })
   const nagsVisibly = ['amount', 'category'].includes(problem.field)
 
   function onKeyDown(event) {
@@ -262,7 +269,12 @@ export function Entry({ modal, back }) {
       header={
         <header className="entry-head">
           <CloseButton className="filled" back={back} />
-          <button type="button" className="text-button plain" aria-expanded={showWhen} onClick={() => showDetails(!details)}>
+          <button
+            type="button"
+            className="text-button plain"
+            aria-expanded={showWhen}
+            onClick={() => showDetails(!details)}
+          >
             {when}
             <Icon name={showWhen ? 'up' : 'down'} size={17} weight={2} />
           </button>
@@ -299,7 +311,7 @@ export function Entry({ modal, back }) {
             {nagsVisibly ? problem.text : ''}
           </p>
           <EntryMessage problem={nagsVisibly ? '' : problem.text || error} {...{ receipt, duplicate }}>
-            {isExpense && <AfterStrip row={row} />}
+            {isExpense && (suggestion || <AfterStrip row={row} />)}
           </EntryMessage>
           {isExpense ? (
             <>
@@ -312,7 +324,6 @@ export function Entry({ modal, back }) {
                 setNote={(note) => change({ note })}
                 nag={problem.field === 'category'}
               />
-              {assist?.suggest({ note: draft.note, cat: draft.category?.id || '', select: chooseCategory })}
               {!typing && (
                 <>
                   <TopCategories selected={draft.category?.id} choose={chooseCategory} />
@@ -322,7 +333,7 @@ export function Entry({ modal, back }) {
                     value={levels[draft.level]}
                     select={(name) => change({ level: levels.indexOf(name), levelChosen: true })}
                   />
-                  {!editing && assist?.describe}
+                  {!editing && assist.describe}
                 </>
               )}
             </>

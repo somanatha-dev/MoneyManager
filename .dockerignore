@@ -1,0 +1,11 @@
+# Nothing secret and nothing that is built again may reach the image.
+**/.env
+**/.env.*
+**/node_modules
+**/dist
+**/.expo
+**/.git
+.claude
+Frontend-Mobile
+**/*.test.js
+**/*.log

@@ -143,7 +143,7 @@ function ChangeRow({ change, scale, range, first }: { change: Change; scale: num
         <Text kind="name" numberOfLines={1}>
           {cat.name}
         </Text>
-        <Text kind="small" numberOfLines={1}>
+        <Text kind="small" numberOfLines={2}>
           {`${fmt(then)} to ${fmt(now)}`}
         </Text>
       </View>
@@ -195,7 +195,7 @@ export function CompareCard({ data, previous, period, kind }: CompareProps) {
 const styles = StyleSheet.create({
   category: { minHeight: 62, gap: 6, paddingTop: 9, paddingBottom: 6 },
   change: { flexDirection: 'row', alignItems: 'center', gap: 12, minHeight: 66, paddingVertical: 9 },
-  changeText: { width: 104 },
+  changeText: { width: '37%' },
   changeAmount: { minWidth: 72, textAlign: 'right', fontSize: 16.5 },
   bars: { flex: 1, flexDirection: 'row', alignItems: 'center', height: 24 },
   axis: { width: 2, height: 24 },

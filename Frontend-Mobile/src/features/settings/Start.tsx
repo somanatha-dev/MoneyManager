@@ -6,11 +6,13 @@ import { AmountInput, DateField, DayField, Field, FieldRow, Form, isMonthDay, Me
 import { Sheet } from '@/components/Sheet'
 import { datePart, fresh, label, parseAmount } from '@/domain/model.js'
 import { useApp } from '@/state/app'
+import { onThisPhone } from '@/state/store'
 
 /** The first screen of a new account. Everything can be changed later in Plan. */
 export function Start() {
-  const { real, start, error, open, accounts, onPhone } = useApp()
-  const [date, setDate] = useState(real)
+  const { today, start, error, open } = useApp()
+  const [onPhone] = useState(onThisPhone)
+  const [date, setDate] = useState(today)
   const [cash, setCash] = useState('')
   const [pay, setPay] = useState('')
   const [payday, setPayday] = useState('1')
@@ -23,7 +25,7 @@ export function Start() {
     const salary = pay ? parseAmount(pay) : 0
     const budget = limit ? parseAmount(limit) : 0
     const badSalary = !!pay && (!salary || !isMonthDay(payday))
-    if (!date || date > real || opening == null || badSalary || budget == null)
+    if (!date || date > today || opening == null || badSalary || budget == null)
       return setMessage('Check the date, amounts and payday. Use up to two decimal places.')
     const since = datePart(date)
     const db = fresh(date)
@@ -44,9 +46,9 @@ export function Start() {
             Start
           </Button>
           <View style={styles.other}>
-            <TextButton onPress={() => start(fresh(real))}>Fill this in later</TextButton>
+            <TextButton onPress={() => start(fresh(today))}>Fill this in later</TextButton>
             <TextButton onPress={() => open('backup')}>
-              {accounts.real && onPhone ? 'Bring in this phone’s entries' : 'I have a backup'}
+              {onPhone ? 'Bring in this phone’s entries' : 'I have a backup'}
             </TextButton>
           </View>
         </>
@@ -68,7 +70,7 @@ export function Start() {
           <AmountInput label="Monthly spending limit" value={limit} change={setLimit} placeholder="0" />
         </Field>
         <Field label="Start tracking from">
-          <DateField label="Start tracking from" value={date} max={real} change={setDate} />
+          <DateField label="Start tracking from" value={date} max={today} change={setDate} />
         </Field>
         <Checkbox on={included} change={setIncluded}>
           {`That money already has ${label(date, { month: 'long' })}’s salary`}

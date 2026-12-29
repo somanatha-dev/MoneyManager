@@ -1,18 +1,55 @@
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
-import { Standout } from '../../components/cards.jsx'
+import { Avatar, Standout } from '../../components/cards.jsx'
 import { Empty } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { PageHead } from '../../components/PageHead.jsx'
+import { label } from '../../domain/model.js'
+import { initials, isSuper } from '../../domain/people.js'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow.jsx'
+
+/** Someone whose account was deleted, until it is erased. */
+function DeletedRow({ person }) {
+  const { open } = useApp()
+  return (
+    <div className="row person">
+      <button type="button" className="row-main" onClick={() => open('person', { id: person.id })}>
+        <Avatar name={initials(person.name)} tint={person.tint} off />
+        <span className="row-text">
+          <strong>{person.name}</strong>
+          <small>Erased on {label(person.erasedOn, { day: 'numeric', month: 'long' })}</small>
+        </span>
+        <Icon name="right" size={19} />
+      </button>
+    </div>
+  )
+}
+
+function Group({ title, people }) {
+  return (
+    <section className="card people-list" aria-label={title}>
+      <h2 className="heading">
+        {title} <span className="sub">{people.length}</span>
+      </h2>
+      {people.map((person) =>
+        person.erasedOn ? <DeletedRow key={person.id} person={person} /> : <PersonRow key={person.id} person={person} />
+      )}
+    </section>
+  )
+}
 
 export function People() {
   const { accounts, open } = useApp()
-  const { people } = accounts
   const [query, setQuery] = useState('')
-  const shown = people.filter((person) =>
-    `${person.name} ${person.email}`.toLowerCase().includes(query.trim().toLowerCase())
+  const people = accounts.people.filter((person) => !person.erasedOn)
+  const found = accounts.people.filter((person) =>
+    `${person.name} ${person.email} ${person.phone}`.toLowerCase().includes(query.trim().toLowerCase())
   )
+  const groups = [
+    ['Admins', found.filter((person) => !person.erasedOn && person.role === 'Admin')],
+    ['Members', found.filter((person) => !person.erasedOn && person.role === 'Member')],
+    ['Deleted', found.filter((person) => person.erasedOn)],
+  ].filter(([, members]) => members.length)
   return (
     <>
       <PageHead title="People" back="Profile" />
@@ -27,13 +64,21 @@ export function People() {
           <Faces people={people} />
         </div>
         <PrivacyNote />
-        <button type="button" className="btn primary large full" onClick={() => open('invite')}>
-          <Icon name="userPlus" />
-          Create account
-        </button>
+        <div className="buttons">
+          <button type="button" className="btn primary large" onClick={() => open('invite')}>
+            <Icon name="userPlus" />
+            Create account
+          </button>
+          {isSuper(accounts.me) && (
+            <button type="button" className="btn large" onClick={() => open('history')}>
+              <Icon name="clock" />
+              Changes
+            </button>
+          )}
+        </div>
       </Standout>
-      <section className="card people-list" aria-label="People">
-        {people.length > 6 && (
+      <div className="people-groups">
+        {accounts.people.length > 6 && (
           <div className="search-field">
             <Icon name="search" />
             <input
@@ -45,11 +90,15 @@ export function People() {
             />
           </div>
         )}
-        {shown.map((person) => (
-          <PersonRow key={person.id} person={person} />
+        {groups.map(([title, members]) => (
+          <Group key={title} title={title} people={members} />
         ))}
-        {!shown.length && <Empty icon="user">{people.length ? 'No one by that name.' : 'No accounts yet.'}</Empty>}
-      </section>
+        {!groups.length && (
+          <section className="card">
+            <Empty icon="user">{accounts.people.length ? 'No one by that name.' : 'No accounts yet.'}</Empty>
+          </section>
+        )}
+      </div>
     </>
   )
 }

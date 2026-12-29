@@ -5,7 +5,7 @@ import { datePart, dayOf, during, expenses } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import type { LedgerData } from '@/types'
 import { useLayout } from '@/theme/useLayout'
-import { Balances, HomeFoot, WelcomeBanner } from './extras'
+import { Balances, HomeFoot } from './extras'
 import { DayCard } from './DayCard'
 import { Hero } from './Hero'
 import { DayPeek, FirstSteps, MoneyCard, OverLimit } from './money'
@@ -17,7 +17,7 @@ const isEmpty = (db: LedgerData) =>
   !db.rows.length && !db.rates.length && !db.plans.length && !db.opening && !db.bills.length
 
 export function Home() {
-  const { db, month, today, time, prefs, assist, demo } = useApp()
+  const { db, month, today, time, prefs, assist } = useApp()
   const { columns } = useLayout()
   const [picked, pick] = useState<number | null>(null)
   const [accepted, accept] = useState(false)
@@ -41,11 +41,14 @@ export function Home() {
     <Page hero={<Hero {...{ share, current, first, picked, pick }}>{money}</Hero>}>
       <Columns
         parts={[
-          demo && !assist && !prefs.exploring && { key: 'welcome', side: 'both', node: <WelcomeBanner /> },
           prefs.dayFirst && day,
           !first && { key: 'due', side: 'left', node: <Upcoming current={current} /> },
           !prefs.dayFirst && day,
           !first && { key: 'balances', side: 'right', node: <Balances /> },
+          !first &&
+            current &&
+            prefs.showInsights &&
+            !!assist?.noticed && { key: 'noticed', side: 'right', node: assist.noticed },
           !first && { key: 'trend', side: 'left', node: <TrendCard /> },
           !first && columns === 2 && prefs.showInsights && { key: 'week', side: 'right', node: <WeekCard /> },
         ]}

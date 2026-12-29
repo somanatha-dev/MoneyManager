@@ -1,7 +1,7 @@
-import { fixture } from '@/features/preview/sample.js'
 import { backupText, readBackup } from '@/lib/backup'
+import { book } from './fixtures/ledger.js'
 
-const ledger = fixture()
+const ledger = book()
 
 test('a backup brings back the same ledger', () => {
   const back = readBackup(backupText(ledger, '2026-12-27'))

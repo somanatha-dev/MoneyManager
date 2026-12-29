@@ -1,0 +1,528 @@
+/* The assistant: its chat, its forms, and its tools inside other screens. Colours come from the theme tokens. */
+/* Tools placed inside the app's screens */
+.ai-tools {
+  display: grid;
+  justify-items: start;
+}
+/* Where AI shows itself */
+.ai-tag,
+.ai-status {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.ai-status {
+  min-height: 34px;
+  padding-inline: 12px;
+}
+.ai-status:not(.on) {
+  background: var(--raised);
+  color: var(--muted);
+}
+.ai-offer {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+  padding: 14px 16px 16px;
+  border-radius: 22px;
+  background: var(--accent-soft);
+}
+.ai-insights ul {
+  display: grid;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+}
+.ai-insight {
+  display: grid;
+  grid-template-columns: auto minmax(0, 1fr);
+  align-content: start;
+  gap: 14px;
+  padding-block: 14px;
+  border-top: 1px solid var(--line);
+}
+.ai-insight .tile {
+  background: var(--accent-soft);
+  color: var(--accent-text);
+}
+.ai-insight.good .tile {
+  background: var(--good-soft);
+  color: var(--good);
+}
+.ai-insight small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ai-insight b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ai-insight .text-button {
+  min-height: 40px;
+  margin-bottom: -8px;
+}
+.ai-insights > .btn {
+  justify-self: start;
+  margin-top: 12px;
+}
+.ai-insights > .note,
+.ai-insights > .ai-more {
+  margin-top: 12px;
+}
+.ai-tools .insight {
+  width: 100%;
+  margin-top: 4px;
+}
+.ai-observation .text-button {
+  display: inline;
+  min-height: 0;
+  padding-block: 8px;
+}
+.ai-observation .icon-button {
+  margin: -6px -8px -6px 0;
+}
+.ai-links {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 20px;
+}
+.ai-plans .sub {
+  padding-block: 8px;
+  overflow-wrap: anywhere;
+}
+.ai-form .btn.primary {
+  min-height: 52px;
+}
+.ai-box,
+.ai-highlight {
+  display: grid;
+  gap: 14px;
+  padding: 16px;
+  border-radius: 24px;
+  background: var(--raised);
+  overflow-wrap: anywhere;
+}
+.ai-box .form-grid {
+  align-items: start;
+}
+.ai-highlight {
+  gap: 4px;
+  background: var(--accent-soft);
+}
+.ai-highlight strong {
+  font: 600 24px/1.2 var(--display);
+  letter-spacing: -0.025em;
+}
+.ai-highlight p,
+.ai-highlight small {
+  font-size: 14.5px;
+}
+.form .ai-box :is(input:not([type='checkbox']), select) {
+  background-color: var(--sheet);
+}
+.form .ai-box .amount-input {
+  background: var(--sheet);
+}
+.ai-clearable {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 14px;
+  align-items: end;
+}
+.ai-clearable > .text-button {
+  min-height: 52px;
+}
+
+/* Chat */
+.app[data-page='Ask'] .main {
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0;
+  min-height: 0;
+  padding-bottom: 0;
+}
+.ai-chat {
+  display: grid;
+  grid-template: auto minmax(0, 1fr) auto / minmax(0, 1fr);
+  width: min(100%, 760px);
+  height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+  margin: 0 auto;
+}
+.ai-chat.with-keyboard {
+  height: var(--room);
+}
+.ai-chat header {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 60px;
+}
+.ai-chat h1 {
+  flex: 1;
+}
+.ai-messages {
+  min-width: 0;
+  padding: 8px 10px 20px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+}
+.ai-messages:focus-visible {
+  outline-offset: -3px;
+}
+.ai-intro {
+  display: grid;
+  gap: 10px;
+  max-width: 600px;
+  margin: clamp(16px, 7vh, 70px) auto 0;
+}
+.ai-examples {
+  display: grid;
+  gap: 6px;
+  margin-top: 8px;
+}
+.ai-examples button {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 54px;
+  padding: 10px 18px;
+  border-radius: 22px;
+  background: var(--raised);
+  font-weight: 500;
+}
+.ai-chat .ai-examples button {
+  background: var(--card);
+  box-shadow: var(--edge);
+}
+.ai-examples svg {
+  flex: none;
+  color: var(--accent-text);
+}
+.ai-turn {
+  display: grid;
+  gap: 12px;
+  margin: 18px 0 28px;
+  overflow-wrap: anywhere;
+  animation: rise 0.3s var(--ease);
+}
+.ai-question {
+  justify-self: end;
+  max-width: 86%;
+  padding: 13px 18px;
+  border-radius: 24px 24px 6px 24px;
+  background: var(--action);
+  color: var(--on-action);
+  font-weight: 500;
+  white-space: pre-wrap;
+}
+.ai-answer {
+  display: grid;
+  gap: 2px;
+}
+.ai-answer > p {
+  margin-bottom: 6px;
+  font-size: 17px;
+  line-height: 1.5;
+}
+.ai-answer > .btn,
+.ai-answer > .receipt {
+  justify-self: start;
+  margin-top: 12px;
+}
+.ai-answer > .note {
+  margin-top: 10px;
+}
+.ai-changes {
+  margin-top: 14px;
+}
+.ai-changes button {
+  display: grid;
+  grid-template-columns: minmax(84px, 28%) 1fr minmax(80px, auto);
+  gap: 12px;
+  align-items: center;
+  width: 100%;
+  min-height: 44px;
+  font-size: 15px;
+}
+.ai-changes i {
+  height: 10px;
+  border-radius: 5px;
+  background: var(--raised);
+}
+.ai-changes b {
+  display: block;
+  height: 100%;
+  min-width: 4px;
+  border-radius: 5px;
+  background: var(--bar-hi);
+}
+.ai-changes b.less {
+  background: var(--good);
+}
+.ai-changes strong {
+  font: 600 16px var(--display);
+  text-align: right;
+}
+.ai-reply-tools {
+  align-items: center;
+  color: var(--muted);
+  font-size: 14px;
+}
+.ai-reply-tools button {
+  min-height: 44px;
+  font-weight: 600;
+}
+.ai-reply-tools [aria-pressed='true'] {
+  color: var(--accent-text);
+}
+.ai-turn .chips .chip {
+  height: auto;
+  padding-block: 10px;
+  white-space: normal;
+}
+.ai-composer {
+  position: relative;
+  display: grid;
+  gap: 8px;
+  padding: 8px 0 14px;
+}
+.ai-context {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  min-width: 0;
+}
+.ai-composer .chip {
+  max-width: 100%;
+  min-width: 0;
+}
+.ai-composer .chip > span:first-child {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.ai-field {
+  display: flex;
+  align-items: flex-end;
+  gap: 8px;
+  padding: 6px 6px 6px 20px;
+  border-radius: 29px;
+  background: var(--card);
+  box-shadow: inset 0 0 0 1.5px var(--raised-2);
+}
+.ai-field:focus-within {
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+}
+.ai-field textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 46px;
+  padding: 11px 0;
+  border: 0;
+  outline: 0;
+  background: transparent;
+  line-height: 1.45;
+  resize: none;
+}
+.ai-field .send {
+  width: 46px;
+  height: 46px;
+  background: var(--action);
+  color: var(--on-action);
+}
+.ai-jump {
+  position: absolute;
+  bottom: 100%;
+  justify-self: center;
+  background: var(--ink);
+  color: var(--canvas);
+}
+
+/* Answers from the server */
+.ai-answer b {
+  font-weight: 600;
+  white-space: nowrap;
+}
+.ai-more {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  color: var(--muted);
+  font-size: 15px;
+}
+.ai-dots {
+  width: 8px;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--accent-text);
+  animation: ai-pulse 1.1s ease-in-out infinite alternate;
+}
+@keyframes ai-pulse {
+  from {
+    opacity: 0.25;
+  }
+}
+.ai-points {
+  display: grid;
+  justify-items: start;
+  gap: 8px;
+  margin-block: 8px 10px;
+  padding: 14px 16px 16px;
+  border-radius: 22px;
+  background: var(--accent-soft);
+}
+/* Where a figure came from, below its name */
+.ai-answer .pair small {
+  display: block;
+  font-size: 14px;
+}
+.ai-reply-tools .ai-deeper {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--accent-text);
+}
+.ai-answer > .tag {
+  justify-self: start;
+  margin-bottom: 2px;
+}
+.ai-points .tag {
+  background: var(--card);
+}
+.ai-points em {
+  color: var(--muted);
+  font-style: normal;
+}
+.ai-evidence {
+  justify-self: start;
+  gap: 8px;
+}
+.ai-old {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.ai-answer .receipt.off {
+  background: var(--raised);
+  color: var(--muted);
+}
+.ai-answer .chips {
+  margin-top: 10px;
+}
+.ai-above {
+  display: grid;
+  justify-items: center;
+  gap: 8px;
+  padding-block: 8px;
+  text-align: center;
+}
+.ai-intro > .text-button {
+  justify-self: start;
+}
+
+/* Savings goals */
+.goal {
+  display: grid;
+  gap: 9px;
+  width: 100%;
+  padding-block: 12px;
+  text-align: left;
+}
+.goal small {
+  color: var(--muted);
+  font-size: 14.5px;
+}
+.goal-bar {
+  display: block;
+  height: 10px;
+  border-radius: 5px;
+  background: var(--raised);
+  overflow: hidden;
+}
+.goal-bar i {
+  display: block;
+  height: 100%;
+  min-width: 6px;
+  border-radius: 5px;
+  background: var(--accent);
+}
+.goal-bar i.full {
+  background: var(--good);
+}
+.goal-now {
+  display: grid;
+  gap: 6px;
+}
+.goal-now .goal-bar {
+  margin-top: 8px;
+}
+
+/* Shown instead of a chat while amounts are covered. A chat repeats them. */
+.ai-mask {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 16px;
+  min-height: 100dvh;
+  padding: 20px;
+  text-align: center;
+}
+.ai-mask .tile {
+  width: 56px;
+  height: 56px;
+}
+.ai-mask .btn {
+  margin-top: 8px;
+  min-width: 220px;
+}
+
+.main .ai-mask {
+  min-height: calc(100dvh - 100px - env(safe-area-inset-bottom));
+}
+
+/* A message must not cover the field for the next question. */
+.app[data-page='Ask'] ~ .toast {
+  bottom: 104px;
+}
+
+@media (max-width: 699px) {
+  .app[data-page='Ask'] ~ .toast {
+    bottom: calc(184px + env(safe-area-inset-bottom));
+  }
+  .app[data-page='Ask']:has(.with-keyboard) .dock {
+    display: none;
+  }
+}
+@media (max-width: 359px) {
+  .ai-chat header {
+    gap: 2px;
+  }
+}
+@media (min-width: 960px) {
+  .ai-chat {
+    height: calc(100dvh - 32px);
+  }
+}
+
+/* What the assistant offers inside a search or the nightly review */
+.ai-offers {
+  display: grid;
+  margin-bottom: 12px;
+  padding: 6px 14px;
+  border-radius: 24px;
+  background: var(--accent-soft);
+}
+.ai-offers .heading {
+  padding-top: 10px;
+}
+.ai-offers .tile {
+  background: var(--card);
+}
+/* The nightly review is dark in both themes. */
+.review .ai-offers {
+  background: rgb(255 255 255 / 12%);
+}
+.review .ai-offers .tile {
+  background: rgb(255 255 255 / 16%);
+  color: inherit;
+}

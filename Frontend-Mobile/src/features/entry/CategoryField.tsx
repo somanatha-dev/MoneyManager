@@ -24,7 +24,13 @@ export function CategoryField({ category, note, choose, setNote }: FieldProps) {
   const { open } = useApp()
   const c = useColors()
   const styles = useStyles()
-  const pick = () => open('chooseCategory', { choose })
+  const pick = () =>
+    open('chooseCategory', {
+      choose(chosen, words) {
+        choose(chosen)
+        if (words) setNote(words)
+      },
+    })
   if (!category)
     return (
       <Press label="What was it for?" shrink={0.985} onPress={pick} style={styles.ask}>

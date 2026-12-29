@@ -4,25 +4,28 @@ A personal money app for daily spending, bills, borrowing and reports. Amounts a
 
 ## Run it
 
-In Backend start `npx nodemon server.js` or `node server.js`. In another terminal inside Frontend run `npm run dev`. Nothing else may use port 5173. Open [MoneyManager](http://127.0.0.1:5173/) to sign in or [the demo](http://127.0.0.1:5173/demo) for sample data. See the [backend guide](../Backend/README.md) for first-time account setup. On a fresh checkout run `npm ci` in each folder first.
+In Backend start `npx nodemon server.js` or `node server.js`. In another terminal inside Frontend run `npm run dev`. Nothing else may use port 5173. Open [MoneyManager](http://127.0.0.1:5173/) to sign in. See the [backend guide](../Backend/README.md) for first-time account setup. On a fresh checkout run `npm ci` in each folder first.
+
+**For everyday use it is faster without `npm run dev`:** run `npm.cmd run build` here once, and again after each change to the code. Then only the server has to run, and the finished website is at [127.0.0.1:4080](http://127.0.0.1:4080/).
 
 | Command | What it does |
 | --- | --- |
 | `npm.cmd run lint` | Checks the code style |
-| `npm.cmd test` | Tests the money maths, bill dates, categories and theme colours |
+| `npm.cmd test` | Tests the money maths, bill dates, categories, the assistant's reading and suggestions, and theme colours |
 | `npm.cmd run build` | Builds the app into `dist` |
-| `npm.cmd run test:browser` | Clicks through the running app, see below |
+| `npm.cmd run test:browser` | Clicks through the finished website, see below |
 
 ## Where things are
 
 | Folder | Contents |
 | --- | --- |
-| `src/app` | The shell and navigation, shared context, saving, theme switching, which sheet opens |
-| `src/domain` | Money maths, bill schedules, categories, chart numbers and storage. `commands.js` words each change for the server, `sync.js` applies its answers. The backend and the phone app use these files too. No React here |
-| `src/components` | Parts used on more than one screen: buttons, fields, sheets, rows, icons, charts |
-| `src/features` | One folder for each area: home, entry, activity, plan, bills, reports, profile, settings, preview |
+| `src/app` | Signing in and out, requests to the server, the shell and navigation, shared context, theme switching, which sheet opens, and the page that is shown when something goes wrong |
+| `src/domain` | Money maths, bill schedules, categories and chart numbers. `account.js` holds the ledger of whoever is signed in, `people.js` says which role may do what, `accounts.js` is what an admin does with other accounts, `commands.js` words each change for the server, `sync.js` applies its answers. The backend and the phone app use these files too. No React here |
+| `src/components` | Parts used on more than one screen: buttons, fields, sheets, rows, icons, charts, and wording that repeats |
+| `src/features` | One folder for each area: home, entry, activity, plan, bills, reports, profile, settings, assistant |
 | `src/styles` | `themes` for colours, `base` for type and movement, `components` for shared parts, `screens` for one screen each |
-| `tests` | Unit tests, with the browser checks in `tests/browser` |
+| `public` | Fonts with their licences, the icon, and `robots.txt`, which keeps search engines away |
+| `tests` | Unit tests, with the browser checks in `tests/browser`. The made-up ledger in `tests/fixtures` is only for tests and never part of the app |
 
 ## Themes and sizes
 
@@ -32,16 +35,39 @@ The layout changes at 700 px (two columns) and 960 px (the side rail replaces th
 
 ## Data
 
-The connected app uses Axios through Vite to access personal records in MongoDB. The demo stays in this browser. Use **Profile → Backup** to export or restore a ledger. Stop Vite and run `npm run dev:local` on the original host and port to access earlier browser-only data. No previous data is uploaded automatically.
+Everything on screen comes from the signed-in person's own records in the database, through the backend. There are no sample figures. A new account is empty until its owner adds something.
 
-## Local features
+1. `index.html` asks for the ledger while the app itself is still loading, so both are ready at about the same time.
+2. Every figure and chart is worked out in the browser from that one ledger. Moving between pages therefore asks the server for nothing, and a page that was opened before is kept ready.
+3. A change shows at once and is sent in the background, one after the other, in order. Until it has arrived it waits in this tab, also after a reload. The app says so when there is no connection.
+4. The app asks for news when it comes back to the front, when the connection comes back, and now and then while it is open. The answer holds only what changed elsewhere.
+5. If another device changed the same thing first, that change stays. The app says which of yours was not saved.
 
-- **The assistant.** `#Preview/Home` runs on its own made-up ledger with written answers. It never reads or changes saved data, and everything in it is lost on reload.
-- **Category icons.** They come from a word list in `src/domain/categories.js`, on the device.
+The browser never stores the ledger itself. It only remembers the theme, hidden amounts and reminders.
+
+**Profile → Backup** saves or restores a file, and can erase everything to start again. **Undo** in the message afterwards takes either back. Entries that were kept in the browser before there were accounts can be brought in there too.
+
+## The assistant
+
+It is in `src/features/assistant`. Open it with **Ask**. The server answers from the person's own entries. [Its guide](../Backend/AI-ASSISTANT.md) lists every place where it appears, what is sent to the AI, and the limits.
+
+Reading a sentence, suggestions, observations and looking ahead run on the device, in `src/domain/{language,describe,suggest,observe,forecast,evidence}.js`.
+
+Category icons come from a word list in `src/domain/categories.js`, also on the device. For someone who has AI switched on, AI picks a better one.
+
+## Putting it online
+
+The server hands out the finished website, so it needs no host of its own. [DEPLOY.md](../DEPLOY.md) has every step. About this folder:
+
+- **One address for both.** The sign-in cookie only works when the website and the server share an address. Do not put `dist` on a separate host.
+- **Building needs the development packages.** Where `NODE_ENV=production` is already set, install with `npm ci --include=dev`.
+- **The running server needs four things from here:** `dist`, `package.json`, `src/domain` and `src/components/glyphs.js`. It needs no packages from this folder.
+- **There are no settings or keys here.** Everything in `dist` is public, so never add one.
+- **Scripts written into `index.html` have to begin with a plain `<script>`.** The server gives each a one-time code, and browsers refuse any other.
 
 ## Browser checks
 
-For the browser-local regression suite start `npm run dev:local` and have Playwright installed. For the connected app use `npm run e2e:dev` in Backend. Each check uses a fresh browser profile.
+They need Playwright and the private MongoDB (`npm.cmd run localdb` in Backend). Run `npm.cmd run build` first. Each check signs in to a real server with an account and collections of its own, which are deleted afterwards. Your own records are never touched.
 
 ~~~powershell
 npm.cmd run test:browser
@@ -51,7 +77,8 @@ Add names to run only some, for example `npm.cmd run test:browser skip pay`.
 
 | Setting | Purpose |
 | --- | --- |
-| `MONEY_URL` | Address of the app. The default is `http://127.0.0.1:5173/` |
 | `MONEY_THEME` | `light` or `dark`, to check only one theme |
 | `PLAYWRIGHT_PATH` | Where Playwright is, if it is not installed here |
 | `CHROME_PATH` | A browser to use instead of the installed Chrome |
+
+`npm run e2e:dev` and `npm run e2e:assistant` in Backend go through the whole app, from the first account to signing out.

@@ -18,8 +18,19 @@ Object.defineProperty(globalThis, 'localStorage', {
 // The phone keeps this one encrypted.
 const mockSecrets = new Map<string, string>()
 jest.mock('expo-secure-store', () => ({
+  WHEN_UNLOCKED_THIS_DEVICE_ONLY: 1,
   getItem: (name: string) => mockSecrets.get(name) ?? null,
   setItem: (name: string, value: string) => void mockSecrets.set(name, value),
   deleteItemAsync: async (name: string) => void mockSecrets.delete(name),
 }))
+// Whether there is a connection. Tests say when that changes.
+const mockWatching = new Set<(state: object) => void>()
+jest.mock('expo-network', () => ({
+  addNetworkStateListener(listener: (state: object) => void) {
+    mockWatching.add(listener)
+    return { remove: () => mockWatching.delete(listener) }
+  },
+}))
+export const network = (isConnected: boolean) =>
+  mockWatching.forEach((listener) => listener({ isConnected, isInternetReachable: isConnected }))
 process.env.EXPO_PUBLIC_API_URL = 'https://money.test'

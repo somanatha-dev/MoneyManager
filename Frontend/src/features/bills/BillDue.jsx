@@ -1,8 +1,7 @@
 import { useApp } from '../../app/context.js'
 import { DayStamp } from '../../components/cards.jsx'
+import { lowerFirst } from '../../components/words.js'
 import { relative } from '../../domain/bills.js'
-
-const lower = (text) => text.charAt(0).toLowerCase() + text.slice(1)
 
 // One unpaid bill with its date and a way to record the payment.
 export function BillDue({ item }) {
@@ -14,7 +13,7 @@ export function BillDue({ item }) {
         <strong>{item.b.name}</strong>
         <small>
           {item.amount ? (item.estimate ? 'About ' : '') + fmt(item.amount) : 'Amount not known yet'},{' '}
-          {lower(relative(item.due, today))}
+          {lowerFirst(relative(item.due, today))}
         </small>
       </button>
       <span className="row-actions">

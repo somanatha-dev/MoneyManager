@@ -8,7 +8,11 @@ import { Categories, CategoryForm } from '../features/entry/CategoryList.jsx'
 import { Entry } from '../features/entry/Entry.jsx'
 import { Loan } from '../features/plan/Loan.jsx'
 import { PlanForm } from '../features/plan/PlanForm.jsx'
-import { CreateAccount, EditMe, PasswordForm, PersonSheet } from '../features/profile/sheets.jsx'
+import { CreateAccount } from '../features/profile/CreateAccount.jsx'
+import { History } from '../features/profile/History.jsx'
+import { ConfirmMe, EditMe, PasswordForm } from '../features/profile/me.jsx'
+import { PersonDetails, PersonPassword, RemovePerson } from '../features/profile/personForms.jsx'
+import { PersonSheet } from '../features/profile/PersonSheet.jsx'
 import {
   AllowanceDetail,
   CashDetail,
@@ -63,18 +67,23 @@ const contents = {
   budgetDetail: [allowanceTitle, AllowanceDetail],
   cash: ['How your cash adds up', CashDetail],
   categories: ['Categories', Categories],
+  confirm: ['Confirm it’s you', ConfirmMe],
   category: [(app, modal) => (modal.id ? 'Edit category' : 'New category'), CategoryForm],
   custom: ['Your Home page', HomeLayout],
   dayList: ['Every day', DayList, true],
   debt: ['What you owe', DebtDetail],
+  history: ['Changes', History],
   list: [(app, modal) => modal.title || 'Entries', EntryList, true],
   loan: [loanTitle, Loan],
   me: ['Your details', EditMe],
   month: ['Choose a month', MonthPicker],
   opening: ['Starting cash', PlanForm],
   password: ['Password', PasswordForm],
+  personDetails: ['Details', PersonDetails],
+  personPassword: ['New password', PersonPassword],
   priority: [(app, modal) => levels[modal.level], PriorityDetail, true],
   reminder: ['Nightly review', Reminder],
+  removePerson: [removeTitle, RemovePerson],
   reveal: ['Amounts are hidden', ShowAmounts],
   salary: ['Your salary', PlanForm],
   search: ['Search', Search, true],
@@ -84,6 +93,10 @@ const contents = {
 function breakdownTitle({ db }, { cat, level }) {
   const name = db.cats.find((item) => item.id === cat)?.name || 'Entries'
   return level === '' || level == null ? name : `${name}, ${levels[level].toLowerCase()}`
+}
+function removeTitle({ accounts }, { id }) {
+  const person = accounts.people.find((item) => item.id === id)
+  return person?.erasedOn ? 'Erase for good?' : 'Delete account?'
 }
 function loanTitle({ db }, { id }) {
   return db.rows.find((row) => row.id === id)?.note || 'Loan'
@@ -95,7 +108,7 @@ function allowanceTitle({ data, month }) {
 function OpenDialog({ modal, index }) {
   const app = useApp()
   const back = index > 0
-  if (modal.kind === 'preview') return app.assist.dialog(modal, index)
+  if (modal.kind === 'assist') return app.assist.dialog(modal, index)
   const Sheet = sheets[modal.kind]
   if (Sheet) return <Sheet modal={modal} back={back} />
   const [title, Content, wide = false] = contents[modal.kind]

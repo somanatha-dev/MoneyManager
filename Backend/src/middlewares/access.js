@@ -1,5 +1,6 @@
 const { createHash, randomBytes, randomUUID } = require('node:crypto')
 const { z } = require('zod')
+const { isAdmin } = require('../../../Frontend/src/domain/people.js')
 const digest = (s) => createHash('sha256').update(s).digest()
 const token = () => randomBytes(32).toString('base64url')
 function fail(status, code, message) {
@@ -89,10 +90,12 @@ function policies(store, config) {
   }
   function guard(req, res, next) {
     const auth = req.get('authorization')
+    // A host in front of this server may give a phone cookies of its own, so only the ones from here say "browser".
     req.native =
       !req.get('origin') &&
       !req.get('sec-fetch-site') &&
-      !req.get('cookie') &&
+      !cookie(req, 'mm_sid') &&
+      !cookie(req, 'mm_csrf') &&
       (auth?.startsWith('Bearer ') || req.get('x-client') === 'native')
     if (!['GET', 'HEAD'].includes(req.method) && !req.native) {
       const nonce = cookie(req, 'mm_csrf')
@@ -145,7 +148,7 @@ function policies(store, config) {
       },
     ])
     const me = session?.owner[0]
-    return me?.on && !me.invited && me.epoch === session.epoch
+    return me?.on && !me.removed && me.epoch === session.epoch
       ? { session, me, ledger: session.ledger[0] }
       : {}
   }
@@ -156,18 +159,26 @@ function policies(store, config) {
     if (!me || (req.get('x-account') && req.get('x-account') !== String(me._id)))
       fail(401, 'AUTH_REQUIRED', 'Please sign in again.')
     // A browser asks for news by itself, so that alone does not keep it signed in.
+    const byItself = req.path === '/ledger/changes' || (req.path === '/bootstrap' && req.query.since)
     const { idle } = lifetimes[channel]
     const left = session.expires.getTime() - Date.now()
-    if (left < idle / 2 && (req.native || req.path !== '/ledger/changes'))
+    if (left < idle / 2 && (req.native || !byItself))
       await store.sessions.updateOne({ _id: session._id }, { $set: { expires: new Date(Date.now() + idle) } })
     Object.assign(req, { me, session, ledger })
     next()
   }
   function admin(req, res, next) {
-    if (req.me.role !== 'Admin') fail(403, 'ADMIN_ONLY', 'Administrator access required.')
+    if (!isAdmin(req.me)) fail(403, 'ADMIN_ONLY', 'Administrator access required.')
     next()
   }
-  return { opts, guard, csrf, authenticated, admin }
+  /** With a password that someone else chose, the only thing to do is to choose another one. */
+  function chosen(req, res, next) {
+    if (req.me.temporary) fail(403, 'NEW_PASSWORD', 'Choose your own password first.')
+    next()
+  }
+  /** Some things need a password that was typed a moment ago, and not just a browser that was left open. */
+  const isRecent = (req) => Date.now() - req.session.created.getTime() < 15 * minute
+  return { opts, guard, csrf, authenticated, admin, chosen, isRecent }
 }
 module.exports = {
   randomUUID,

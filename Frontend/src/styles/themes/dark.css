@@ -35,7 +35,9 @@
   --key: #1f1c24;
 
   /* Hero and dial */
-  --hero: radial-gradient(70% 46% at 84% 56%, #ff5a2b52 0%, #ff5a2b00 100%), radial-gradient(74% 50% at 4% 46%, #6a4dff52 0%, #6a4dff00 100%), linear-gradient(180deg, #0a080d 0%, #0d0b10 100%);
+  --hero:
+    radial-gradient(70% 46% at 84% 56%, #ff5a2b52 0%, #ff5a2b00 100%),
+    radial-gradient(74% 50% at 4% 46%, #6a4dff52 0%, #6a4dff00 100%), linear-gradient(180deg, #0a080d 0%, #0d0b10 100%);
   --hero-solid: #0f0b12;
   --hero-ink: #fbf7f4;
   --hero-muted: #bdb4bd;

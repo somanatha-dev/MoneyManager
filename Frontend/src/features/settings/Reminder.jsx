@@ -1,8 +1,8 @@
-import { reminderCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Switch } from '../../components/controls.jsx'
 import { Field, FormError } from '../../components/fields.jsx'
+import { reminderCommand } from '../../domain/commands.js'
 
 export function Reminder() {
   const { db, today, open, save, close, error } = useApp()
@@ -11,9 +11,17 @@ export function Reminder() {
   return (
     <form
       className="form"
-      onSubmit={async (event) => {
+      onSubmit={(event) => {
         event.preventDefault()
-        if (time && await save({ ...db, reminder: time, enabled }, 'Nightly review saved.', reminderCommand({ reminder: time, enabled }))) close()
+        if (
+          time &&
+          save(
+            { ...db, reminder: time, enabled },
+            'Nightly review saved.',
+            reminderCommand({ reminder: time, enabled })
+          )
+        )
+          close()
       }}
     >
       <div className="row">

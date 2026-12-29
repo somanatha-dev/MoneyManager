@@ -1,4 +1,3 @@
-import { addBillCommand } from '../../domain/commands.js'
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Dialog } from '../../components/Dialog.jsx'
@@ -6,6 +5,7 @@ import { AmountInput, Field, FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { templateFor } from '../../domain/billCards.js'
 import { billIcons, rule, slot, templates, validDate } from '../../domain/bills.js'
+import { addBillCommand } from '../../domain/commands.js'
 import { advance, datePart, dayOf, label, parseAmount, shift, toInput } from '../../domain/model.js'
 import { BillDue } from './BillDue.jsx'
 import { BillHead, DayStepper, MoreOptions, RepeatField } from './parts.jsx'
@@ -26,7 +26,7 @@ function fromEntry(row, db) {
 }
 
 export function AddBill({ modal, back }) {
-  const { db, today, save, close, error, items } = useApp()
+  const { assist, db, today, save, close, error, items } = useApp()
   const { row, draft, onReview } = modal
   const [b, setBill] = useState(() => draft || (row ? fromEntry(row, db) : { ...rule(), start: shift(today, 1) }))
   const [value, setValue] = useState(toInput(b.amount))
@@ -45,7 +45,7 @@ export function AddBill({ modal, back }) {
   }
   const dates = refill ? [] : [0, 1, 2].map((i) => slot(b, i)).filter(Boolean)
 
-  async function submit(event) {
+  function submit(event) {
     event.preventDefault()
     const amount = parseAmount(value)
     if (!b.name.trim()) return setMessage('Give the bill a name.')
@@ -60,13 +60,15 @@ export function AddBill({ modal, back }) {
       lead: refill ? null : b.lead,
     }
     if (onReview) return onReview(clean)
-    if (await save({ ...db, bills: [...db.bills, clean] }, clean.name + ' added.', addBillCommand(clean))) close(99)
+    if (save({ ...db, bills: [...db.bills, clean] }, clean.name + ' added.', addBillCommand(clean))) close(99)
   }
 
   return (
     <Dialog
       title="Add a bill"
-      header={<BillHead {...{ b, back }} title={draft ? 'Check this bill' : 'Add a bill'} text="The icon follows the name" />}
+      header={
+        <BillHead {...{ b, back }} title={draft ? 'Check this bill' : 'Add a bill'} text="The icon follows the name" />
+      }
     >
       {modal.fromEntry && items.length > 0 && (
         <section className="pay-now">
@@ -77,7 +79,7 @@ export function AddBill({ modal, back }) {
         </section>
       )}
       <form className="form" onSubmit={submit}>
-        {modal.describe}
+        {!draft && !row && assist.describeBills}
         <Field label="Name">
           <input
             data-focus=""
@@ -103,13 +105,28 @@ export function AddBill({ modal, back }) {
         </Field>
         {!refill && (
           <label className="checkbox">
-            <input type="checkbox" checked={b.variable} onChange={(event) => change({ variable: event.target.checked })} />
+            <input
+              type="checkbox"
+              checked={b.variable}
+              onChange={(event) => change({ variable: event.target.checked })}
+            />
             The amount changes each time
           </label>
         )}
         <RepeatField b={b} change={change} />
-        {!refill && <DayStepper label="First due" day={b.start || today} change={(start) => change({ start, anchor: null })} />}
-        {dates.length > 1 && <p>Then {dates.slice(1).map((day) => label(day)).join(', ')} and so on.</p>}
+        {!refill && (
+          <DayStepper label="First due" day={b.start || today} change={(start) => change({ start, anchor: null })} />
+        )}
+        {dates.length > 1 && (
+          <p>
+            Then{' '}
+            {dates
+              .slice(1)
+              .map((day) => label(day))
+              .join(', ')}{' '}
+            and so on.
+          </p>
+        )}
         <MoreOptions b={b} change={change} />
         <div className="commit">
           <FormError>{message || error}</FormError>

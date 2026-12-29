@@ -12,6 +12,8 @@ const {
   level,
   cat,
   entry,
+  goal,
+  hint,
   rate,
   plan,
   setup,
@@ -270,11 +272,130 @@ const payBill = {
   },
 }
 
+// ---- Several at once, from one sentence
+
+/** One row of a sentence: an entry, or the payment of a bill. */
+const sentence = entryInput.extend({
+  id: id.optional(),
+  bill: strict({ id, original: day }).optional(),
+  existing: id.optional(),
+  separate: z.boolean().optional(),
+})
+const addEntries = {
+  input: strict({ entries: z.array(sentence).min(1).max(20) }),
+  async read(find, { entries }) {
+    const around = await Promise.all(
+      entries.map((row) =>
+        row.bill
+          ? payBill.read(find, { existingEntryId: row.existing, date: row.date }, { id: row.bill.id })
+          : aroundEntry(find, { ...row, allowDuplicate: row.separate }, {})
+      )
+    )
+    return {
+      rows: around.flatMap((x) => x.rows),
+      twins: around.flatMap((x) => x.twins || []),
+      reviewed: Object.assign({}, ...around.map((x) => x.reviewed)),
+    }
+  },
+  /** The rules for one entry or one payment, one after the other. If one of them says no, none is saved. */
+  run: (db, { entries }, context) =>
+    entries.reduce((now, { bill, existing, separate, ...row }) => {
+      if (!bill) return addEntry.run(now, { ...row, allowDuplicate: !!separate }, context)
+      const { type, note, fixed, due, loan, allowDuplicate, ...paid } = row
+      check(type === 'expense', 'Only an expense can pay a bill.')
+      const input = existing
+        ? { original: bill.original, existingEntryId: existing }
+        : { ...paid, original: bill.original, separate }
+      return payBill.run(now, input, { ...context, params: { id: bill.id } })
+    }, db),
+}
+const addBills = {
+  input: strict({
+    bills: z
+      .array(billInput.extend({ id: id.optional(), replaces: id.optional() }))
+      .min(1)
+      .max(12),
+  }),
+  async read(find, { bills }) {
+    const old = bills.filter((b) => b.replaces)
+    const around = await Promise.all(old.map((b) => aroundBill(find, null, { id: b.replaces })))
+    return { rows: around.flatMap((x) => x.rows) }
+  },
+  run: (db, { bills }, { today }) =>
+    bills.reduce((now, { replaces, ...input }) => {
+      if (!replaces) return addBill.run(now, input)
+      const old = pick(now.bills, replaces)
+      check(old.status !== 'ended', 'This series has ended.', 409)
+      const { id: name, ...details } = input
+      return named(successor(now, old, today, details, today), name)
+    }, db),
+}
+
+// ---- Goals and remembered categories
+
+const readGoals = async (find) => ({ goals: await find.goals() })
+const goalInput = goal.omit({ last: true, done: true })
+const addGoal = {
+  input: goalInput.extend({ id: id.optional() }),
+  read: readGoals,
+  run: (db, input) => ({ ...db, goals: [...db.goals, { id: randomUUID(), ...input }] }),
+}
+const editGoal = {
+  /** `add` puts something aside for this month. */
+  input: goalInput
+    .omit({ id: true, saved: true })
+    .extend({ saved: goal.shape.saved.unwrap(), add: positive, done: z.boolean() })
+    .partial()
+    .refine((input) => Object.keys(input).length, 'Nothing to change.'),
+  read: readGoals,
+  run(db, { add, ...input }, { params, today }) {
+    const old = pick(db.goals, params.id)
+    const next = { ...old, ...input }
+    if (add) Object.assign(next, { saved: next.saved + add, last: today.slice(0, 7) })
+    return { ...db, goals: db.goals.map((x) => (x === old ? next : x)) }
+  },
+}
+const deleteGoal = {
+  read: readGoals,
+  run(db, _, { params }) {
+    const old = pick(db.goals, params.id)
+    return { ...db, goals: db.goals.filter((x) => x !== old) }
+  },
+}
+const readHints = async (find) => ({ hints: await find.hints() })
+const remember = {
+  input: hint.extend({ id: id.optional() }),
+  read: readHints,
+  run(db, input) {
+    check(!pick(db.cats, input.cat).archived, 'Choose an active category.')
+    const old = db.hints.find((x) => x.words === input.words)
+    if (old) return { ...db, hints: db.hints.map((x) => (x === old ? { ...old, cat: input.cat } : x)) }
+    return { ...db, hints: [...db.hints, { id: randomUUID(), ...input }] }
+  },
+}
+const forget = {
+  read: readHints,
+  run(db, _, { params }) {
+    const old = pick(db.hints, params.id)
+    return { ...db, hints: db.hints.filter((x) => x !== old) }
+  },
+}
+
 module.exports = {
   startLedger,
+  /** What a proposal from the assistant may change. It goes through the same rules as everything else. */
+  proposed: {
+    entries: addEntries,
+    bills: addBills,
+    goal: addGoal,
+    budget: editPlan,
+    setup: editPlan,
+    hint: remember,
+  },
   /** Method and path of each request, with the change it makes. */
   rules: {
     'post /entries': addEntry,
+    'post /entries/batch': addEntries,
     'patch /entries/:id': editEntry,
     'delete /entries/:id': deleteEntry,
     'post /categories': addCategory,
@@ -283,11 +404,17 @@ module.exports = {
     'put /reviews/:date': checkDay,
     'put /settings/reminder': setReminder,
     'post /bills': addBill,
+    'post /bills/batch': addBills,
     'patch /bills/:id/occurrences/:original': editDate,
     'post /bills/:id/revisions': reviseBill,
     'post /bills/:id/pause': pauseBill,
     'post /bills/:id/resume': resumeBill,
     'post /bills/:id/end': endBill,
     'post /bills/:id/payments': payBill,
+    'post /goals': addGoal,
+    'patch /goals/:id': editGoal,
+    'delete /goals/:id': deleteGoal,
+    'post /hints': remember,
+    'delete /hints/:id': forget,
   },
 }

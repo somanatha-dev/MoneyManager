@@ -30,11 +30,17 @@ export function Dialog({ title, children, wide, back, className = '', header }) 
     if (matches('(prefers-reduced-motion: reduce)') || !dialog.animate) return close()
     dialog.dataset.closing = 'true'
     const away = matches('(min-width: 700px)') ? 'translateY(16px) scale(.985)' : 'translateY(60%)'
-    dialog.animate([{ transform: 'none', opacity: 1 }, { transform: away, opacity: 0 }], {
-      duration: 190,
-      easing: 'ease-in',
-      fill: 'forwards',
-    }).onfinish = () => {
+    dialog.animate(
+      [
+        { transform: 'none', opacity: 1 },
+        { transform: away, opacity: 0 },
+      ],
+      {
+        duration: 190,
+        easing: 'ease-in',
+        fill: 'forwards',
+      }
+    ).onfinish = () => {
       if (dialog.open && dialog.isConnected) close()
     }
   }
