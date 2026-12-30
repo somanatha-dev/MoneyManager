@@ -118,7 +118,8 @@ const tasks = {
       throw stop('Say in one sentence what is new, with 200 letters at most.')
     const version = await native()
     const folder = path.join(app, 'dist')
-    if (!existsSync(folder)) throw stop('Run "npx expo export --platform android --clear" in Frontend-Mobile first.')
+    if (!existsSync(folder))
+      throw stop('Run "npx expo export --platform android --clear" in Frontend-Mobile first.')
     checkFiles(folder, read('src/lib/address.json').server)
     const how = [
       '--skip-bundler',
