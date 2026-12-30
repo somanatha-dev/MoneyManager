@@ -14,5 +14,7 @@ export function newCategory(
   name: string,
   icon?: string
 ): Category & { icon: string; tint: string }
+export const nameFrom: (text: string) => string
+export const fitsAsName: (name: string) => boolean
 export function parseQuick(text: string): { amount: string; words: string }
 export const withCategory: (db: LedgerData, category?: Category | null) => LedgerData

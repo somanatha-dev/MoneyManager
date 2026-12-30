@@ -5,7 +5,7 @@ import { rupees, say } from './evidence.js'
 import { forecast } from './forecast.js'
 import { spentByCategory } from './insights.js'
 import { periodBefore, sameLength } from './language.js'
-import { byDate, datePart, days, during, expenses, label, shift, summary, weekStart } from './model.js'
+import { byDate, datePart, during, evenPace, expenses, firstDay, label, shift, summary, weekStart } from './model.js'
 import { findRepeats } from './repeats.js'
 import { words } from './suggest.js'
 
@@ -37,10 +37,10 @@ export function observe(db, today, { dismissed = [], repeats = true } = {}) {
 
   // A limit is only worth a word once there is enough of the month to judge by.
   const passed = Number(today.slice(8))
-  const even = data.dailyLimit ? Math.round((data.dailyLimit * passed) / days(month)) : null
+  const even = data.dailyLimit ? evenPace(db, month, passed, data.dailyLimit) : null
   if (
     even != null &&
-    passed >= 7 &&
+    passed - firstDay(db, month) >= 6 &&
     data.left >= 0 &&
     data.everyday > even * 1.1 &&
     data.everyday - even >= 300 * rupee

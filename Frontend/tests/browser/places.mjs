@@ -140,6 +140,31 @@ run({
     },
   },
 
+  // Late on the 27th with ₹100 for the four days until payday. The limit of ₹20,000 is not money they have.
+  'little-until-payday': {
+    ledger: null,
+    async run({ p, fill, tap, click, sheet, see, go, closed, load }) {
+      await sheet().getByText('Start with your numbers').waitFor()
+      await fill('Money you have now', '100')
+      await fill('Monthly salary', '30000')
+      await fill('Monthly spending limit', '20000')
+      // Payday was the 1st, so this month's salary is in what is left.
+      assert.ok(await sheet().getByRole('checkbox').isChecked())
+      await tap('Start')
+      await closed()
+      assert.equal((await load()).included, '2026-12')
+      assert.match(await p.locator('.home-hero').innerText(), /You can spend\s+₹25\s+a day until payday/)
+      await see('Your money decides, not your limit')
+      await click(/^How it works/)
+      await sheet().getByText('You have less than that, so your money decides:').waitFor()
+      await sheet().getByText('Yours until payday').waitFor()
+      await tap('Got it')
+      await closed()
+      await go('Plan')
+      await see('Your money only allows ₹25 a day until payday.')
+    },
+  },
+
   // Nothing is filled in for someone who starts without any numbers.
   'empty-account': {
     ledger: null,

@@ -8,7 +8,15 @@ import { FindField } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { entryCount } from '@/components/words'
-import { exactCategory, iconChoices, matchCategories, newCategory, rankCategories } from '@/domain/categories.js'
+import {
+  exactCategory,
+  fitsAsName,
+  iconChoices,
+  matchCategories,
+  nameFrom,
+  newCategory,
+  rankCategories,
+} from '@/domain/categories.js'
 import { uid } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import type { SheetOptions } from '@/state/sheets'
@@ -98,7 +106,7 @@ function Suggestions({ text, id, choose }: SuggestionsProps) {
     )
   const exact = exactCategory(db, text)
   const found = exact ? ranked.filter((cat) => cat.id === exact.id) : matchCategories(db, text)
-  const fresh = newCategory(db, id, text)
+  const fresh = newCategory(db, id, nameFrom(text))
   const guess = assist?.guess?.({ text, found, choose: (cat) => choose(cat, text) })
   if (!found.length)
     return (
@@ -156,7 +164,10 @@ export function CategorySheet({ choose }: SheetOptions['chooseCategory']) {
   }
   function submit() {
     if (!text.trim()) return
-    accept(exactCategory(db, text) || matchCategories(db, text)[0] || newCategory(db, id, text))
+    const known = exactCategory(db, text) || matchCategories(db, text)[0]
+    const name = nameFrom(text)
+    // A whole sentence is not made into a category by a key. The list below asks where it belongs.
+    if (known || fitsAsName(name)) accept(known || newCategory(db, id, name))
   }
   return (
     <Sheet

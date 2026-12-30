@@ -5,7 +5,9 @@ import { Icon } from '../../components/icons.jsx'
 import {
   categoryLook,
   exactCategory,
+  fitsAsName,
   matchCategories,
+  nameFrom,
   newCategory,
   parseQuick,
   withCategory,
@@ -15,25 +17,32 @@ import { changeEntry, levels, parseAmount, uid } from '../../domain/model.js'
 
 // "450 toys" on one line: the amount, the category and, when it is new, its icon.
 export function QuickAdd() {
-  const { db, today, time, fmt, save, prefs } = useApp()
+  const { db, today, time, fmt, open, save, prefs } = useApp()
   const [text, setText] = useState('')
   const [level, setLevel] = useState(null)
   const [id, renew] = useState(uid)
   const [nag, setNag] = useState(false)
   const { amount, words } = parseQuick(text)
-  const known = words && (exactCategory(db, words) || matchCategories(db, words)[0])
-  const category = known || (words ? newCategory(db, id, words) : null)
+  const name = nameFrom(words)
+  const known = words && (exactCategory(db, words) || matchCategories(db, words)[0] || matchCategories(db, name)[0])
+  const category = known || (words && fitsAsName(name) ? newCategory(db, id, name) : null)
+  const sentence = words.charAt(0).toUpperCase() + words.slice(1)
   const need = level ?? category?.level ?? 1
   const look = category && categoryLook(category)
   const value = parseAmount(amount)
 
+  /** A sentence without a known word in it stays the note. Where it belongs is asked in the form. */
+  function choose() {
+    open('entry', { amount: value, note: sentence })
+    setText('')
+  }
   function submit(event) {
     event.preventDefault()
-    if (!value || !category) return setNag(true)
-    const note = known && words.toLowerCase() !== known.name.toLowerCase() ? words : ''
+    if (!value || !words) return setNag(true)
+    if (!category) return choose()
     const row = {
       ...{ id: uid(), type: 'expense', date: today, time, amount: value, cat: category.id, level: need },
-      note: note.charAt(0).toUpperCase() + note.slice(1),
+      note: known && words.toLowerCase() !== known.name.toLowerCase() ? sentence : '',
       fixed: !!category.fixed,
     }
     const command = entryCommand(row, { category: known ? null : category, allowDuplicate: true })
@@ -74,6 +83,11 @@ export function QuickAdd() {
               {levels[need]}
             </button>
           </>
+        )}
+        {words && !category && (
+          <button type="button" className="chip plain" onClick={choose}>
+            Choose a category
+          </button>
         )}
         <button className="btn primary small" disabled={!text}>
           Save

@@ -213,7 +213,11 @@ function picture({ db, today, scope = {}, question = '', names = [] }) {
         plan.budget >= plan.spent ? 'still under it' : 'over it',
         { amount: Math.abs(plan.budget - plan.spent) },
       ],
-      ['limitDay', 'can be spent each day until the month ends', { amount: plan.daily }],
+      [
+        'limitDay',
+        `can be spent each day until ${plan.isShort ? 'the next salary, because there is no more money' : 'the month ends'}`,
+        { amount: plan.daily },
+      ],
     ])
   const next = forecast(db, today)
   if (next)

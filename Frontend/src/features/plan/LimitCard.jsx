@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Standout, Strip } from '../../components/cards.jsx'
-import { allowance, dayIsOver } from '../../domain/allowance.js'
+import { allowance, dayIsOver, untilText } from '../../domain/allowance.js'
 import { planCommand } from '../../domain/commands.js'
 import { datePart, days, effective, upsert } from '../../domain/model.js'
 
@@ -82,7 +82,7 @@ export function LimitCard() {
     plans: upsert(db.plans, { ...plan, since: month, budget: value, fixed: plan.fixed || 0 }),
   }
   const share = month === datePart(today) ? allowance(next, today, dayIsOver(db, today, time)) : null
-  const perDay = share ? share.daily : Math.max(0, Math.floor((value - (plan.fixed || 0)) / days(month) / 100) * 100)
+  const perDay = share ? share.byLimit : Math.max(0, Math.floor((value - (plan.fixed || 0)) / days(month) / 100) * 100)
   const reserve = plan.fixed || 0
   const move = (by) => setDraft(Math.max(step, reserve, Math.round((value + by) / step) * step))
   const changed = value !== budget
@@ -124,6 +124,11 @@ export function LimitCard() {
         </span>
       </div>
       <Scale {...{ value, step, reserve }} base={Math.round(budget / step) * step} change={setDraft} />
+      {share?.isShort && share.free >= 0 && (
+        <p className="sub">
+          Your money only allows {fmt(share.daily)} {untilText(share)}.
+        </p>
+      )}
     </Standout>
   )
 }

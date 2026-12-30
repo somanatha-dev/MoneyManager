@@ -36,6 +36,65 @@ const boxes = (p) =>
 const words = (p, area = 'body') => p.locator(area).last().ariaSnapshot()
 const anAmount = /₹\s?[\d,]+\d/
 
+/** Names as long as people really make them: a whole sentence, and one word without a place to break. */
+const sentence = 'I bought a top for rs too much at the new shop near the big market'
+const oneWord = 'Krishnadevarayanagaravasathigruhanirmanasahakarasangha'
+function longNames() {
+  const db = book()
+  db.cats = db.cats.map((cat, i) => ({ ...cat, name: `${i % 2 ? oneWord : sentence} ${i}` }))
+  db.rows = db.rows.map((row, i) =>
+    row.note && row.type !== 'salary' ? { ...row, note: i % 2 ? oneWord : sentence } : row
+  )
+  db.bills = db.bills.map((bill, i) => ({ ...bill, name: `${i % 2 ? sentence : oneWord} ${i}` }))
+  db.goals = [sentence, oneWord].map((name, i) => ({
+    ...{ id: 'g' + i, name: name.slice(0, 58), target: 5000000, monthly: 100000, saved: 400000 },
+  }))
+  return db
+}
+
+// Runs in the page. Finds text that leaves the button or card it belongs to, or the screen, and text that is cut off
+// without the three dots that say so.
+function outgrown(root) {
+  const found = new Set()
+  const isBox = (node) => {
+    const { backgroundColor, borderRadius } = getComputedStyle(node)
+    const isPainted = !/^rgba\(.*, 0\)$|^transparent$/.test(backgroundColor)
+    return node.matches('button, .card, article, dialog') || (isPainted && parseFloat(borderRadius) > 0)
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT)
+  while (walker.nextNode()) {
+    const text = walker.currentNode.textContent.trim()
+    const element = walker.currentNode.parentElement
+    if (text.length < 9 || element.closest('svg, script, style, .sr-only, .skip')) continue
+    if (!element.checkVisibility({ visibilityProperty: true, opacityProperty: true })) continue
+    const range = document.createRange()
+    range.selectNodeContents(walker.currentNode)
+    let { left, right, bottom } = range.getBoundingClientRect()
+    let box
+    for (let node = element; node && node !== document.body; node = node.parentElement) {
+      const { left: from, right: to, bottom: end } = node.getBoundingClientRect()
+      const { overflowX, overflowY, textOverflow, webkitLineClamp } = getComputedStyle(node)
+      if (overflowY !== 'visible') {
+        if (bottom > end + 3 && webkitLineClamp === 'none' && !['auto', 'scroll'].includes(overflowY))
+          found.add(`cut off below: "${text.slice(0, 30)}" in ${node.className || node.tagName}`)
+        bottom = Math.min(bottom, end)
+      }
+      if (overflowX !== 'visible') {
+        const isCut = right > to + 1 || left < from - 1
+        const says = textOverflow === 'ellipsis' || webkitLineClamp !== 'none' || ['auto', 'scroll'].includes(overflowX)
+        if (isCut && !says)
+          found.add(`cut off without dots: "${text.slice(0, 30)}" in ${node.className || node.tagName}`)
+        ;[left, right] = [Math.max(left, from), Math.min(right, to)]
+      }
+      if (!box && isBox(node)) box = node
+      if (box === node && (left < from - 1 || right > to + 1))
+        found.add(`leaves its box: "${text.slice(0, 30)}" in ${node.className || node.tagName}`)
+    }
+    if (left < -1 || right > innerWidth + 1) found.add(`leaves the screen: "${text.slice(0, 30)}"`)
+  }
+  return [...found]
+}
+
 // Runs in the page, inside `inspect`. Finds words printed over each other, or squeezed so far that
 // they break into single letters. Anything floating above the page is left out.
 function collisions(root) {
@@ -53,6 +112,15 @@ function collisions(root) {
     const size = parseFloat(getComputedStyle(element).fontSize)
     const whole = range.getBoundingClientRect()
     if (whole.height > size * 4 && whole.width < size * 2.5 && text.length > 4) found.push(`squeezed "${text}"`)
+    // Words of an ordinary length never have to break. "15k" once stood there as three lines.
+    for (const word of walker.currentNode.textContent.matchAll(/[^\s-]{2,12}(?=[\s-]|$)/g)) {
+      if (/[^\s-]/.test(walker.currentNode.textContent[word.index - 1] || ' ')) continue
+      const part = document.createRange()
+      part.setStart(walker.currentNode, word.index)
+      part.setEnd(walker.currentNode, word.index + word[0].length)
+      const tops = [...part.getClientRects()].filter(({ width }) => width > 0).map(({ top }) => Math.round(top))
+      if (new Set(tops).size > 1) found.push(`broken word "${word[0]}" in "${text.slice(0, 30)}"`)
+    }
     // What a parent cuts off is not printed, so it cannot collide.
     const cuts = []
     for (let node = element; node && node !== root; node = node.parentElement)
@@ -209,6 +277,59 @@ const sheetLooks = (size) => ({
 })
 
 run({
+  'long-names': {
+    ledger: longNames(),
+    people: [
+      {
+        name: sentence.slice(0, 58),
+        email: 'a.very.long.address.that.somebody.really.has@subdomain.example.test',
+        role: 'Member',
+      },
+      { name: oneWord, email: oneWord.toLowerCase() + '@example.test', role: 'Admin' },
+    ],
+    async run({ p, escape, closed }) {
+      const found = []
+      const look = async (place) => {
+        await p.waitForTimeout(250)
+        for (const text of await p.evaluate(outgrown, await p.evaluateHandle(() => document.body)))
+          found.push(place + ': ' + text)
+      }
+      for (const width of [320, 390, 760, 1100, 1440]) {
+        await p.setViewportSize({ width, height: 900 })
+        for (const name of screens) {
+          await visit(p, name)
+          await look(`${width} ${name}`)
+        }
+      }
+      for (const width of [320, 1440]) {
+        await p.setViewportSize({ width, height: 900 })
+        for (const [name, button] of [
+          ['Home', /^How it works/],
+          ['Home', /^(?:Add|Add an entry)$/],
+          ['Profile', /^Categories/],
+          ['Profile', /^Edit$/],
+          ['Bills', /^Mark as paid/],
+          ['Bills', /^History/],
+          ['Bills', /^Edit$/],
+          ['People', /^Create account/],
+        ]) {
+          await visit(p, name)
+          const target = p.getByRole('button', { name: button }).filter({ visible: true }).first()
+          if (!(await target.count())) {
+            found.push(`${width} ${name}: no button ${button}`)
+            continue
+          }
+          await target.click()
+          await p.locator('dialog[open]').first().waitFor()
+          await look(`${width} ${name} ${button}`)
+          await escape()
+          await closed()
+        }
+      }
+      assert.deepEqual(found, [])
+    },
+  },
+
   ...Object.fromEntries(screens.map((screen) => ['every-size-' + screen, everySize(screen)])),
   'sheets-small': sheetLooks({ width: 320, height: 640 }),
   'sheets-phone': sheetLooks(phone),

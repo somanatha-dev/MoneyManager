@@ -757,6 +757,13 @@ Things you did not ask for. In order of how much they help.
 5. The old app: does version 1 still save and sync? Keep `golden` answers of v1 and compare.
 6. Guides: folder README, settings, table of collections, this checklist.
 
+### Corrected on the way
+
+- **The daily amount is never more than there is.** Somebody with ₹100 left on 30 December, a limit of ₹20,000 and payday on the 1st was shown ₹10,000 a day. The limit was shared over the days that were left, and nobody asked for the money. Now the smaller of two amounts counts: what the limit allows, and what there really is until payday without bills, loans and goals. [Frontend/README.md](Frontend/README.md#what-somebody-can-spend-a-day) has the rule.
+- **Long names stay in their place** on every page. `long-names` in `Frontend/tests/browser/looks.mjs` opens them all with a whole sentence, and with a word that has nowhere to break.
+- **A sentence does not become a category.** "I bought a top for rs 700" on the quick line makes a category "Top". A longer sentence stays the note, and the form asks for the category.
+- **Phones with version 1 still show the old daily amount** until they have the first v2 APK. What they save is right, only this figure is not.
+
 ### Commands
 
 | Where | Command | What |
@@ -815,7 +822,8 @@ Things you did not ask for. In order of how much they help.
 - [x] F3 "Forgot password" works with real emails, tried by the super admin
 - [ ] F3 Everybody else has confirmed their address
 - [x] A8 built: old pages lead to the new address, and an open page can still save
-- [ ] A8 `money.falconaut.in` switched on, the old address still works for version 1
+- [x] A8 `money.falconaut.in` switched on, the old address still works for version 1
+- [x] Two mistakes of version 1 corrected before going on: the daily amount after a start, and long names. See part 8
 - [ ] F7 The app says its version, `/app` answers
 - [ ] F10 Updates without an APK, with all three protections
 - [ ] First v2 APK with all native packages, installed over v1

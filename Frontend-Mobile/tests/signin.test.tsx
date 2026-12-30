@@ -129,6 +129,27 @@ test('someone new starts with their own numbers', async () => {
   expect(screen.queryAllByText('Start with your numbers')).toHaveLength(0)
 })
 
+test('with ₹100 left until payday, the limit is not money they have', async () => {
+  ledger = null
+  await open('/')
+  await signIn()
+  await pause()
+  const plans = [{ since: '2026-12', budget: 2000000, fixed: 0 }]
+  const rates = [{ since: '2026-12', salary: 3000000, payday: 1 }]
+  ledger = { ...blank(), opening: 10000, included: '2026-12', plans, rates }
+  await type('Money you have now', '100')
+  await type('Monthly salary', '30000')
+  await type('Monthly spending limit', '20000')
+  await tap('Start')
+  // Payday was the 1st, so this month's salary is in what is left, without a word from them.
+  expect(sent[0].body.opening).toMatchObject({ opening: 10000, included: '2026-12' })
+  // Four days, or five while the 27th is not over yet.
+  expect(screen.getAllByText(/^₹2[05]$/).length).toBeGreaterThan(0)
+  expect(screen.getAllByText('a day until payday').length).toBeGreaterThan(0)
+  await tap('How it works')
+  expect(screen.getAllByText('Yours until payday').length).toBeGreaterThan(0)
+})
+
 test('a new account is empty: no entry, no bill and no amount that they did not type', async () => {
   ledger = null
   await open('/')

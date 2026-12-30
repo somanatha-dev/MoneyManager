@@ -200,8 +200,11 @@
     border-radius: 20px;
   }
   .day[data-state='future'] small {
-    display: block;
+    display: -webkit-box;
     color: var(--muted);
+    line-height: 1.25;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
   }
   .day[data-state='future'] small span {
     display: inline;

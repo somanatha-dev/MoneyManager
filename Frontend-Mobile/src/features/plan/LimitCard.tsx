@@ -6,7 +6,7 @@ import { scheduleOnRN } from 'react-native-worklets'
 import { Between, Standout, Strip } from '@/components/cards'
 import { Press } from '@/components/Press'
 import { Text } from '@/components/Text'
-import { allowance, dayIsOver } from '@/domain/allowance.js'
+import { allowance, dayIsOver, untilText } from '@/domain/allowance.js'
 import { planCommand } from '@/domain/commands.js'
 import { datePart, days, effective, upsert } from '@/domain/model.js'
 import { feel } from '@/lib/haptics'
@@ -140,7 +140,7 @@ export function LimitCard() {
   const reserve = plan.fixed || 0
   const next = { ...db, plans: upsert(db.plans, { ...plan, since: month, budget: value, fixed: reserve }) }
   const share = month === datePart(today) ? allowance(next, today, dayIsOver(db, today, time)) : null
-  const perDay = share ? share.daily : Math.max(0, Math.floor((value - reserve) / days(month) / 100) * 100)
+  const perDay = share ? share.byLimit : Math.max(0, Math.floor((value - reserve) / days(month) / 100) * 100)
   const over = !!share && share.free < 0
   const move = (by: number) => setDraft(Math.max(step, reserve, Math.round((value + by) / step) * step))
   const changed = value !== budget
@@ -180,6 +180,9 @@ export function LimitCard() {
         </View>
       </Between>
       <Scale {...{ value, step, reserve }} base={Math.round(budget / step) * step} change={setDraft} />
+      {share?.isShort && !over && (
+        <Text kind="sub">{`Your money only allows ${fmt(share.daily)} ${untilText(share)}.`}</Text>
+      )}
     </Standout>
   )
 }

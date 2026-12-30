@@ -22,6 +22,9 @@
   justify-content: space-between;
   gap: 12px;
 }
+.between > strong:first-child {
+  min-width: 0;
+}
 .card-head {
   min-height: 32px;
   margin-bottom: 6px;

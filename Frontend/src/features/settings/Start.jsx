@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { AmountInput, Field, FormError } from '../../components/fields.jsx'
-import { datePart, fresh, label, parseAmount } from '../../domain/model.js'
+import { datePart, dayOf, fresh, label, parseAmount } from '../../domain/model.js'
 
 const isDay = (text) => Number.isInteger(+text) && +text >= 1 && +text <= 31
 
@@ -13,7 +13,10 @@ export function Start() {
   const [pay, setPay] = useState('')
   const [payday, setPayday] = useState('1')
   const [limit, setLimit] = useState('')
-  const [included, setIncluded] = useState(false)
+  // Whoever starts after payday mostly has this month's salary already. Until they say something else, that is assumed.
+  const [answer, setAnswer] = useState(null)
+  const passed = !!pay && !!date && isDay(payday) && dayOf(datePart(date), +payday) <= date
+  const included = answer ?? passed
   const [message, setMessage] = useState('')
 
   function submit(event) {
@@ -25,7 +28,8 @@ export function Start() {
     const since = datePart(date)
     const db = fresh(date)
     db.opening = cash.startsWith('-') ? -opening : opening
-    if (included) db.included = since
+    // Without an amount there is no money that could have it.
+    if (included && cash) db.included = since
     if (pay) db.rates.push({ since, salary: parseAmount(pay), payday: +payday })
     if (limit) db.plans.push({ since, budget: parseAmount(limit), fixed: 0 })
     start(db)
@@ -51,7 +55,7 @@ export function Start() {
         <input type="date" max={today} value={date} onChange={(event) => setDate(event.target.value)} />
       </Field>
       <label className="checkbox">
-        <input type="checkbox" checked={included} onChange={(event) => setIncluded(event.target.checked)} />
+        <input type="checkbox" checked={included} onChange={(event) => setAnswer(event.target.checked)} />
         That money already has {date ? label(date, { month: 'long' }) : 'this month'}’s salary
       </label>
       <div className="commit">

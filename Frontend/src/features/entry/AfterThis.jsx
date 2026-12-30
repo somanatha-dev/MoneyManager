@@ -1,6 +1,6 @@
 import { useApp } from '../../app/context.js'
 import { Dial, DialCentre } from '../../components/charts/Dial.jsx'
-import { allowance, dayIsOver } from '../../domain/allowance.js'
+import { allowance, dayIsOver, untilText } from '../../domain/allowance.js'
 import { dailyTotals, planPerDay } from '../../domain/insights.js'
 import { datePart, days, label, lastDay, summary } from '../../domain/model.js'
 
@@ -18,10 +18,9 @@ function useOutcome(row) {
   return { before, after: allowance(next, today, over), totals: dailyTotals(rows, month, today), data, month }
 }
 
-function words({ after, before }, fmt) {
+function words({ after }, fmt) {
   if (after.free < 0) return { figure: fmt(-after.free), below: 'over your limit' }
-  const until = before.untilPayday ? 'payday' : label(before.last)
-  return { figure: fmt(after.daily), below: 'a day until ' + until }
+  return { figure: fmt(after.daily), below: untilText(after) }
 }
 
 // Phones: the last seven days beside the days that are left.

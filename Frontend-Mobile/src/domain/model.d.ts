@@ -14,6 +14,8 @@ export const lastDay: (month: string) => string
 export const days: (month: string) => number
 export const dayOf: (month: string, n: number) => string
 export const earlier: (x: string, y: string) => string
+export const firstDay: (db: LedgerData, month: string) => number
+export const evenPace: (db: LedgerData, month: string, day: number, limit: number) => number
 export const weekStart: (day: string) => string
 export const label: (date: string, options?: Options) => string
 export function twelve(time: string): string

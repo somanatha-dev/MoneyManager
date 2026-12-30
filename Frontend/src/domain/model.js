@@ -27,6 +27,11 @@ export const lastDay = (m) => shift(advance(m, 1) + '-01', -1)
 export const days = (m) => Number(lastDay(m).slice(-2))
 export const dayOf = (m, n) => m + '-' + pad(Math.min(n, days(m)))
 export const earlier = (x, y) => (x < y ? x : y)
+/** The first day of a month that counts: the 1st, or the day somebody started in it. */
+export const firstDay = (db, month) => (datePart(db.start) === month ? Number(db.start.slice(-2)) : 1)
+/** What an even pace would have spent by a day of the month, in the days that count. */
+export const evenPace = (db, month, day, limit) =>
+  Math.round((limit * Math.max(0, day - firstDay(db, month) + 1)) / days(month))
 export const weekStart = (d) => shift(d, -(new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7)
 
 // Dates and amounts are written out here instead of asking the system. A page has hundreds of them, and a phone

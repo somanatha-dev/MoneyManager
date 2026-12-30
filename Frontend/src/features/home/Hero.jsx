@@ -1,7 +1,7 @@
 import { useApp } from '../../app/context.js'
 import { AskButton, DockActions, MonthButton } from '../../components/PageHead.jsx'
 import { Dial, DialCentre } from '../../components/charts/Dial.jsx'
-import { nextPayday } from '../../domain/allowance.js'
+import { nextPayday, untilText } from '../../domain/allowance.js'
 import { billIcons } from '../../domain/bills.js'
 import { dailyTotals, openLoans, planPerDay } from '../../domain/insights.js'
 import { datePart, dayOf, days, label, lastDay } from '../../domain/model.js'
@@ -33,7 +33,7 @@ function centreText({ share, current, data, plan, pickedDay, spent, fmt, month }
   return {
     above: 'You can spend',
     figure: fmt(share.daily),
-    below: share.lastDayOnly ? 'on the last day' : 'a day until ' + (share.untilPayday ? 'payday' : label(share.last)),
+    below: untilText(share),
   }
 }
 

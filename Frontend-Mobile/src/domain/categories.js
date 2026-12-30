@@ -1,3 +1,4 @@
+import { gist } from './language.js'
 import { byDate, expenses, newest } from './model.js'
 
 // The five starting categories keep a look of their own. Others store an icon and a tint, or get
@@ -153,6 +154,11 @@ export function newCategory(db, id, name, icon) {
     tint: tints[own % tints.length],
   }
 }
+
+/** What a new category for these words is called. It drops what only makes a sentence of them. */
+export const nameFrom = (text) => gist(text) || text.trim()
+/** A category is a word or two for many entries. Anything longer is a note about one of them. */
+export const fitsAsName = (name) => name.length <= 24 && name.split(' ').length <= 3
 
 // "450 toys" or "toys 450" becomes an amount and a description.
 export function parseQuick(text) {

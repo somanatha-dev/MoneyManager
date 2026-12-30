@@ -39,6 +39,13 @@ function useRange(options: { from?: string; to?: string }) {
   return { from: options.from || month + '-01', to: options.to || earlier(today, lastDay(month)) }
 }
 
+const Shared = ({ from, to, left }: { from: string; to: string; left: number }) => (
+  <Pair
+    name={left === 1 ? 'For ' + label(to) : `Shared over ${label(from)} to ${label(to)}`}
+    value={left === 1 ? '1 day' : left + ' days'}
+  />
+)
+
 /** The sum behind "₹X a day", one line for each step. */
 export function AllowanceDetail() {
   const { db, data, month, today, time, fmt, open, close } = useApp()
@@ -79,6 +86,9 @@ export function AllowanceDetail() {
       <Form>
         <View>
           <Pair name={`Your ${monthTitle} limit`} value={fmt(data.budget)} onPress={() => open('budget')} />
+          {!!share?.before && (
+            <Pair name={`The days before you started on ${label(db.start)}`} value={minus(share.before)} />
+          )}
           <Pair name="Everyday spending" value={minus(data.everyday)} onPress={list('Everyday spending', false)} />
           <Pair name="Paid bills" value={minus(data.fixed)} onPress={list('Paid bills', true)} />
           {!!share?.kept && (
@@ -92,17 +102,23 @@ export function AllowanceDetail() {
             name={free < 0 ? 'Over your limit' : share ? 'Free to spend' : 'Left at the end'}
             value={fmt(Math.abs(free))}
           />
-          {share && (
-            <Pair
-              name={
-                share.left === 1
-                  ? 'For ' + label(share.last)
-                  : `Shared over ${Number(share.from.slice(-2))} to ${label(share.last)}`
-              }
-              value={share.left === 1 ? '1 day' : share.left + ' days'}
-            />
-          )}
+          {share && <Shared from={share.from} to={share.last} left={share.left} />}
         </View>
+        {share?.isShort && share.money && (
+          <View>
+            <Text color="muted">You have less than that, so your money decides:</Text>
+            <Pair name="Cash you have" value={fmt(share.money.cash)} onPress={() => open('cash')} />
+            {share.money.bills > 0 && <Pair name="Bills until then" value={minus(share.money.bills)} />}
+            {share.money.loans > 0 && <Pair name="Loans to pay back" value={minus(share.money.loans)} />}
+            {share.money.goals > 0 && <Pair name="Put aside for goals" value={minus(share.money.goals)} />}
+            <Pair
+              total
+              name={share.money.late ? 'Yours until your salary comes' : share.payday ? 'Yours until payday' : 'Yours'}
+              value={fmt(share.money.free)}
+            />
+            <Shared from={share.from} to={share.money.until} left={share.money.left} />
+          </View>
+        )}
         {share && (
           <View style={[styles.each, { backgroundColor: c.accentSoft }]}>
             <Text color="accentText" style={{ fontFamily: fonts.strong }}>

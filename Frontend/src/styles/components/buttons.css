@@ -110,6 +110,7 @@
   background: var(--raised);
   font-size: 15px;
   font-weight: 500;
+  overflow-wrap: anywhere;
   white-space: nowrap;
 }
 .chip[aria-pressed='true'],
@@ -245,6 +246,12 @@
 .strip button:only-child {
   border-radius: 23px;
 }
+/* A name that somebody typed. The rest of a long one is on the page behind the button. */
+.strip-name {
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
 .strip small {
   color: var(--nbtn-m);
   font-size: 14px;
@@ -276,6 +283,10 @@
 @media (max-width: 359px) {
   .strip {
     margin-inline: 6px;
+  }
+  .segments button {
+    padding: 0 2px;
+    font-size: 14px;
   }
 }
 @media (hover: hover) {
