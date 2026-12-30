@@ -5,7 +5,7 @@ name: Checks
 on:
   pull_request:
   push:
-    branches: [main]
+    branches: [main, f4-broken]
   workflow_dispatch:
 
 # Strangers can open pull requests here, so nothing in this file may write or knows a secret.

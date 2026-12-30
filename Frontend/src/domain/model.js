@@ -11,7 +11,7 @@ export const names = {
 export const pad = (n) => String(n).padStart(2, '0')
 export const uid = () =>
   globalThis.crypto?.randomUUID?.() || Date.now().toString(36) + Math.random().toString(36).slice(2)
-export const clock = (time = Date.now()) => new Date(time + 19800000).toISOString()
+export const clock = (time = Date.now()) => new Date(time + 18000000).toISOString()
 export const datePart = (date) => date.slice(0, 7)
 export function shift(day, by) {
   const d = new Date(day + 'T00:00:00Z')

@@ -16,6 +16,7 @@ function config() {
   const devOrigins = production || process.env.PUBLIC_APP_URL ? [] : [apiOrigin, 'http://localhost:5173']
   if (production && (!process.env.MONGODB_URI || !origin.startsWith('https:')))
     throw problem('Set MONGODB_URI and PUBLIC_APP_URL for production.')
+  if (production && !process.env.NEW_SETTING) throw problem('NEW_SETTING is missing.')
   const proxies = process.env.TRUST_PROXY?.trim() || (production ? '1' : '')
   if (!/^\d?$/.test(proxies)) throw problem('TRUST_PROXY is the number of proxies in front of this server.')
   return {
