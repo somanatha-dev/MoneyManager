@@ -9,6 +9,7 @@ import { Shell } from '@/shell/Shell'
 import { UpdateNeeded } from '@/shell/UpdateNeeded'
 import { account, assistantHttp } from './account'
 import type { AppState } from './app'
+import { useLockWatch } from './lock'
 import { useRelease, useReleaseCheck } from './release'
 import { useSheetStack } from './sheets'
 import { useSavedLedger } from './useSavedLedger'
@@ -20,6 +21,7 @@ export function SavedApp({ children }: { children: ReactNode }) {
   const [toast, setToast] = useToast(stack.sheets.length > 0)
   const [error, setError] = useState('')
   const online = useSyncExternalStore(account.subscribe, account.get)
+  useLockWatch(online.me?.id ?? '')
   useReleaseCheck()
   const { needed } = useRelease()
   // Whatever waits here is sent first, and nobody loses what they are typing in a sheet. After that it stays closed.

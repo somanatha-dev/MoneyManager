@@ -145,27 +145,29 @@ The order matters more than the features. Later steps lean on earlier ones.
 ```
 Phase 1  Safety net      F11 → F2 → F1 → F4
                                       │
-Phase 2  Foundation      email + F3 → F7 → F10 → first v2 APK with all native packages
+Phase 2  Foundation      email + F3 → F7 → F10
                           │                │
-Phase 3  Everyday safety  │     F5, F6, F8 (delivered as updates)
+Phase 3  Everyday safety  │     F5, F6, F8
                           │         │
-Phase 4  Sign-in codes    └──► F9 ◄─┘   needs email, devices and the new app
+Phase 4  Sign-in codes    └──► F9 ◄─┘   needs email and devices, stays switched off until everyone has 2.0.0
                                 │
 Phase 5  Records         F12a, F12b
                                 │
-Phase 6  Release 2.0.0
+Phase 6  Release         one new app with everything, 2.0.0
 ```
+
+**Changed on 2026-12-30:** the first plan built the new app after phase 2 and sent the rest as fixes over the air. The super admin wants all features first and one build at the very end. That saves builds, and people install only once. Until then, new features are tried with Expo Go, which has everything but fixes over the air and the app's own version.
 
 | Phase | Why here | Finished when |
 | --- | --- | --- |
 | **1 Safety net** | Before anything is changed, records must be safe and mistakes must show at once | A backup was restored and checked, and a broken change cannot reach Render |
-| **2 Foundation** | Email is needed by F3, F9 and F12b. Versions and updates must be in the app before anything else can be delivered easily | A forgotten password works by email, and a small text change reached the phone without a new APK |
-| **3 Everyday safety** | Independent of each other. F6 brings the list of devices that F9 needs | Each works on a real phone |
+| **2 Foundation** | Email is needed by F3, F9 and F12b. The new app must be able to get fixes from its first day | A forgotten password works by email, and fixes can be sent and taken back |
+| **3 Everyday safety** | Independent of each other. F6 brings the list of devices that F9 needs | Each works on a real phone, with Expo Go |
 | **4 Sign-in codes** | The riskiest change: a mistake locks everybody out. By now there are backups, reports and quick updates | Everyone signs in with a code on a new device, and nobody is locked out |
 | **5 Records** | Largest, and nothing depends on it | A real report opens in Excel and as a PDF |
 | **6 Release** | | Everyone is on 2.0.0 |
 
-**One APK for all of it.** Phase 2 ends with an APK that already contains the native packages for everything: `expo-updates` (F10), `expo-local-authentication` and `expo-screen-capture` (F5), `expo-device` and `expo-application` (F6, F7, F8). Everything after that is only our own code and arrives as an update. That saves builds (15 free Android builds a month) and people only install once.
+**One APK for all of it.** It is built once, at the end, and has the native packages for everything: `expo-updates` (F10), `expo-local-authentication`, `expo-screen-capture` and `expo-crypto` (F5), `expo-device` and `expo-application` (F6, F7, F8). Until 2.0.0 is built, its line in `Frontend-Mobile/native.json` may be deleted and written again. After that, never.
 
 **How to work:** a branch for each feature from `main`, a pull request, all checks green, then merge. Render only deploys `main`.
 
@@ -440,30 +442,29 @@ What turned out different from the first plan:
 
 **Goal:** someone who holds your unlocked phone does not see your money.
 
-**Design**
+**Decided on 2026-12-30:** everybody chooses for themselves, and it is off until then. It has **a password of its own**, only for opening the app, with or without the fingerprint. Signing in still needs the normal password. The first plan used the PIN of the phone, but in a family more than one person knows that.
 
-- `expo-local-authentication` asks for fingerprint, face or the phone's own PIN. The app never makes or stores a PIN of its own. That would be one more secret to forget and to protect.
-- **Profile → Signing in → App lock:** a switch, and after how long: at once, 1 minute (default) or 5 minutes in the background.
-- The lock covers everything, also sheets and the keyboard, and comes before the first figure is drawn. A short look into another app within the time does not lock.
-- `expo-screen-capture` hides the app in the list of recent apps and stops screenshots while the lock is on. Say so next to the switch, because people will wonder why screenshots stop working.
-- The setting belongs to the phone, not to the account. It is kept in secure storage, so that nobody can switch it off by editing files.
-- Switching it off needs the fingerprint too.
-- Three failed tries: "Sign out" is offered. Waiting changes stay for the same person, as today.
-- No lock is set up on the phone: explain it, and do not switch on.
+**How it was built** (`src/state/lock.ts`, `src/lib/finger.ts`, `src/features/lock`, `src/shell/Locked.tsx`)
 
-**Files:** new `src/lib/lock.ts`, `src/state/useLock.ts`, `src/shell/Locked.tsx`, then `SavedApp.tsx` or `Shell.tsx`, `Profile.tsx`, `state/store.ts`, and the plugin in `app.json`.
+- **Profile → App lock** is a switch. Switching it on asks for the app password twice: six digits on large keys, or letters for those who like that better. Then **Fingerprint, or password** or **Password only**. The finger has to work once before anybody relies on it.
+- **The password always works,** so nobody is locked out by a wet finger. The PIN of the phone never opens it.
+- **It locks** when the app is closed, and after some time in the background: at once, after 1 minute (default) or after 5 minutes.
+- **The lock page lies over everything,** also over open sheets. They stay as they are below it, so a half typed entry is still there afterwards. The page is covered as soon as the app leaves the front, so nothing flashes up on the way back.
+- **Hide in recent apps** is on by default and also stops screenshots. It is a switch of its own, because some people need screenshots.
+- **Wrong tries:** after 5 there is a pause of 30 seconds, which gets longer. After 10 only the finger or the normal password opens it. They are counted before they are compared, so closing the app gives no free try.
+- **Forgotten:** the password for signing in opens the app and switches the lock off. It needs the internet once. Nobody is signed out, and nothing that waits is lost.
+- It belongs to one person on one phone, in the phone's encrypted storage, as a scrambled value. The server never hears of it. Changing it or switching it off needs the password or the finger first.
 
-**What can go wrong**
+**What went wrong on the way, and is tested now:**
 
-- Android calls the app "in the background" while the fingerprint window is open. Without care it locks itself in a circle. Ignore changes while asking.
-- The share sheet and the file picker of **Backup** also send the app to the background. Allow those for a few minutes.
-- Screen readers must announce the lock page.
+- An open sheet put itself in front of the lock's own back button, so "back" closed the form below the lock.
+- Android calls the app "in the background" while the window for the finger is open. Without care, "At once" locks itself in a circle.
+- A phone that never answers about the finger, or a clock that is set back, would have kept the app open for good.
+- A face that is recognised from a simple picture does not count, because a photo can fool it.
 
-**Good to say openly:** this protects the screen, not the files. A person with special tools and an unlocked phone could still read the app's storage. Encrypting it is possible later, see part 7.
+**Good to say openly:** this protects the screen, not the files. A person with special tools and an unlocked phone could still read the app's storage. Whoever knows the PIN of the phone can add a finger of their own there. Encrypting the storage is possible later, see part 7.
 
-**Tests:** start locked, time in the background, circle, no lock on the phone, sign out from the lock page, both themes. By hand: fingerprint, wrong finger, PIN.
-
-**Done when** it was used for a week on your phone without getting in the way.
+**Done when** it was used for a week on a real phone without getting in the way.
 
 ---
 
@@ -746,7 +747,7 @@ Things you did not ask for. In order of how much they help.
 - Everyone signs in to the website once more, because cookies belong to an address. That is before F9, so nobody needs a code for it.
 - `mail` and `money` must stay two names. A name with a CNAME cannot have the other entries that email needs.
 
-**What I would not do:** a second server for testing (the free hours do not allow it, Docker does the job), a PIN of our own (the phone's is safer), and AI that sees single entries.
+**What I would not do:** a second server for testing (the free hours do not allow it, Docker does the job), and AI that sees single entries.
 
 ---
 
@@ -829,14 +830,12 @@ Things you did not ask for. In order of how much they help.
 - [x] A8 `money.falconaut.in` switched on, the old address still works for version 1
 - [x] Two mistakes of version 1 corrected before going on: the daily amount after a start, and long names. See part 8
 - [x] F7 built: the app says its version, `/app` answers, the card and the page work with pretend builds
-- [ ] F7 The page comes and goes on a real phone with the first v2 APK
 - [x] F10 built: sending, taking back and all protections, tried with a pretend Expo
-- [ ] F10 Expo with two-step sign-in, and the environment `phones` on GitHub
-- [ ] F10 A word changed on a phone without installing anything, and taking it back worked
-- [ ] First v2 APK with all native packages, installed over v1
+- [x] F10 The environment `phones` on GitHub, only for `main` and only after a click
 
 **Phase 3: everyday safety**
-- [ ] F5 App lock
+- [x] F5 App lock built, with a password of its own and the finger
+- [ ] F5 Used on a real phone with Expo Go: finger, wrong finger, password, sharing a backup
 - [ ] F6 Your devices
 - [ ] F8 Reports, with A4 (privacy page) and A5 (database size)
 
@@ -849,6 +848,9 @@ Things you did not ask for. In order of how much they help.
 - [ ] F12b Delete my account, `eraseAccount` covers every collection
 
 **Phase 6: release**
+- [ ] The one new app is built, has the right certificate, and was installed over version 1
+- [ ] F10 A word changed on a phone without installing anything, and taking it back worked
+- [ ] F7 The page "too old" comes and goes on a real phone
 - [ ] 2.0.0 with everyone, guides updated, this file marked as done
 
 ---

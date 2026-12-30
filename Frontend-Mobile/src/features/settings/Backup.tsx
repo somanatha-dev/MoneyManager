@@ -10,6 +10,7 @@ import { migrateLedger } from '@/domain/storage.js'
 import { chooseBackup, readBackup, shareBackup } from '@/lib/backup'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
+import { lock } from '@/state/lock'
 import { onThisPhone } from '@/state/store'
 import { useColors } from '@/theme/ThemeProvider'
 import type { LedgerData } from '@/types'
@@ -29,7 +30,7 @@ export function Backup() {
   async function keep() {
     setMessage('')
     try {
-      await shareBackup(db, today)
+      await lock.outside(() => shareBackup(db, today))
     } catch {
       setMessage('The file could not be made. Check that your phone has free space.')
     }
@@ -38,7 +39,7 @@ export function Backup() {
     setMessage('')
     setFound(null)
     try {
-      const text = await chooseBackup()
+      const text = await lock.outside(chooseBackup)
       if (text !== null) setFound({ ledger: readBackup(text), from: 'This file' })
     } catch {
       setMessage('That file is not a MoneyManager backup. Nothing was changed.')

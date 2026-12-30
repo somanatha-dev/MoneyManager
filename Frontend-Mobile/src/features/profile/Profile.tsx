@@ -15,9 +15,11 @@ import { accessText, initials, isAdmin, isSuper, showMobile } from '@/domain/peo
 import { build, fix, version } from '@/lib/version'
 import { useApp } from '@/state/app'
 import { firstToTry } from '@/state/fixes'
+import { useLock } from '@/state/lock'
 import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
+import { waysOf } from '@/features/lock/LockSheet'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow'
 import { Ring } from './Ring'
 
@@ -178,7 +180,8 @@ const themes = [
 ]
 
 function Setup() {
-  const { db, prefs, setTheme, open, save } = useApp()
+  const { accounts, db, prefs, setTheme, open, save } = useApp()
+  const { mine } = useLock(accounts.me.id)
   const categories = rankCategories(db)
   const theme = prefs.theme || ''
   return (
@@ -207,6 +210,9 @@ function Setup() {
             save(next, 'Nightly review is ' + (next.enabled ? 'on.' : 'off.'), reminderCommand(next))
           }}
         />
+      </Setting>
+      <Setting icon="finger" name="App lock" text={mine ? waysOf(mine.finger) : 'Off'} onPress={() => open('lock')}>
+        <Switch on={!!mine} label="App lock" change={() => open('lock', { off: !!mine })} />
       </Setting>
       <Setting icon="sliders" name="Home page" text="Choose what it shows" onPress={() => open('custom')} />
       <Setting

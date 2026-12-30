@@ -21,6 +21,7 @@ import Animated, {
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { useKeyboard } from '@/lib/useKeyboard'
+import { lock } from '@/state/lock'
 import { ease, spring } from '@/theme/motion'
 import { createStyles, HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { useLayout } from '@/theme/useLayout'
@@ -140,6 +141,8 @@ function Panel(props: SheetProps) {
   useEffect(() => {
     if (leaving) return
     const listener = BackHandler.addEventListener('hardwareBackPress', () => {
+      // The lock page lies over it, and decides what the back button does.
+      if (lock.get().locked) return false
       dismiss()
       return true
     })

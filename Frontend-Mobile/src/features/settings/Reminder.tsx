@@ -9,6 +9,7 @@ import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { allowReminders, canRemind } from '@/lib/reminders'
 import { useApp } from '@/state/app'
+import { lock } from '@/state/lock'
 
 export function Reminder() {
   const { db, today, prefs, changePrefs, open, save, close, error } = useApp()
@@ -20,7 +21,7 @@ export function Reminder() {
   async function toggleNotify() {
     setBlocked(false)
     if (notify) return setNotify(false)
-    const allowed = await allowReminders().catch(() => false)
+    const allowed = await lock.outside(allowReminders).catch(() => false)
     setNotify(allowed)
     setBlocked(!allowed)
   }

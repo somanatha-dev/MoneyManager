@@ -11,6 +11,7 @@ import { BillSheet } from '@/features/bills/BillSheet'
 import { Categories, CategoryForm } from '@/features/entry/Categories'
 import { CategorySheet } from '@/features/entry/CategorySheet'
 import { Entry } from '@/features/entry/Entry'
+import { LockSheet } from '@/features/lock/LockSheet'
 import { Loan } from '@/features/plan/Borrowing'
 import { PlanForm } from '@/features/plan/PlanForm'
 import { ConfirmEmail } from '@/features/profile/ConfirmEmail'
@@ -61,6 +62,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   invite: () => <CreateAccount />,
   list: ({ kind, ...options }) => <EntryList {...options} />,
   loan: (options) => <Loan {...options} />,
+  lock: (options) => <LockSheet {...options} />,
   me: () => <EditMe />,
   month: (options) => <MonthSheet {...options} />,
   opening: (options) => <PlanForm {...options} />,

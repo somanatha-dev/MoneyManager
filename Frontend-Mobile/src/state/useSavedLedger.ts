@@ -22,7 +22,7 @@ import { useNightlyReminder } from './useNightlyReminder'
 const needsAmounts: SheetKind[] = ['salary', 'budget', 'opening', 'setup', 'payment', 'editBill', 'resume', 'begin']
 // These work before an account has a ledger. Everything else first asks for the starting numbers.
 const needsNothing: SheetKind[] = [
-  ...(['begin', 'backup', 'choice', 'confirm', 'confirmEmail', 'custom', 'invite'] as const),
+  ...(['begin', 'backup', 'choice', 'confirm', 'confirmEmail', 'custom', 'invite', 'lock'] as const),
   ...(['me', 'password', 'reveal', 'signOut'] as const),
   ...(['history', 'person', 'personDetails', 'personPassword', 'removePerson'] as const),
 ]
