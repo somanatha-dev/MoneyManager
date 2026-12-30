@@ -207,7 +207,7 @@ const answers = {
 }
 /** Answers that are not wrapped in `data` and `meta`. */
 const plain = {
-  'get /health/live': strict({ live: z.literal(true), you: z.string() }),
+  'get /health/live': strict({ live: z.literal(true), version: z.string(), you: z.string() }),
   'get /health/ready': strict({ ready: z.boolean() }),
   'get /backups/export': strict({ app: z.literal('MoneyManager'), saved: day, ledger: Ledger }),
 }

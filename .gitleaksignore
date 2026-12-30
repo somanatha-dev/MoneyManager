@@ -1,0 +1,6 @@
+# Old findings that were looked at. Only add one here if it is certain that nothing can be opened with it.
+
+# The value in the very first commit was never used by MoneyManager, and nothing accepts it.
+ff7dc5a596e5985c0a919c5bb7a70d253d451ffe:Backend/.env:generic-api-key:1
+# Not a key, but the sentence that says a key is missing.
+6b664b503616bafeb70076e6e3b180bb043f09c1:Backend/src/ai/cli.js:generic-api-key:14

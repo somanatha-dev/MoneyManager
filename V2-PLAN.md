@@ -266,57 +266,51 @@ What turned out different from the first plan:
 
 **Goal:** a mistake cannot reach the live server or anyone's phone, and releasing is one click.
 
-**Design**
+**How it was built.** [DEPLOY.md](DEPLOY.md#from-a-change-to-the-real-server) explains it, with the settings on GitHub and Render.
 
-| Workflow | When | What |
+| File in `.github` | When | What |
 | --- | --- | --- |
-| `.github/workflows/ci.yml` | Every pull request, every push to `main` | All checks below, side by side |
-| `.github/workflows/after-deploy.yml` | After a push to `main` | Waits until the new version is live, then asks a few harmless questions |
-| `.github/workflows/app-update.yml` | By hand, or a tag `app-v*` | Publishes a small fix to phones (F10) |
-| `.github/workflows/app-build.yml` | By hand only | Starts an EAS build for a new APK |
-| `.github/workflows/security.yml` | Every pull request, and weekly | CodeQL, and a search for secrets with gitleaks |
-| `.github/dependabot.yml` | Weekly | Offers updates of packages, in groups, so that it is one pull request and not twenty |
+| `workflows/checks.yml` | Every pull request, every push to `main` | All checks below, side by side |
+| `workflows/security.yml` | The same, and weekly | CodeQL, a search for secrets with gitleaks, packages with known holes |
+| `workflows/live.yml` | Daily, and by hand | Asks the real server a few harmless questions |
+| `dependabot.yml` | Weekly | Offers updates of packages, in groups, so that it is one pull request and not twenty |
 
-**Jobs in `ci.yml`**
-
-| Job | Steps |
+| Job in `checks.yml` | Steps |
 | --- | --- |
-| `backend` | MongoDB 8 as a replica set in Docker, `npm ci`, `npm test`, `npm audit --omit=dev` |
-| `website` | `npm ci`, `npm run lint`, `npm test`, `npm run build`, keep `dist` for the next job |
-| `browser` | Needs both. MongoDB, `dist`, Chrome (already on GitHub's machines), `npm run test:browser` |
-| `phone` | `npm ci`, `npm run typecheck`, `npm run lint`, then `jest` for `ios` and `android` side by side |
-| `all-good` | Needs all others. The one check that the branch rule asks for |
+| `server` | The database from `docker-compose.yml`, `npm test` with the rules for backups, `openapi.json` is up to date |
+| `website` | Lint, tests, build, keep `dist` for the next job |
+| `browser` | The built website in Chrome, in three parts side by side |
+| `phone` | Types and lint, and the tests for `ios` and `android`, side by side |
+| `container` | Builds the container that Render builds, starts it with the settings of a real server and asks it `ops/live.js` |
+| `all good` | Needs all others. The one check that the rule for `main` asks for |
+
+What turned out different from the first plan:
+
+- **`after-deploy.yml` would have stopped every deploy.** Render waits until every check of a commit is finished and green. A check that waits for Render on the same commit waits forever, then fails, and then Render never deploys. Its questions are now asked **before** the deploy, to the same container, and once a day to the real server.
+- **`ops/live.js`** asks them. After a merge, `node ops/live.js` says whether the new version has arrived. For that, `/health/live` now has the `version`, which is the commit that Render built.
+- **The audit of packages does not run in `main`.** A hole that somebody finds today must not keep an urgent repair from being deployed.
+- **Expo's packages are not offered by Dependabot,** because only `npx expo install --fix` knows which versions fit together. Holes in them are.
+- **Workflows for phones come with F10:** `app-update.yml` and `app-build.yml` need `EXPO_TOKEN`, so there is no secret on GitHub yet. That one belongs in a GitHub **environment** called `phones` that needs your click before it is used. Whoever has this token can put code on everyone's phone.
+- **No path filters.** The machines are free for a public repository, and a check that is skipped by mistake is worse than four minutes.
+- **Vercel is still connected** to the repository from earlier and builds a copy of the website on every push. Render waits for its check too, so it should be disconnected if nobody uses it.
+- **An old `Backend/.env`** is in the very first commit, with one value called `JWT_TOKEN`. MoneyManager never used it. `.gitleaksignore` names it, so that only new findings raise an alarm.
 
 Details that matter:
 
-- `concurrency` stops the older run when a new push arrives.
 - Every action is pinned to a full commit, not a tag. `permissions: contents: read` everywhere unless more is needed.
 - The repository is public, so **use `pull_request` and never `pull_request_target`.** Strangers' pull requests then get no secrets.
-- The only secret is `EXPO_TOKEN`, from an Expo robot user. It lives in a GitHub **environment** called `phones` that needs your click before it is used. Whoever has this token can put code on everyone's phone.
-- Path filters: a change in `ops/` or a guide does not have to run the phone tests. The job must still report "skipped", or the rule waits forever. Render counts "skipped" as good.
+- GitHub's machines can be slower. `MONEY_SECONDS` gives each step in Chrome 30 seconds there instead of 8.
+- The tests do not depend on the day or the time zone. They were run on Linux in UTC, and as if it were March 2028.
 
-**Settings outside the code**
-
-1. GitHub → Settings → Rules: `main` needs a pull request and the check `all-good`. No force push. No review needed, since you work alone.
-2. Render → Settings → Auto-Deploy: **After CI Checks Pass**. Then Render waits for GitHub.
-3. Render → Health Check Path: `/api/v1/health/ready`.
-
-**Steps**
-
-1. Finish F2 first, because `TEST_MONGODB_URI` is needed.
-2. `ci.yml` with the backend job alone. Get it green, then add one job after another.
-3. `/health/live` also says which version is running. Render gives the commit in `RENDER_GIT_COMMIT`. Add `version` to its answer in `answers.js` and run `npm run contract`.
-4. `after-deploy.yml`: ask `/health/live` until `version` is the new commit (ten minutes at most), then `/health/ready`, the website, and `/me` without signing in, which must say 401.
-5. The rules on GitHub and Render.
-6. Break something on purpose in a pull request and see that it cannot be merged.
+**What is still to be done, by you:** the [settings outside the code](DEPLOY.md#settings-outside-the-code). Then break something on purpose in a pull request and see that it cannot be merged.
 
 **What can go wrong**
 
-- Tests that depend on the date or the time zone. Backend and website tests were run in UTC on 30 December 2026 and pass. The phone and browser tests were not, so check them.
-- GitHub's machines are slower. Browser steps have 8 seconds each. Allow more there through one setting in `harness.mjs`, not in every test.
+- A test that fails now and then blocks a deploy. Repeat it on GitHub, and repair the test instead of getting used to it.
+- Render's guide does not say what happens after a repeated check. If nothing is deployed, click **Manual Deploy**.
 - Scheduled workflows in public repositories are switched off after 60 days without activity. Nothing important may depend on them.
 
-**Done when** a broken pull request is blocked, a good one is live without any manual step, and the checks finish in about ten minutes.
+**Done when** a broken pull request is blocked, a good one is live without any manual step, and the checks finish in about ten minutes. The first run took a little over three.
 
 ---
 
@@ -750,6 +744,7 @@ Things you did not ask for. In order of how much they help.
 | --- | --- | --- |
 | `Backend` | `npm.cmd run db` | Starts the Docker database and the pretend inbox. Needed once, before any test |
 | `Backend` | `npm.cmd test` | All server tests and the rules for backups, about 75 seconds. Two minutes on battery |
+| Main folder | `node ops/live.js` | Whether the real server runs what is in `main`, and answers |
 | `Backend` | `npm.cmd run contract` | Writes `openapi.json` after a change that is meant |
 | `Backend` | `npm.cmd run e2e`, `e2e:assistant` | The website in Chrome from sign-in to sign-out |
 | `Frontend` | `npm.cmd run lint`, `test`, `build`, `test:browser` | All website checks |
@@ -790,7 +785,8 @@ Things you did not ask for. In order of how much they help.
 - [x] F1 built, and tried with made-up records
 - [ ] F1 set up with the real database, three backups in a row, restored once by hand
 - [ ] A2 Emergency kit, the list is in `ops/RESTORE.md`
-- [ ] F4 Checks on every change, Render waits for them
+- [x] F4 built, all checks run on GitHub
+- [ ] F4 The rule for `main`, Render waits for the checks, and a broken change is refused
 
 **Phase 2: foundation**
 - [ ] F3 Brevo with `mail.falconaut.in`, the other application still works

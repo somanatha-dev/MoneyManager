@@ -2977,12 +2977,16 @@
                       "type": "boolean",
                       "const": true
                     },
+                    "version": {
+                      "type": "string"
+                    },
                     "you": {
                       "type": "string"
                     }
                   },
                   "required": [
                     "live",
+                    "version",
                     "you"
                   ],
                   "additionalProperties": false

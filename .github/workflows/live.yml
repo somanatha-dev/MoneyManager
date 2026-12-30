@@ -1,0 +1,27 @@
+# Looks at the real server once a day: does it run what is in main, and does it answer? It never signs in. GitHub sends an
+# email when this fails. It can also be started by hand, for example after a change was merged.
+#
+# It must not start by itself when something is merged. Render only deploys once every check of a commit is green, and this
+# one would wait for Render.
+name: Live server
+
+on:
+  schedule:
+    # 9:20 in India
+    - cron: '50 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  questions:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - run: node ops/live.js
+        env:
+          # Long enough for a change that was merged a moment ago.
+          WAIT_MINUTES: 12

@@ -1,7 +1,7 @@
 // Accounts: getting in, a forgotten password, and what each role can do with other people.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
-import { desktop, owner, phone, run } from './harness.mjs'
+import { desktop, owner, patience, phone, run } from './harness.mjs'
 
 const password = 'Test-' + randomUUID()
 const admin = { name: 'Bela Shah', email: 'bela@example.test', role: 'Admin' }
@@ -11,7 +11,7 @@ const member = { name: 'Mira Nair', email: 'mira@example.test', phone: '98765432
 async function elsewhere({ context, origin }) {
   const other = await context.browser().newContext({ viewport: phone, reducedMotion: 'reduce' })
   const p = await other.newPage()
-  p.setDefaultTimeout(8000)
+  p.setDefaultTimeout(patience)
   await p.goto(origin + '/account/login')
   return {
     p,

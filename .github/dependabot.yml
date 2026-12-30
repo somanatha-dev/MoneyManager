@@ -1,0 +1,27 @@
+# Offers new versions of packages, once a week and together. A version has to be a week old, because bad ones are mostly
+# found within days. Holes in packages are offered at once.
+version: 2
+updates:
+  - package-ecosystem: npm
+    directory: /Backend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      small: { update-types: [minor, patch] }
+  - package-ecosystem: npm
+    directory: /Frontend
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      small: { update-types: [minor, patch] }
+  # Expo says which versions fit together, so these are changed with "npx expo install --fix". Only holes are offered.
+  - package-ecosystem: npm
+    directory: /Frontend-Mobile
+    schedule: { interval: weekly }
+    open-pull-requests-limit: 0
+  - package-ecosystem: github-actions
+    directory: /
+    schedule: { interval: weekly }
+    cooldown: { default-days: 7 }
+    groups:
+      actions: { patterns: ['*'] }

@@ -41,6 +41,8 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 2. `https://your-address/api/v1/health/live` shows your own internet address next to `you`. Compare it with what "what is my IP" says. If it is different, change `TRUST_PROXY` to 2, then 3, until it is right. A wrong number means that everyone shares one limit for sign-in attempts, or that a stranger can get around it.
 3. Open the website, sign in, add an entry and undo it.
 
+From then on, `node ops/live.js` in the main folder asks all of this and a little more. It compares the version of the server with `main` on GitHub.
+
 ## 3. The phone app
 
 You need a free account at [expo.dev](https://expo.dev). For the stores you also need Google Play (paid once) or Apple's developer programme (paid every year).
@@ -64,6 +66,41 @@ It gives a link to an `.apk` file that you can install on your own phone and sen
 - How someone gets their account deleted. In MoneyManager an admin does that, so give an address to write to.
 - An account for the reviewer, because nobody can sign up in the app. Make a new member for it, never your own.
 - Android asks for no more than internet, whether there is a connection, vibration and notifications. Backup of the app's data to Google is off, because it holds money records.
+
+## From a change to the real server
+
+GitHub tests every change by itself, and Render only takes what passed. The files are in `.github`.
+
+1. **Make a branch,** change something, push it, and open a pull request on GitHub.
+2. **`Checks` runs everything** in about four minutes: the server on the same database as here, the website, the built website in Chrome, the phone app as iPhone and as Android, and the container that Render builds, started with the settings of a real server. `Security` looks for known kinds of mistakes, for passwords and keys, and for packages with known holes.
+3. **Merge it** once `all good` is green. The rule for `main` does not allow it earlier.
+4. **The same checks run once more in `main`.** When all of them are green, Render builds the new version and only switches to it when it is ready. To see that it has arrived: `node ops/live.js`.
+
+| File | When | What for |
+| --- | --- | --- |
+| `workflows/checks.yml` | Every pull request, and `main` | Everything that has to work |
+| `workflows/security.yml` | The same, and every Monday | Mistakes, secrets, packages |
+| `workflows/live.yml` | Every day at 9:20, and by hand | Asks the real server the questions of `ops/live.js` |
+| `dependabot.yml` | Every week | Offers new versions of packages as pull requests |
+
+- **A check is red, and the change cannot be the reason?** Open it and choose **Re-run failed jobs**. Pictures of a failed step in Chrome are under **Artifacts** of that run. After a repeated run in `main`, Render may need a click on **Manual Deploy**.
+- **Render looks at every check of a commit,** also those of other services that are connected to the repository on GitHub, such as Vercel. If one of them fails, nothing is deployed. Disconnect what is not used.
+- **No other workflow may start when something is merged and then wait for Render.** Render waits for all checks of a commit, so both would wait for each other.
+- **After a rollback, Render stops deploying by itself.** Switch **Auto-Deploy** on again when the mistake is repaired.
+- **An old finding in `Security`** that is harmless belongs in `.gitleaksignore`, with the reason.
+
+### Settings outside the code
+
+Once, in this order:
+
+1. **Render** → the service → **Settings**: set **Health Check Path** to `/api/v1/health/ready`, and **Auto-Deploy** to **After CI Checks Pass**.
+2. **GitHub** → the repository → **Settings → Rules → Rulesets → New branch ruleset.** Name `main`, enforcement **Active**, target **Include default branch**. Switch on:
+   - Restrict deletions
+   - Block force pushes
+   - Require a pull request before merging, with 0 approvals, because you work alone
+   - Require status checks to pass, and add the check `all good`
+3. **GitHub** → **Settings → Actions → General**: let runs from **all outside collaborators** wait for your approval, and give workflows **read** permission only.
+4. **GitHub** → **Settings → Advanced Security**: switch on Dependabot alerts, Dependabot security updates, secret scanning and push protection. Leave the *default setup* of CodeQL off, because `security.yml` does that already.
 
 ## Commands for the real server
 

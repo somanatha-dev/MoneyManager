@@ -80,5 +80,6 @@ Add names to run only some, for example `npm.cmd run test:browser skip pay`.
 | `MONEY_THEME` | `light` or `dark`, to check only one theme |
 | `PLAYWRIGHT_PATH` | Where Playwright is, if it is not installed here |
 | `CHROME_PATH` | A browser to use instead of the installed Chrome |
+| `MONEY_SECONDS` | How long a step may take before it counts as failed. 8 if it is empty. More for a slow computer |
 
 `npm run e2e:dev` and `npm run e2e:assistant` in Backend go through the whole app, from the first account to signing out.

@@ -26,6 +26,8 @@ function config() {
     // On a host, requests come in from outside. Here, nobody else on the network can reach the server.
     host: process.env.HOST?.trim() || (production ? '0.0.0.0' : '127.0.0.1'),
     trustProxy: proxies ? Number(proxies) : 'loopback',
+    // Render says which commit it has built.
+    version: process.env.RENDER_GIT_COMMIT || undefined,
     ...createMessages(process.env),
     uri: address(),
   }

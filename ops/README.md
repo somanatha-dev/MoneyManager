@@ -84,3 +84,5 @@ Windows, every hour from 21:00     Run-Backup.ps1: stop if there is one since 21
 | `backup.js`, `restore.js` | What happens inside it |
 | `check.js`, `files.js`, `renew.js`, `tools.js` | The checks, what is kept, new ids, and the tools of MongoDB and age |
 | `backup.test.js` | Tests of the rules. `npm.cmd test` in `Backend` runs them too |
+
+`live.js` has nothing to do with backups. It asks a server a few harmless questions, see [DEPLOY.md](../DEPLOY.md#from-a-change-to-the-real-server).

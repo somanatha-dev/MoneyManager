@@ -51,8 +51,10 @@ function createApp(s, config) {
   })
   const api = express.Router({ strict: true, caseSensitive: true })
   app.use('/api/v1', api)
-  // It also tells callers their own address. If that is not theirs, TRUST_PROXY is wrong.
-  api.get('/health/live', (req, res) => res.json({ live: true, you: req.ip }))
+  // It also tells callers their own address. If that is not theirs, TRUST_PROXY is wrong. The version is the commit it
+  // was built from, so that anybody can see whether a new one has arrived.
+  const { version = 'local' } = config
+  api.get('/health/live', (req, res) => res.json({ live: true, version, you: req.ip }))
   // A long ledger is about a tenth of its size this way. Small answers are sent as they are.
   api.use(compression({ threshold: 4096 }))
   // By address, for callers who are not signed in. Many people can share one address, so once they are

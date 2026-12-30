@@ -5,6 +5,9 @@ import { fileURLToPath, pathToFileURL } from 'node:url'
 import { startTest } from '../../src/db/testStore.js'
 const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH || 'playwright')
 
+/** How long a step may take. GitHub's machines are slower than most, so they get more. */
+const patience = 1000 * (process.env.MONEY_SECONDS || 12)
+
 /** With `--vite` the website comes from its source files, otherwise from the last build. */
 export async function openStage(options) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
@@ -23,7 +26,7 @@ export async function openStage(options) {
       reducedMotion: 'reduce',
     })
     const p = await context.newPage()
-    p.setDefaultTimeout(12000)
+    p.setDefaultTimeout(patience)
     await p.route('**/*', (r) =>
       r
         .request()

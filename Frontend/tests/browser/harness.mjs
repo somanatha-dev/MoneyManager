@@ -17,6 +17,8 @@ const themes = process.env.MONEY_THEME ? [process.env.MONEY_THEME] : ['light', '
 const prefix = 'moneymanager:salary:1:'
 const shots = mkdtempSync(join(tmpdir(), 'money-checks-'))
 const together = 5
+/** How long a step may take. GitHub's machines are slower than most, so they get more. */
+export const patience = 1000 * (process.env.MONEY_SECONDS || 8)
 
 export const phone = { width: 390, height: 844 }
 export const desktop = { width: 1440, height: 900 }
@@ -97,7 +99,7 @@ async function setup(browser, server, theme, options) {
     [prefix, { preferences: { theme, ...prefs }, ['reminders.' + server.person]: { sent: ['2026-12-26'] } }]
   )
   const p = await context.newPage()
-  p.setDefaultTimeout(8000)
+  p.setDefaultTimeout(patience)
   const errors = []
   p.on('pageerror', (error) => errors.push(error.message))
   p.on('console', (message) => {
