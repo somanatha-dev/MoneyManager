@@ -24,6 +24,7 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 | `NODE_ENV` | `production` |
 | `MONGODB_URI` | The address of your Atlas database |
 | `PUBLIC_APP_URL` | The https address people will open, such as `https://money.example.com` |
+| `OLD_APP_URL` | Only after the website moved: where it was before. See [An address of your own](#an-address-of-your-own) |
 | `TRUST_PROXY` | How many proxies stand in front of the server. Leave it empty for one, which is usual. See the check below |
 | `PORT` | Most hosts set this themselves. Otherwise 4080 |
 | `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `MAIL_FROM` | For codes and links by email, see [Emails](#emails). Without them, "Forgot password" says that it is not set up |
@@ -36,6 +37,33 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 - The free plan has no backups. [ops](ops/README.md) makes an encrypted one every day on your computer, and [RESTORE.md](ops/RESTORE.md) says how to get everything back. **Profile → Backup** saves only your own entries.
 
 **Before the first start:** change the database password if anyone else has ever seen it, and make the password of the super admin a new one that is used nowhere else.
+
+### An address of your own
+
+The address of the server is built into the phone app, so an app that people have keeps asking the old one for years. With an address that belongs to you, the server can move to another host without a new app. Here it is `money.falconaut.in`.
+
+**In this order,** so that nobody notices anything:
+
+1. **Render** → the service → **Settings → Custom Domains**: add `money.falconaut.in`. Render then shows which entry it wants. The old address stays switched on.
+2. **GoDaddy** → DNS of `falconaut.in`: **add** one entry, and change none that is there. Type `CNAME`, name `money`, value `moneymanager-yt2i.onrender.com`.
+3. **Render:** press **Verify**, and wait until the certificate is there. Then `https://money.falconaut.in/api/v1/health/ready` says `{"ready":true}`.
+4. **Render → Environment,** both at once, and then deploy:
+
+   | Setting | Value |
+   | --- | --- |
+   | `PUBLIC_APP_URL` | `https://money.falconaut.in` |
+   | `OLD_APP_URL` | `https://moneymanager-yt2i.onrender.com` |
+
+5. **`node ops/live.js`** asks both addresses.
+6. **cron-job.org:** change the address of the job to the new one.
+
+What happens then:
+
+- Whoever opens a page at the old address is led to the new one, with everything behind the `#`. Links in old emails keep working.
+- **Everyone signs in to the website once more,** because a browser keeps a sign-in for one address only.
+- A page that was open during the move can still save, until it is loaded again. That is what `OLD_APP_URL` is for. Without it the server refuses, and the app throws away what was typed.
+- Phones notice nothing. Those with version 1 keep using the old address, so **it may never be switched off** while anybody has that version.
+- To go back, swap the two settings.
 
 ### Emails
 

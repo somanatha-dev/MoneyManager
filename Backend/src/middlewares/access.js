@@ -103,7 +103,9 @@ function policies(store, config) {
     if (!['GET', 'HEAD'].includes(req.method) && !req.native) {
       const nonce = cookie(req, 'mm_csrf')
       const origin = req.get('origin')
-      const trusted = origin === config.origin || config.devOrigins?.includes(origin)
+      // A page that was opened before the website moved may still save. The apps drop what the server refuses.
+      const ours = [config.origin, config.oldOrigin, ...(config.devOrigins ?? [])]
+      const trusted = !!origin && ours.includes(origin)
       check(
         trusted && nonce && nonce === req.get('x-csrf-token'),
         'Refresh this page and try again.',

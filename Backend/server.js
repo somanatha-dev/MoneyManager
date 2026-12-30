@@ -17,12 +17,17 @@ function config() {
   const devOrigins = production || process.env.PUBLIC_APP_URL ? [] : [apiOrigin, 'http://localhost:5173']
   if (production && (!process.env.MONGODB_URI || !origin.startsWith('https:')))
     throw problem('Set MONGODB_URI and PUBLIC_APP_URL for production.')
+  const old = process.env.OLD_APP_URL?.trim()
+  if (old && !URL.canParse(old))
+    throw problem('OLD_APP_URL has to be an address, such as https://old.example.com.')
   const proxies = process.env.TRUST_PROXY?.trim() || (production ? '1' : '')
   if (!/^\d?$/.test(proxies)) throw problem('TRUST_PROXY is the number of proxies in front of this server.')
   return {
     port,
     production,
     origin,
+    // Where the website was before it moved. See DEPLOY.md, An address of your own.
+    oldOrigin: old && new URL(old).origin,
     devOrigins,
     // On a host, requests come in from outside. Here, nobody else on the network can reach the server.
     host: process.env.HOST?.trim() || (production ? '0.0.0.0' : '127.0.0.1'),

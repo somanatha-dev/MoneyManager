@@ -408,6 +408,67 @@ test('connected API in isolated replica set', async (t) => {
       fs.rmSync(website, { recursive: true })
     }
   })
+  await t.test('after a move the old address leads to the new one, and phones notice nothing', async () => {
+    const old = 'http://old.example.test'
+    const at = (path, options = {}) =>
+      fetch(config.origin + path, {
+        redirect: 'manual',
+        ...options,
+        // What a host in front of this server says the caller has asked for.
+        headers: { 'X-Forwarded-Host': 'old.example.test', ...options.headers },
+      })
+    const goesTo = async (path, options) => (await at(path, options)).headers.get('location')
+    const pages = ['/', '/index.html', '/?test=1', '/account/login', '/account/verify']
+    for (const path of pages) assert.equal(await goesTo(path), null, 'nothing has moved yet')
+    const save = (origin) =>
+      at('/api/v1/auth/recovery', { method: 'POST', body: '{}', headers: { Origin: origin } })
+    config.oldOrigin = old
+    try {
+      for (const path of pages) {
+        assert.equal(await goesTo(path), config.origin + path)
+        assert.equal((await at(path)).status, 302, 'never for good, so that it can be taken back')
+        assert.equal(await goesTo(path, { headers: { 'X-Forwarded-Host': 'new.example.test' } }), null)
+      }
+      // Nobody can use this to lead people somewhere else.
+      assert.equal(await goesTo('//elsewhere.test/'), null)
+      for (const path of [
+        '/api/v1/health/live',
+        '/api/v1/me',
+        '/account/account.js',
+        '/favicon.svg',
+        '/assets/x.js',
+      ])
+        assert.equal(await goesTo(path), null, path)
+      const native = { 'X-Client': 'native', 'Content-Type': 'application/json' }
+      const signIn = await at('/api/v1/auth/sessions', {
+        method: 'POST',
+        headers: native,
+        body: JSON.stringify({ email, password }),
+      })
+      assert.equal(signIn.status, 201)
+      // A page that is still open there may save, with its own proof as always. Any other website may not.
+      const csrf = await at('/api/v1/auth/csrf')
+      const nonce = (await csrf.json()).data.csrf
+      const page = (origin, headers) =>
+        at('/api/v1/auth/recovery/check', {
+          method: 'POST',
+          headers: {
+            Origin: origin,
+            Cookie: 'mm_csrf=' + nonce,
+            'Content-Type': 'application/json',
+            ...headers,
+          },
+          body: '{}',
+        })
+      const proof = { 'X-CSRF-Token': nonce }
+      assert.equal((await page(old, proof)).status, 422)
+      assert.equal((await page(old)).status, 403)
+      assert.equal((await page('http://elsewhere.test', proof)).status, 403)
+      assert.equal((await save(old)).status, 403)
+    } finally {
+      delete config.oldOrigin
+    }
+  })
   await t.test('callers are told their own address', async () => {
     const answer = await fetch(config.origin + '/api/v1/health/live', {
       headers: { 'X-Forwarded-For': '203.0.113.7' },
