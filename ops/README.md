@@ -13,7 +13,9 @@ This takes about 20 minutes, once. You need [Docker Desktop](https://www.docker.
    - Under **Specific Privileges** choose the role `read`, and as the database the name of yours. It is at the end of `MONGODB_URI` on Render, between the last `/` and the `?`. Give it no other role.
 2. **Its address.** In Atlas, choose **Connect → Drivers** and copy the address. Change three things in it: the user is `backup`, the password is the new one, and the name of the database goes between the last `/` and the `?`:
 
-   `mongodb+srv://backup:PASSWORD@cluster0.abcde.mongodb.net/NAME?retryWrites=true`
+   `mongodb+srv://backup:<password>@cluster0.abcde.mongodb.net/<name>?retryWrites=true`
+
+   Nothing of the `<` and `>` stays.
 
 3. **The way in.** Under **Network Access**, Atlas has to allow the internet address of this computer. If `0.0.0.0/0` is in the list, it already does.
 4. **The emails.** Make a free account at [healthchecks.io](https://healthchecks.io) and add a check called `MoneyManager backup`. Schedule: simple, **period 1 day, grace time 1 day**. Copy its address, which begins with `https://hc-ping.com/`.

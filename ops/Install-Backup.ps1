@@ -36,7 +36,7 @@ function Read-Database([string] $Old) {
     if ($typed -match '^mongodb(\+srv)?://[^/@]+@[^/]+/[^/?]+(\?|$)') {
       return ConvertTo-SecureString $typed -AsPlainText -Force | ConvertFrom-SecureString
     }
-    Write-Host 'It has to look like mongodb+srv://backup:password@cluster.mongodb.net/name-of-the-database'
+    Write-Host 'It has to look like mongodb+srv://backup:<password>@cluster.mongodb.net/<database>'
   }
 }
 function Read-Healthcheck([string] $Old) {

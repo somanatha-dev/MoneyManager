@@ -302,7 +302,17 @@ Details that matter:
 - GitHub's machines can be slower. `MONEY_SECONDS` gives each step in Chrome 30 seconds there instead of 8.
 - The tests do not depend on the day or the time zone. They were run on Linux in UTC, and as if it were March 2028.
 
-**What is still to be done, by you:** the [settings outside the code](DEPLOY.md#settings-outside-the-code). Then break something on purpose in a pull request and see that it cannot be merged.
+**What GitHub found first,** looked at on 30 December 2026:
+
+| Finding | What it is |
+| --- | --- |
+| Seven times "Polynomial regular expression" in `language.js` and `understand.js` | No danger. These texts have 1,000 characters at most and one person may ask 30 times a minute. Of 214,000 nasty texts the slowest took 19 ms. Measure again if a limit is ever raised |
+| "Insecure configuration of Helmet" in `app.js` | False alarm. The content security policy is our own, a few lines further down |
+| "Bad HTML filtering" in `app.js` | False alarm. It only adds a word to our own `index.html` |
+| Twelve holes in packages of `Frontend-Mobile` | In tools for testing and building, and in a part of `react-native-svg` for pictures made of text, which the app does not use. There is no repair yet that fits this version of Expo |
+| Two secrets | The made-up addresses in the guide for backups. They now look made up |
+
+**Done on GitHub:** the rule for `main` is on, and a pull request that was broken on purpose could not be merged.
 
 **What can go wrong**
 
@@ -786,7 +796,8 @@ Things you did not ask for. In order of how much they help.
 - [ ] F1 set up with the real database, three backups in a row, restored once by hand
 - [ ] A2 Emergency kit, the list is in `ops/RESTORE.md`
 - [x] F4 built, all checks run on GitHub
-- [ ] F4 The rule for `main`, Render waits for the checks, and a broken change is refused
+- [x] F4 The rule for `main`, a broken change is refused
+- [ ] F4 Render waits for the checks
 
 **Phase 2: foundation**
 - [ ] F3 Brevo with `mail.falconaut.in`, the other application still works
