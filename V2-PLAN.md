@@ -290,7 +290,7 @@ What turned out different from the first plan:
 - **`after-deploy.yml` would have stopped every deploy.** Render waits until every check of a commit is finished and green. A check that waits for Render on the same commit waits forever, then fails, and then Render never deploys. Its questions are now asked **before** the deploy, to the same container, and once a day to the real server.
 - **`ops/live.js`** asks them. After a merge, `node ops/live.js` says whether the new version has arrived. For that, `/health/live` now has the `version`, which is the commit that Render built.
 - **The audit of packages does not run in `main`.** A hole that somebody finds today must not keep an urgent repair from being deployed.
-- **Expo's packages are not offered by Dependabot,** because only `npx expo install --fix` knows which versions fit together. Holes in them are.
+- **Expo's packages are not offered by Dependabot,** because only `npx expo install --fix` knows which versions fit together. **Its security updates are switched off:** for Expo they failed each time, and one red check of any kind keeps Render from deploying. The alerts stay on.
 - **Workflows for phones come with F10:** `app-update.yml` and `app-build.yml` need `EXPO_TOKEN`, so there is no secret on GitHub yet. That one belongs in a GitHub **environment** called `phones` that needs your click before it is used. Whoever has this token can put code on everyone's phone.
 - **No path filters.** The machines are free for a public repository, and a check that is skipped by mistake is worse than four minutes.
 - **Vercel is still connected** to the repository from earlier and builds a copy of the website on every push. Render waits for its check too, so it should be disconnected if nobody uses it.

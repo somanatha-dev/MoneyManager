@@ -116,7 +116,7 @@ GitHub tests every change by itself, and Render only takes what passed. The file
 | `dependabot.yml` | Every week | Offers new versions of packages as pull requests |
 
 - **A check is red, and the change cannot be the reason?** Open it and choose **Re-run failed jobs**. Pictures of a failed step in Chrome are under **Artifacts** of that run. After a repeated run in `main`, Render may need a click on **Manual Deploy**.
-- **Render looks at every check of a commit,** also those of other services that are connected to the repository on GitHub, such as Vercel. If one of them fails, nothing is deployed. Disconnect what is not used.
+- **Render looks at every check of a commit,** also those of other services that are connected to the repository on GitHub, such as Vercel. If one of them fails, nothing is deployed, even when `all good` is green. Disconnect what is not used.
 - **No other workflow may start when something is merged and then wait for Render.** Render waits for all checks of a commit, so both would wait for each other.
 - **After a rollback, Render stops deploying by itself.** Switch **Auto-Deploy** on again when the mistake is repaired.
 - **An old finding in `Security`** that is harmless belongs in `.gitleaksignore`, with the reason.
@@ -132,7 +132,7 @@ Once, in this order:
    - Require a pull request before merging, with 0 approvals, because you work alone
    - Require status checks to pass, and add the check `all good`
 3. **GitHub** → **Settings → Actions → General**: let runs from **all outside collaborators** wait for your approval, and give workflows **read** permission only.
-4. **GitHub** → **Settings → Advanced Security**: switch on Dependabot alerts, Dependabot security updates, secret scanning and push protection. Leave the *default setup* of CodeQL off, because `security.yml` does that already.
+4. **GitHub** → **Settings → Advanced Security**: switch on Dependabot alerts, secret scanning and push protection. Leave **Dependabot security updates off:** for the packages of the phone app it finds nothing that fits, fails each time, and then Render deploys nothing. Leave the *default setup* of CodeQL off, because `security.yml` does that already.
 
 ## Commands for the real server
 
