@@ -15,13 +15,23 @@ export const contacts = [
   [/(?<![\d,.])\d{9,}/g, '[number]'],
   [/\b(?:a\/c|acc(?:oun)?t|card)\s*(?:no\.?|number)?\s*[x*]*\d{3,}/gi, '[account]'],
 ]
-/** What somebody wrote about a crash, without amounts and without anything that says who or where. */
+const moneyBefore = /(?:₹|\brs\.?|\binr)\s?$/i
+const moneyAfter = /^\s?(?:₹|rs\b|rupees?\b|lakhs?\b|crores?\b|k\b)/i
+/**
+ * What somebody wrote about a crash, without amounts and without anything that says who or where. "Step 2" may stay.
+ * Whatever somebody types, this takes no longer than reading it: no pattern here has to try the same letters again.
+ */
 export function cleanNote(text) {
-  let clean = String(text ?? '')
+  let clean = String(text ?? '').slice(0, 1000)
   for (const [pattern, word] of contacts) clean = clean.replace(pattern, word)
   return clean
-    .replace(/(?:₹|\brs\.?|\binr)\s*[\d०-९][\d०-९,.]*|[\d०-९][\d०-९,.]*\s*(?:₹|rs\b|rupees?\b|lakhs?\b|crores?\b|k\b)/gi, '#')
-    .replace(/[\d०-९][\d०-९,.]*[\d०-९]{2}/g, '#')
+    .replace(/[\d०-९]+(?:[,.][\d०-९]+)*/g, (number, at, whole) => {
+      const isLong = number.replace(/[,.]/g, '').length > 2
+      const isMoney = moneyBefore.test(whole.slice(Math.max(0, at - 5), at)) || moneyAfter.test(whole.slice(at + number.length, at + number.length + 9))
+      return isLong || isMoney ? '#' : number
+    })
+    .replace(/(?:₹|\brs\.?|\binr)\s?#/gi, '#')
+    .replace(/#\s?(?:₹|rs\b|rupees?\b|lakhs?\b|crores?\b|k\b)/gi, '#')
     .trim()
     .slice(0, 500)
 }
@@ -61,17 +71,23 @@ export function cleanWhat(text) {
   return said ? name + ': ' + said : name
 }
 
-const file = /([\w$~-][\w$.~-]{0,79}\.(?:[cm]?[jt]sx?|bundle|hbc))(?:[?/&][^\s)]*)?:(\d{1,9}:\d{1,9})\)?$/
+const isCode = /^[\w$~-][\w$.~-]{0,79}\.(?:[cm]?[jt]sx?|bundle|hbc)$/
 const caller = /^(?:at )?(?:async |new )?([\w$.<>]{1,60})(?: \[as [\w$]{1,40}\])?(?: \(|@)/
-/** A phone that runs a fix from the air may name the code by a key without an ending. */
-const bytecode = /address at [^\s)]*:(\d{1,9}:\d{1,9})\)?$/
 /** One step of the way to the mistake: "total (Reports.jsx:12:5)". Folders are left out, they can have somebody's name. */
 function cleanStep(line) {
-  let [, name, at] = file.exec(line) ?? []
-  if (!name) [name, at] = ['app.bundle', bytecode.exec(line)?.[1]]
-  if (!at) return ''
+  const end = /:(\d{1,9}:\d{1,9})\)?$/.exec(line)
+  if (!end) return ''
+  // The last word before the numbers is the address, and what follows "?" or "&" in it is not a part of the name.
+  const address = line.slice(0, end.index).split(/[\s(@]/).at(-1).split(/[?&]/)[0]
+  let name = address.split(/[\\/]/).filter(Boolean).at(-1) ?? ''
+  if (!isCode.test(name)) {
+    // A phone that runs a fix from the air may name the code by a key without an ending.
+    if (!line.includes('address at ')) return ''
+    name = 'app.bundle'
+  }
+  const at = `${name}:${end[1]}`
   const [, by = ''] = caller.exec(line) ?? []
-  return by && !/\d{3}|anonymous/.test(by) ? `${by} (${name}:${at})` : `${name}:${at}`
+  return by && !/\d{3}|anonymous/.test(by) ? `${by} (${at})` : at
 }
 export const cleanPlace = (lines) =>
   lines

@@ -103,11 +103,40 @@ test('the place of a mistake has names of files and functions only', () => {
 test('what somebody writes keeps its sense and loses its numbers', () => {
   assert.equal(
     cleanNote(' I added ₹50, then 1,25,000 and Rs. 20 and 5 lakh for ravi@okbank, call 98765 43210 '),
-    'I added # then # and # and # for [contact], call [number]'
+    'I added #, then # and # and # for [contact], call [number]'
   )
   assert.equal(cleanNote('Nothing happened on step 2'), 'Nothing happened on step 2')
+  assert.equal(
+    cleanNote('20 rs, ₹ 5, INR 9.50, 2 crore, 5k, 4500. ४५०० and 5 kids at 9.30'),
+    '#, #, #, #, #, #. # and 5 kids at #'
+  )
   assert.equal(cleanNote('x'.repeat(900)).length, 500)
   assert.equal(cleanNote(undefined), '')
+})
+
+test('no text can keep the server busy', () => {
+  const long = 50000
+  const started = performance.now()
+  for (const text of [
+    '0'.repeat(long),
+    '0,'.repeat(long),
+    '₹'.repeat(long),
+    ' '.repeat(long),
+    'a'.repeat(long),
+    '$.hbc&' + '$.js&'.repeat(long),
+    'address at ' + ':1'.repeat(long),
+    'at ' + 'a.'.repeat(long),
+    '('.repeat(long) + ':1:1',
+    'Error: ' + 'a'.repeat(long),
+    "TypeError: Cannot read property '" + 'a1'.repeat(long),
+  ]) {
+    cleanNote(text)
+    cleanWhat(text)
+    cleanPlace([text])
+    cleanScreen(text)
+  }
+  // It takes about 20 ms. With the time growing by the square of the length it would be minutes.
+  assert.ok(performance.now() - started < 2000)
 })
 
 test('reports', async (t) => {
