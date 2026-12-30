@@ -48,6 +48,25 @@ function Read-Healthcheck([string] $Old) {
   }
 }
 
+# The second copy has to leave this computer. Windows can have a OneDrive folder without a program that uploads it, so
+# that one is only offered while OneDrive is running.
+function Read-Copies([string] $Old) {
+  $offer = $Old
+  if (-not $offer -and (Get-Process OneDrive -ErrorAction SilentlyContinue)) {
+    $offer = Join-Path $env:OneDrive 'MoneyManagerBackups'
+  }
+  $question = 'Folder for the second copy, in a cloud or on another disk'
+  if ($offer) { $question += ", or nothing for $offer" }
+  while ($true) {
+    $typed = (Read-Host $question).Trim().Trim('"').TrimEnd('\')
+    if (-not $typed -and $offer) { return $offer }
+    # The folder itself may be new, but the one that it is in has to be there already.
+    $parent = if ($typed -match '^[A-Za-z]:\\.') { Split-Path $typed }
+    if ($parent -and (Test-Path $parent) -and $typed -ne $Folder) { return $typed }
+    Write-Host 'It has to look like G:\My Drive\MoneyManagerBackups, and G:\My Drive has to be there.'
+  }
+}
+
 # Windows starts it every hour from the time given. So a backup that was missed, or that failed without the internet, is
 # made up for within an hour. conhost keeps a black window from flashing up each time.
 function Register-Backup([string] $Program) {
@@ -87,12 +106,11 @@ foreach ($name in 'Shared.ps1', 'Run-Backup.ps1', 'docker-compose.backup.yml') {
 $file = Join-Path $Folder 'settings.json'
 $old = if (Test-Path $file) { Get-Content $file -Raw | ConvertFrom-Json }
 if ($old) { Write-Host 'Press Enter to keep a setting as it is.' }
-$copies = if ($old) { $old.copies } elseif ($env:OneDrive) { Join-Path $env:OneDrive 'MoneyManagerBackups' }
 [ordered] @{
   publicKey = if ($old -and -not $NewKey) { $old.publicKey } else { New-PublicKey }
   database = Read-Database $old.database
   healthcheck = Read-Healthcheck $old.healthcheck
-  copies = if ($copies) { $copies } else { Read-Host 'Folder for the second copy, on another disk or in a cloud' }
+  copies = Read-Copies $old.copies
 } | ConvertTo-Json | Set-Content $file -Encoding UTF8
 
 Write-Host "`nMaking the first backup..."

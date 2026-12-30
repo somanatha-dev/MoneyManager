@@ -1,6 +1,6 @@
 # Backups
 
-Once a day this computer copies the whole database of the real server, encrypts it, opens it again to check it, and puts a second copy into OneDrive. On a bad day, go straight to [RESTORE.md](RESTORE.md).
+Once a day this computer copies the whole database of the real server, encrypts it, opens it again to check it, and puts a second copy into a cloud folder. On a bad day, go straight to [RESTORE.md](RESTORE.md).
 
 **What it cannot do:** the computer has to be on. If it is off for a week, there is no backup for a week. It makes up for a missed one within an hour after it is switched on, and you get an email when none has worked for two days.
 
@@ -19,13 +19,14 @@ This takes about 20 minutes, once. You need [Docker Desktop](https://www.docker.
 
 3. **The way in.** Under **Network Access**, Atlas has to allow the internet address of this computer. If `0.0.0.0/0` is in the list, it already does.
 4. **The emails.** Make a free account at [healthchecks.io](https://healthchecks.io) and add a check called `MoneyManager backup`. Schedule: simple, **period 1 day, grace time 1 day**. Copy its address, which begins with `https://hc-ping.com/`.
-5. **Everything else.** Open PowerShell from the Start menu, go to the main folder of this project and run:
+5. **A cloud folder for the second copy,** so that a stolen or broken laptop does not take the backups with it. [Google Drive for desktop](https://www.google.com/drive/download/) is free and appears as its own drive, mostly `G:`. Any other cloud folder does too, and so does a USB disk that is always plugged in. A folder called OneDrive is not enough: look whether the program is running. Nobody but you can read what is uploaded.
+6. **Everything else.** Open PowerShell from the Start menu, go to the main folder of this project and run:
 
    ```powershell
    powershell -ExecutionPolicy Bypass -File ops\Install-Backup.ps1
    ```
 
-   It shows the key for your backups once, asks for the two addresses, makes the first backup and tells Windows to make one every day from 21:00 on.
+   It shows the key for your backups once, asks for the two addresses and the folder, makes the first backup and tells Windows to make one every day from 21:00 on.
 
 **The key is the only way into your backups.** Nobody can make it again. Put it into your password manager and write it on paper. It is not stored on this computer, and it must never be pasted into a chat.
 
@@ -35,7 +36,7 @@ Compare the numbers of the first backup with the app: the people under **Profile
 
 | What | Where or how |
 | --- | --- |
-| Backups | `C:\MoneyManagerBackups`, and a copy in `MoneyManagerBackups` in your OneDrive |
+| Backups | `C:\MoneyManagerBackups`, and a copy in the folder you chose |
 | What happened | `C:\MoneyManagerBackups\backup.log`. It has numbers only, no names and no amounts. The Task Scheduler of Windows always says that it worked, so do not go by that |
 | One more right now | `powershell -ExecutionPolicy Bypass -File C:\MoneyManagerBackups\program\Run-Backup.ps1` |
 | Practise restoring | `powershell -ExecutionPolicy Bypass -File ops\Restore.ps1`, see [RESTORE.md](RESTORE.md#practising) |
@@ -67,7 +68,7 @@ Windows, every hour from 21:00     Run-Backup.ps1: stop if there is one since 21
         │                          3. open that file again and restore it into an empty database
         │                          4. check every ledger with the app's own rules
         │
-  C:\MoneyManagerBackups  →  copy to OneDrive  →  tell healthchecks.io "it worked", and nothing else
+  C:\MoneyManagerBackups  →  copy to the cloud folder  →  tell healthchecks.io "it worked", and nothing else
 ```
 
 - **The file on the disk is what gets checked,** not the data on its way there. For that it is encrypted for two keys: yours, and one that is made for this backup, only exists in memory and is lost when the container ends.

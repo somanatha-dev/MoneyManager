@@ -5,7 +5,7 @@ Print this page and keep it with the key. Take your time: a restore never writes
 ## What you need
 
 - **The key** of the backups, which begins with `AGE-SECRET-KEY-1`. It is in your password manager and on paper.
-- **A backup:** the newest `moneymanager-….archive.gz.age` in `C:\MoneyManagerBackups`, or in the folder `MoneyManagerBackups` at [onedrive.com](https://onedrive.com). If the newest one already has the damage in it, take an older one. Avoid those with `-problem` in the name if there is another.
+- **A backup:** the newest `moneymanager-….archive.gz.age` in `C:\MoneyManagerBackups`, or in the folder `MoneyManagerBackups` of your cloud, such as [drive.google.com](https://drive.google.com). If the newest one already has the damage in it, take an older one. Avoid those with `-problem` in the name if there is another.
 - **To sign in** to Atlas, Render and GitHub.
 - **A computer** with [Git](https://git-scm.com) and [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
@@ -77,7 +77,7 @@ Afterwards everyone should sign out and in again once, because this way does not
 These belong into your password manager and on paper, not only on this computer:
 
 - [ ] The key of the backups
-- [ ] The recovery codes of GitHub, Atlas, Render, Expo, Brevo, GoDaddy, healthchecks.io, cron-job.org and your mailbox
+- [ ] The recovery codes of GitHub, Atlas, Render, Expo, Brevo, GoDaddy, healthchecks.io, cron-job.org, the cloud with the backups and your mailbox
 - [ ] Which email address belongs to which of these accounts
 - [ ] A copy of the key that signs the Android app. In `Frontend-Mobile`, `npx.cmd eas-cli@latest credentials` can download it. Without it, nobody can ever update the app they have
 - [ ] This page, printed

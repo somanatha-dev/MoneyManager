@@ -55,7 +55,7 @@ Sizes compare the features with each other: S is small, M is medium, L is large.
 | **D2** | "Mandatory for login": every single time, or on every new device? | **Every new device.** The website signs people out after 30 minutes without use, so a code each time would mean many emails a day. After a right code, that browser is trusted for 30 days, and a phone for as long as it stays signed in. Nobody gets in from an unknown device without a code, so it is still mandatory. |
 | **D3** | What counts towards "two exports a week"? | **Reports in Excel or PDF count.** Saving the plain backup file under **Profile → Backup** stays unlimited, because people must always be able to get their own records. The week runs Monday to Sunday, in India's time. |
 | **D4** | The GitHub repository is **public**: everybody can read the code and this plan. Keep it so? | **Public** for now: automation is free without limit, and branch rules work. Private is possible too, with a limit on free minutes (see part 10). Either way, no secret may ever be in it. |
-| **D5** | Where do backups go besides this computer? | An **encrypted** copy in a OneDrive folder. If the computer breaks, the backup is still there, and Microsoft cannot read it. |
+| **D5** | Where do backups go besides this computer? | An **encrypted** copy in a cloud folder. If the computer breaks, the backup is still there, and nobody else can read it. OneDrive was planned, but on this laptop only its folder is left and not its program, so the setup asks for the folder. |
 | **D6** | Where do people download the APK? | A link you send yourself, such as Google Drive. The address goes into one setting, see F7. |
 | **D7** | Who sees error reports? | Only the super admin. |
 | **D8** | Can people switch error reports off? | Yes, a switch, on by default, with one sentence that says what is sent. |
@@ -238,7 +238,7 @@ Windows Task Scheduler, every hour from 21:00, and as soon as possible after
         │                 4. check it with the app's own rules
         │                 5. keep it, delete old ones
         │
-  copy it to OneDrive  →  tell healthchecks.io "it worked"  →  no message for two days  →  email to you
+  copy it to a cloud  →  tell healthchecks.io "it worked"  →  no message for two days  →  email to you
 ```
 
 What turned out different from the first plan:
@@ -248,7 +248,7 @@ What turned out different from the first plan:
 - **Every hour instead of once.** Windows does not repeat a task that failed. This way a backup that failed without the internet is made up for within an hour, and otherwise the task stops at once.
 - **A failure is told at once,** not only after two days. healthchecks.io hears "failed" and sends an email, and another one when it works again.
 - **The daily run does not depend on the project.** It uses copies in `C:\MoneyManagerBackups\program` and a finished container. So nothing that is being changed here can break it. After a new version of the server, `Install-Backup.ps1` has to run again.
-- **The address of the database is not in `ops/.env`.** This project is in OneDrive, and with that address anybody could read everything. It is in `C:\MoneyManagerBackups\settings.json`, scrambled by Windows for this account on this computer.
+- **The address of the database is not in `ops/.env`.** This project is in a folder of OneDrive, and with that address anybody could read everything. It is in `C:\MoneyManagerBackups\settings.json`, scrambled by Windows for this account on this computer.
 - **A backup with a problem is kept,** with `-problem` in its name. It is far better than none. As long as something is wrong, nothing old is deleted.
 - **After a restore every ledger gets a new id.** Otherwise a phone that saved after the backup could believe that it is up to date, and show entries that no longer exist.
 - **A restore never writes over anything.** It only accepts an empty database. A new name at the end of the address is enough.

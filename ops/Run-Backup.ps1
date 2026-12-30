@@ -1,4 +1,4 @@
-# Makes one encrypted backup of the database, checks it and copies it to OneDrive.
+# Makes one encrypted backup of the database, checks it and copies it to a cloud folder.
 # Windows starts a copy of this every hour. It is only at work once a day, and otherwise stops at once.
 param(
   [string] $Folder = 'C:\MoneyManagerBackups',

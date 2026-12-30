@@ -35,7 +35,7 @@ if (-not $Elsewhere) {
   if ($LASTEXITCODE) { throw "The database in Docker did not start.`n" + ($said -join "`n") }
 }
 
-# OneDrive may only have it online. Copying it first makes sure that all of it is here.
+# A cloud folder may only have it online. Copying it first makes sure that all of it is here.
 $place = Join-Path $env:TEMP "moneymanager-restore-$PID"
 New-Item -ItemType Directory $place | Out-Null
 try {
