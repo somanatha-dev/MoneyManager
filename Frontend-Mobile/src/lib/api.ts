@@ -1,17 +1,6 @@
-import Constants from 'expo-constants'
-import { Platform } from 'react-native'
 import { clock } from '@/domain/model.js'
+import { server } from './server'
 import { appHeader } from './version'
-
-/** The computer the app was loaded from while it is being made. A finished app was not loaded from one. */
-const computer = Constants.expoConfig?.hostUri
-const nearby = Platform.OS === 'web' ? '' : computer ? 'http://' + computer : undefined
-/**
- * In development, requests go to that computer, which passes them on to its own backend. See metro.config.js. No setting
- * can send them to the real server, so nothing that is only tried out ends up there. A finished app only knows the
- * address it was built with. See eas.json.
- */
-const server = nearby ?? (process.env.EXPO_PUBLIC_API_URL?.replace(/\/$/, '') || undefined)
 
 export class ApiError extends Error {
   constructor(
@@ -43,7 +32,7 @@ export const serverTime = () => Date.now() + behind
 /** Asks the server. Whatever goes wrong comes back as an ApiError with words for the person. */
 export async function request<T = any>(path: string, options: Options = {}): Promise<Answer<T>> {
   const { method = 'GET', body, headers, token, seconds = 20, signal } = options
-  if (server === undefined) throw new ApiError('This version of the app was built without a server address.')
+  if (server === undefined) throw new ApiError('This copy of the app does not know which server to ask.')
   const control = new AbortController()
   const stop = () => control.abort()
   const timer = setTimeout(stop, seconds * 1000)

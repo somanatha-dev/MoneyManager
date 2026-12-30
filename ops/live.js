@@ -16,8 +16,7 @@ const minutes = Number(process.env.WAIT_MINUTES || 0)
 const first = 'https://moneymanager-yt2i.onrender.com'
 /** The phone app has the address built in, so that is the one that has to work. */
 const realServer = () =>
-  JSON.parse(readFileSync(path.join(root, 'Frontend-Mobile/eas.json'), 'utf8')).build.base.env
-    .EXPO_PUBLIC_API_URL
+  JSON.parse(readFileSync(path.join(root, 'Frontend-Mobile/src/lib/address.json'), 'utf8')).server
 const newest = () =>
   execFileSync('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root, encoding: 'utf8' }).split(
     '\t'

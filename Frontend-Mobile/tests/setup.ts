@@ -33,4 +33,4 @@ jest.mock('expo-network', () => ({
 }))
 export const network = (isConnected: boolean) =>
   mockWatching.forEach((listener) => listener({ isConnected, isInternetReachable: isConnected }))
-process.env.EXPO_PUBLIC_API_URL = 'https://money.test'
+jest.mock('@/lib/server', () => ({ server: 'https://money.test' }))

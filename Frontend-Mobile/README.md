@@ -29,7 +29,7 @@ npm.cmd run fast
 
 ## Build it for other people
 
-[Putting MoneyManager online](../DEPLOY.md) has every step. `app.json` holds the name, icons and permissions, `eas.json` the kinds of build and the server's address, and `app.config.js` stops a build with any other address. `../.easignore` keeps everything else on this computer.
+[Putting MoneyManager online](../DEPLOY.md) has every step. `app.json` holds the name, version, icons and permissions, `eas.json` the kinds of build, and `src/lib/address.json` the server's address. `native.json` remembers the native part of each version, so that a [small fix](../DEPLOY.md#small-fixes) never reaches an app it does not fit. `../.easignore` keeps everything else on this computer.
 
 ## Where things are
 
@@ -89,6 +89,8 @@ These stay on the phone and are never sent:
 
 The app says in every request which version and build it is, and asks the server once a day whether there is a newer one. Then a card on Home offers it. If this build is too old, a page takes the place of the app, but only after everything that waited was sent, and not without a connection. [A new version of the app](../DEPLOY.md#a-new-version-of-the-app) has the settings. The code is in `src/lib/version.ts`, `src/state/release.ts` and `src/shell/UpdateNeeded.tsx`.
 
+**Small fixes** come without a new app. The phone looks for one at each start, and once an hour while the app is open, and uses it from the next start on (`src/state/fixes.ts`). [Small fixes](../DEPLOY.md#small-fixes) says how to send one. **Profile → This app** shows what is running.
+
 Expo Go has a build number of its own, so there the app never asks. To see it while developing, tell the backend about a new version in `Backend/.env` and pretend to have an old one:
 
 ~~~powershell
@@ -102,9 +104,8 @@ npm.cmd start
 | --- | --- |
 | `BACKEND_URL` | While developing: where the backend is, seen from this computer. The default is `http://127.0.0.1:4080` |
 | `EXPO_PUBLIC_PRETEND_BUILD` | Only while developing: the build this app pretends to be, see above. A finished app ignores it |
-| `EXPO_PUBLIC_API_URL` | For a finished app only: the `https` address of the backend, in `eas.json`. It becomes part of the app, so never put a secret in a setting whose name starts with `EXPO_PUBLIC_` |
 
-An app that was loaded from this computer, with `start` or with `fast`, always uses the backend on this computer, whatever is set. If that is not running, the app says that it is not connected. That backend uses the database in Docker on this computer, never the real records, so you need an account there too. [Its guide](../Backend/README.md#run-it) says how to make one.
+An app that was loaded from this computer, with `start` or with `fast`, always uses the backend on this computer, whatever is set. Only a finished app knows the real one, see `src/lib/server.ts`. If that is not running, the app says that it is not connected. That backend uses the database in Docker on this computer, never the real records, so you need an account there too. [Its guide](../Backend/README.md#run-it) says how to make one.
 
 ## Before publishing to a store
 

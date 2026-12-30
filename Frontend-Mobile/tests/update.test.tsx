@@ -7,7 +7,10 @@ import { account } from '@/state/account'
 import { releases } from '@/state/release'
 import { kept, open, pause, tap, type } from './phone'
 
-jest.mock('@/lib/version', () => ({ build: 12, appHeader: 'android 2.0.0 (12)' }))
+jest.mock('@/lib/version', () => ({
+  ...{ isOwn: false, build: 12, version: '2.0.0', fix: null },
+  appHeader: 'android 2.0.0 (12)',
+}))
 
 // What people hear about new versions. The build of this app is 12.
 const url = 'https://example.test/app'

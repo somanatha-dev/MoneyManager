@@ -1,0 +1,78 @@
+# Sends something to the phones. Only you can start it: Actions → Phones → Run workflow. It works in the environment
+# "phones", which holds the key for Expo and waits for your click each time. See DEPLOY.md, Small fixes.
+name: Phones
+
+on:
+  workflow_dispatch:
+    inputs:
+      what:
+        description: What should happen?
+        required: true
+        type: choice
+        options:
+          - 1. Send a fix to my phone
+          - 2. Send that fix to everybody
+          - Take the last fix back from my phone
+          - Take the last fix back from everybody
+          - Build a new app
+      news:
+        description: 'For a fix to your phone: what is new, in one sentence'
+        type: string
+
+permissions:
+  contents: read
+  checks: read
+
+# One after the other. Half an update would be worse than a late one.
+concurrency:
+  group: phones
+  cancel-in-progress: false
+
+jobs:
+  phones:
+    # What is not in main was not checked.
+    if: github.ref == 'refs/heads/main'
+    environment: phones
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      WHAT: ${{ inputs.what }}
+      NEWS: ${{ inputs.news }}
+    steps:
+      # Going back must always work, also while something is red.
+      - name: Only what has passed every check
+        if: ${{ !startsWith(inputs.what, 'Take') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=all%20good" --jq '.check_runs[0].conclusion')
+          if [ "$result" != success ]; then
+            echo 'The checks of this version are not all green. Wait for "all good", then start again.' | tee -a "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 22
+      - run: npm ci
+        working-directory: Frontend-Mobile
+      # Installed before the key is there, so that no package can read it on the way.
+      - run: npm install --prefix ../eas --ignore-scripts --no-audit --no-fund eas-cli@28.5.0
+      - name: Make the files of the fix
+        if: startsWith(inputs.what, '1')
+        run: npx expo export --platform android --clear
+        working-directory: Frontend-Mobile
+      - name: ${{ inputs.what }}
+        env:
+          EXPO_TOKEN: ${{ secrets.EXPO_TOKEN }}
+          EAS_CLI: ${{ github.workspace }}/../eas/node_modules/eas-cli/bin/run
+        run: |
+          case "$WHAT" in
+            1.*) node ops/phones.js try "$NEWS" ;;
+            2.*) node ops/phones.js everyone ;;
+            *'my phone') node ops/phones.js back try ;;
+            *everybody) node ops/phones.js back everyone ;;
+            Build*) node ops/phones.js build ;;
+            *) exit 1 ;;
+          esac

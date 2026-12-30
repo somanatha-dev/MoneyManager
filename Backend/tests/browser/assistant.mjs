@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import { sum } from '../../../Frontend/src/domain/model.js'
 import { demoBills, sample } from '../../../Frontend/tests/fixtures/ledger.js'
-import { openStage } from './stage.mjs'
+import { openStage, report } from './stage.mjs'
 import { reply } from '../../src/ai/fake.js'
 
 let waiting = false
@@ -478,6 +478,7 @@ try {
   console.log('PASS chats are cleared and the assistant is switched off')
 } catch (e) {
   console.error('Assistant failure', e.stack.slice(0, 700))
+  report('Assistant', e.stack.slice(0, 700))
   console.error((await p.locator('body').innerText()).replace(/#.*/g, '').slice(-500))
   if (process.env.SHOT) await p.screenshot({ path: process.env.SHOT })
   process.exitCode = 1

@@ -113,24 +113,35 @@ From then on, `node ops/live.js` in the main folder asks all of this and a littl
 You need a free account at [expo.dev](https://expo.dev). For the stores you also need Google Play (paid once) or Apple's developer programme (paid every year).
 
 1. **The app's permanent name** on Android is `in.falconaut.moneymanager`, in `Frontend-Mobile/app.json`. It can never change after the first release. An iPhone app still needs a `"bundleIdentifier"` inside `ios`.
-2. **The server's address** is in `Frontend-Mobile/eas.json`, in `EXPO_PUBLIC_API_URL`, without a `/` at the end, and once more in `app.config.js`. A build stops if the two are not the same. If the server moves, change both.
-3. **Build a version to try.** The app belongs to the Expo project in `app.json`. From `Frontend-Mobile`:
+2. **The server's address** is in `Frontend-Mobile/src/lib/address.json`, without a `/` at the end, and nowhere else. It is part of the code and not a setting, so neither a new app nor a small fix can be without it.
+3. **Build a new app:** GitHub → **Actions → Phones → Run workflow → Build a new app**. It needs the [settings below](#settings-outside-the-code) once. About 20 minutes later the page at expo.dev has an `.apk` file for everyone. Expo keeps the key that signs the app. Always use this same project: Android refuses an app that is signed with another key. `.easignore` says which files Expo gets, and that is only `Frontend-Mobile` without settings or keys.
+4. **Try it on a real phone:** install it over the old one, sign in, add an entry in flight mode and see it arrive afterwards, ask the assistant something, save a backup file, switch the nightly reminder on, sign out.
+5. **For Google Play** build with `--profile store` instead, which makes the kind of file that it wants. The build number goes up by itself.
 
-```powershell
-npx.cmd eas-cli@latest build --platform android --profile preview
-```
-
-It gives a link to an `.apk` file that you can install on your own phone and send to a few people. Expo keeps the key that signs the app. Always use this same project: Android refuses an update that is signed with another key. `.easignore` says which files Expo gets, and that is only `Frontend-Mobile` without settings or keys.
-
-4. **Try it on a real phone:** sign in, add an entry in flight mode and see it arrive afterwards, ask the assistant something, save a backup file, switch the nightly reminder on, sign out.
-5. **Build for the store** with `--profile production` instead. The build number goes up by itself. For a later release, also raise `version` in `app.json`.
+A build in the cloud is one of 15 free ones a month. Most changes do not need one, see [Small fixes](#small-fixes).
 
 **What the stores ask for:**
 
 - A privacy policy at a public address. It should say that entries are kept in your database, that accounts are made by an admin, and that questions go to Groq only for people who have switched AI on.
 - How someone gets their account deleted. In MoneyManager an admin does that, so give an address to write to.
 - An account for the reviewer, because nobody can sign up in the app. Make a new member for it, never your own.
-- Android asks for no more than internet, whether there is a connection, vibration and notifications. Backup of the app's data to Google is off, because it holds money records.
+- Android asks for no more than internet, whether there is a connection, vibration, notifications, and fingerprint or face for the app lock. What packages would like on top of that, such as looking at photos, is blocked in `app.json`. Backup of the app's data to Google is off, because it holds money records.
+
+### Small fixes
+
+A corrected word or a repaired mistake reaches the phones without a new app. Everything in our own code and pictures can be sent this way. **New permissions, packages with native code and a new version of Expo cannot.** `node ops/phones.js native` knows the difference and stops what would crash.
+
+1. **Merge the change** like any other, and wait until `all good` is green in `main`.
+2. **Send it to your own phone:** GitHub → **Actions → Phones → Run workflow**, choose **1. Send a fix to my phone**, and say in one sentence what is new. GitHub asks for your click before it uses the key.
+3. **On your phone,** close the app and open it twice. The first time it loads the fix, the second time it uses it. **Profile → This app** says when the running fix was made.
+4. **When it works, send it to everybody:** the same page, **2. Send that fix to everybody**. They get exactly the files that you tried. Each phone uses them from the second start on, and nobody has to do anything.
+
+Your phone gets fixes first once you switch on **Profile → This app → Get fixes first**. Only the super admin sees that.
+
+- **Something is wrong with it?** Choose **Take the last fix back from everybody**. The phones go back to the fix before it, or to the app as it was installed. That also works while checks are red. Used twice, it goes back twice.
+- **An app that no longer starts** goes back by itself to the last version that did, as long as it breaks right at the start. Do not rely on it, and try every fix on your own phone.
+- **"The native part is not the one of version … any more":** people need a new app. Raise `version` in `Frontend-Mobile/app.json`, run `node ops/phones.js native --write`, merge, and choose **Build a new app**. Then [tell people about it](#a-new-version-of-the-app).
+- **What Expo learns:** that some phone asked for fixes, with its internet address, the version of the app and a random number. Never who it is, and nothing about money.
 
 ### A new version of the app
 
@@ -166,6 +177,7 @@ GitHub tests every change by itself, and Render only takes what passed. The file
 | `workflows/checks.yml` | Every pull request, and `main` | Everything that has to work |
 | `workflows/security.yml` | The same, and every Monday | Mistakes, secrets, packages |
 | `workflows/live.yml` | Every day at 9:20, and by hand | Asks the real server the questions of `ops/live.js` |
+| `workflows/phones.yml` | Only by hand | Sends [small fixes](#small-fixes) to the phones, takes them back, and builds a new app |
 | `dependabot.yml` | Every week | Offers new versions of packages as pull requests |
 
 - **A check is red, and the change cannot be the reason?** Open it and choose **Re-run failed jobs**. Pictures of a failed step in Chrome are under **Artifacts** of that run. After a repeated run in `main`, Render may need a click on **Manual Deploy**.
@@ -186,6 +198,12 @@ Once, in this order:
    - Require status checks to pass, and add the check `all good`
 3. **GitHub** → **Settings → Actions → General**: let runs from **all outside collaborators** wait for your approval, and give workflows **read** permission only.
 4. **GitHub** → **Settings → Advanced Security**: switch on Dependabot alerts, secret scanning and push protection. Leave **Dependabot security updates off:** for the packages of the phone app it finds nothing that fits, fails each time, and then Render deploys nothing. Leave the *default setup* of CodeQL off, because `security.yml` does that already.
+5. **Expo** → [your settings](https://expo.dev/settings#two-factor-auth): switch on **two-step sign-in**, and keep the recovery codes in your password manager. Whoever gets into this account can put code on everyone's phone.
+6. **Expo** → [Access tokens](https://expo.dev/settings/access-tokens) → **Create token.** Switch on **Limit access**, choose **Only selected accounts**, your own account and the role **Developer**. Copy the token, it is shown only once.
+7. **GitHub** → **Settings → Environments → New environment**, with the name `phones`:
+   - **Required reviewers:** yourself. Leave **Prevent self-review** off.
+   - **Deployment branches and tags:** **Selected branches and tags**, with a rule for `main`.
+   - **Environment secrets:** add `EXPO_TOKEN` with the token from Expo. Never add it under *Repository secrets*, because every workflow could read it there.
 
 ## Commands for the real server
 

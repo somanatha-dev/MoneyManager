@@ -96,7 +96,7 @@ Read the folder guides for details: [Backend/README.md](Backend/README.md), [Fro
 | Profile page | `Frontend/src/features/profile/Profile.jsx`, `Frontend-Mobile/src/features/profile/Profile.tsx` | Cards: contact, People (admins only), Your setup, Signing in |
 | Sheets | `Frontend/src/app/dialogs.jsx`, `Frontend-Mobile/src/shell/sheetList.tsx` + `state/sheets.ts` | Every dialog is registered there |
 | Crashes | `Frontend/src/app/Trouble.jsx`, `Frontend-Mobile/src/shell/Crash.tsx` | Show a friendly page. Nobody is told yet |
-| Server address | `Frontend-Mobile/eas.json`, `app.config.js`, `src/lib/api.ts` | A release knows only Render. Local use never reaches Render |
+| Server address | `Frontend-Mobile/src/lib/address.json`, `src/lib/server.ts` | A release knows only the real server. Local use never reaches Render |
 | Tests at v1 | | Backend 154, website 56 + 142 in Chrome, phone 196 on each platform |
 
 ---
@@ -124,7 +124,7 @@ Read the folder guides for details: [Backend/README.md](Backend/README.md), [Fro
 | **v1 phones cannot enter a sign-in code** | Their sign-in expects a key at once | Release the v2 app first, switch codes on later. See F9 |
 | **Confirming a password signs in again** | `withPassword` → `account.signIn` makes a new session to prove who you are | With F9 this would ask for a code each time. F9 adds a request of its own for it |
 | **Render blocks email ports** | SMTP on 25, 465 and 587 does not work on the free plan, it just times out | Send email over https. See F3 |
-| **`eas.json` settings are for builds only** | An update published without the server address would break every phone | Give the address to `eas update` as well and check it. See F10 |
+| **`eas.json` settings are for builds only** | An update published without the server address would break every phone | Solved in F10: the address is part of the code. Never put anything into `env` of `eas.json` that the app needs |
 | **The laptop used the live database** | `Backend/.env` points at Atlas, so local tests wrote real records | F2 is the first thing to do |
 | **`npm audit fix --force`** in `Frontend-Mobile` | Installs a much older Expo | Never run it |
 | **Phone tests are slow** | Four minutes for each platform, longer when the computer is busy | Run iPhone and Android side by side with `--selectProjects` and `--maxWorkers=4`, in the background, and nothing else with them |
@@ -293,7 +293,7 @@ What turned out different from the first plan:
 - **`ops/live.js`** asks them. After a merge, `node ops/live.js` says whether the new version has arrived. For that, `/health/live` now has the `version`, which is the commit that Render built.
 - **The audit of packages does not run in `main`.** A hole that somebody finds today must not keep an urgent repair from being deployed.
 - **Expo's packages are not offered by Dependabot,** because only `npx expo install --fix` knows which versions fit together. **Its security updates are switched off:** for Expo they failed each time, and one red check of any kind keeps Render from deploying. The alerts stay on.
-- **Workflows for phones come with F10:** `app-update.yml` and `app-build.yml` need `EXPO_TOKEN`, so there is no secret on GitHub yet. That one belongs in a GitHub **environment** called `phones` that needs your click before it is used. Whoever has this token can put code on everyone's phone.
+- **The workflow for phones came with F10:** `phones.yml` needs `EXPO_TOKEN`. That one belongs in a GitHub **environment** called `phones` that needs your click before it is used. Whoever has this token can put code on everyone's phone.
 - **No path filters.** The machines are free for a public repository, and a check that is skipped by mistake is worse than four minutes.
 - **Vercel is still connected** to the repository from earlier and builds a copy of the website on every push. Render waits for its check too, so it should be disconnected if nobody uses it.
 - **An old `Backend/.env`** is in the very first commit, with one value called `JWT_TOKEN`. MoneyManager never used it. `.gitleaksignore` names it, so that only new findings raise an alarm.
@@ -407,26 +407,32 @@ What turned out different from the first plan:
 
 **What can be sent this way:** everything in our own code and pictures. **Not:** new permissions, new native packages, a new Expo version. Those need an APK.
 
-**Design**
+**How it was built.** [DEPLOY.md](DEPLOY.md#small-fixes) has the steps, for sending, taking back, and the settings.
 
-- `expo-updates` with two channels: `preview` and `production`, the same names as the build profiles.
-- `runtimeVersion: { "policy": "appVersion" }`, which Expo recommends. An update only reaches apps with the same `version`. **So `version` in `app.json` must go up with every native change.** A check in `ci.yml` compares Expo's fingerprint with the last build and fails if the native part changed but `version` did not.
-- The app starts at once with what it has and loads the update for the next start (`fallbackToCacheTimeout: 0`). It never restarts under someone's hands.
-- Publish to 10 % of phones first, then to all. Expo can take an update back (`eas update:rollback`).
+- `expo-updates`, with `runtimeVersion: { "policy": "appVersion" }`. A fix only reaches apps with the same `version`.
+- The app starts at once with what it has and loads a fix for the next start. It never restarts under someone's hands. An app that stays open looks once an hour (`src/state/fixes.ts`).
+- **`.github/workflows/phones.yml`** does everything, with one choice for each step, and `ops/phones.js` behind it. It runs only from `main`, only after `all good`, and only after your click.
+- **`Frontend-Mobile/native.json`** remembers Expo's fingerprint of the native part for each version. `node ops/phones.js native` compares it in every check, and once more before anything is sent. It gives the same result on Windows and on GitHub.
+- **Profile → This app** shows the version, the build and the fix that is running. `X-App` tells it to the server too.
 
-**The trap:** `env` in `eas.json` counts for builds only. `eas update` takes its settings from an environment in the Expo account instead, and `--environment` is required with this Expo version. An update without `EXPO_PUBLIC_API_URL` has no server address, and every phone says "This version of the app was built without a server address". Three protections:
+**What turned out different from the first plan:**
 
-1. Store the address once in Expo's environments `preview` and `production` (`eas env:create`). `app-update.yml` always passes `--environment`. It has to be the same address as in `eas.json`.
-2. `app.config.js` checks the address for updates too, not only when `EAS_BUILD` is set.
-3. A step after `eas update` searches the exported files for the address, and stops if it is missing.
+- **One app, not two.** With a `preview` and a `production` APK, the super admin would have used another app than everybody else. Expo can now change the channel inside the app. So everyone has the same APK, and **Get fixes first** in Profile, for the super admin only, listens to `preview`.
+- **Everybody gets exactly what was tried.** The second step sends the same files again instead of making them once more.
+- **The trap with the missing address is gone.** The address was a setting that `eas update` does not read from `eas.json`. Now it is part of the code, in `src/lib/address.json`. No settings at Expo are needed, and `app.config.js` is gone. The finished files are still searched for the address, and **before** they are sent, not after.
+- **Only our own app knows the address,** recognised by its name on Android. Before, an app without a setting would have asked nobody. Now it would have been the real server, so Expo Go must not count as finished.
+- **No percentages.** 10 % of three people is nobody. `eas update --rollout-percentage` is there when there are many more.
+- **"Take back" goes one step further back each time.** Expo's own command would swap the last two, so the second click would bring the mistake back.
+- **`expo-screen-capture` wanted to look at photos.** `blockedPermissions` in `app.json` stops that, and a test watches it.
+- **The token at Expo is limited** to this account and the role Developer. It is only in the GitHub environment `phones`, and it is not there yet while packages are installed.
 
-**Security:** signing updates is only in Expo's paid plans. So the Expo account and its token are what protects every phone. Two-step sign-in for Expo is a must, and the token stays in the protected GitHub environment.
+**Security:** signing updates is only in Expo's paid plans. So the Expo account and its token are what protects every phone. Two-step sign-in for Expo is a must.
 
-**Free limit:** 1,000 people and 100 GB a month, as shown in your Expo account.
+**Free limit:** 1,000 people and 100 GB a month, as shown in your Expo account. A free account cannot be charged.
 
-**Steps:** `npx expo install expo-updates`, then `eas update:configure`, channels in `eas.json`, the three protections, build the APK, then publish a harmless change of one word and see it arrive.
+**The first v2 APK** is version 2.0.0 and has the native packages for all of v2: `expo-updates`, `expo-local-authentication`, `expo-screen-capture`, `expo-device`, `expo-application`. It only holds code for the processors of real phones (A6).
 
-**Done when** that word changed on your phone without installing anything, and taking it back worked too.
+**Done when** a word changed on your phone without installing anything, and taking it back worked too.
 
 ---
 
@@ -736,7 +742,7 @@ Things you did not ask for. In order of how much they help.
 - **The old address stays switched on.** Version 1 on phones only knows that one. `node ops/live.js` asks both, every day.
 - **Pages at the old address lead to the new one,** never requests to `/api/v1`. For now, not for good (302), so that it can be taken back.
 - **A second setting, `OLD_APP_URL`,** which the first plan did not have. The server only accepts changes from its own address. Somebody who has a page open during the move would get a 403 for the next save, and the apps throw away what is refused. A test in Chrome showed exactly that. Now such a page may save until it is loaded again.
-- The new address is in `Frontend-Mobile/eas.json`, `app.config.js` and `tests/server.test.ts`, so the first v2 APK has it. Expo's environments (F10) need it too.
+- The new address is in `Frontend-Mobile/src/lib/address.json` and `tests/server.test.ts`, so the first v2 APK has it.
 - Everyone signs in to the website once more, because cookies belong to an address. That is before F9, so nobody needs a code for it.
 - `mail` and `money` must stay two names. A name with a CNAME cannot have the other entries that email needs.
 
@@ -778,7 +784,7 @@ Things you did not ask for. In order of how much they help.
 
 1. A backup by hand, and check that it can be restored. See [ops/README.md](ops/README.md#every-day).
 2. Merge everything. Render deploys after the checks. All switches (`LOGIN_CODES`, `APP_MINIMUM_BUILD`) are still off. Then run `ops\Install-Backup.ps1` again, so that backups are checked with the new code.
-3. `version` 2.0.0 in `app.json`, build with the `preview` profile, and compare the signing certificate. It must be this one, or nobody can update:
+3. **Actions → Phones → Build a new app**, and compare the signing certificate. It must be this one, or nobody can update:
    `8cb5383395e1ff4934e9020655381da42d5a5fe0e40f71a50a65456c827f8974`
 4. Install it **over** version 1 on your phone. Entries, sign-in and waiting changes must still be there.
 5. Use it for a week, then send it to everyone.
@@ -789,7 +795,7 @@ Things you did not ask for. In order of how much they help.
 | What | How to go back |
 | --- | --- |
 | The server | Render → earlier deploy → Rollback. New fields are optional, so the old version still reads everything |
-| An update on phones | `eas update:rollback` |
+| A fix on the phones | GitHub → Actions → Phones → **Take the last fix back from everybody** |
 | Sign-in codes | `LOGIN_CODES=off` on Render |
 | Records | `ops/RESTORE.md` |
 
@@ -824,7 +830,9 @@ Things you did not ask for. In order of how much they help.
 - [x] Two mistakes of version 1 corrected before going on: the daily amount after a start, and long names. See part 8
 - [x] F7 built: the app says its version, `/app` answers, the card and the page work with pretend builds
 - [ ] F7 The page comes and goes on a real phone with the first v2 APK
-- [ ] F10 Updates without an APK, with all three protections
+- [x] F10 built: sending, taking back and all protections, tried with a pretend Expo
+- [ ] F10 Expo with two-step sign-in, and the environment `phones` on GitHub
+- [ ] F10 A word changed on a phone without installing anything, and taking it back worked
 - [ ] First v2 APK with all native packages, installed over v1
 
 **Phase 3: everyday safety**
