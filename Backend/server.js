@@ -9,6 +9,7 @@ const { createGroq } = require('./src/ai/groq')
 const { createMessages } = require('./src/services/messages')
 const { watch } = require('./src/services/email')
 const { readRelease } = require('./src/services/release')
+const { keepTelling } = require('./src/services/watch')
 require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true })
 function config() {
   const port = Number(process.env.PORT || 4080)
@@ -45,6 +46,7 @@ async function main() {
   Object.assign(settings, createMessages(process.env, { store }))
   const emails = settings.check && watch(settings.check)
   settings.email = emails ? emails.state : () => (settings.deliver ? 'ok' : 'off')
+  const stopTelling = keepTelling(store, settings)
   const { release, warning } = readRelease(process.env)
   settings.release = release
   // The only place that gives the assistant a way out. Starting the server sends nothing.
@@ -73,6 +75,7 @@ async function main() {
     setTimeout(() => process.exit(1), 10000).unref()
     server.close(async () => {
       stopCleaning()
+      stopTelling()
       emails?.stop()
       await store.db.close()
     })

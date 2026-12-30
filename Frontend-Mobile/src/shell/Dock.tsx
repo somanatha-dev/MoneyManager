@@ -9,6 +9,7 @@ import { BrandMark, Icon } from '@/components/Icon'
 import { Press } from '@/components/Press'
 import { Text } from '@/components/Text'
 import { initials } from '@/domain/people.js'
+import { showPage } from '@/lib/shown'
 import { useApp, type View as Page } from '@/state/app'
 import { spring } from '@/theme/motion'
 import { createStyles, useColors } from '@/theme/ThemeProvider'
@@ -32,7 +33,9 @@ function useTabs({ state, emitter, navigateToTab }: BottomTabBarProps) {
       press() {
         // Pressing the open tab goes back to its first page, or to the top of it.
         const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
-        if (!on && !event.defaultPrevented) navigateToTab(route.key)
+        if (on || event.defaultPrevented) return
+        showPage(route.name)
+        navigateToTab(route.key)
       },
     }
   })

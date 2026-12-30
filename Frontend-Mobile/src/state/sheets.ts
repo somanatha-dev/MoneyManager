@@ -1,5 +1,6 @@
 import { createContext, isValidElement, use, useState, type Dispatch, type SetStateAction } from 'react'
 import { Keyboard } from 'react-native'
+import { showSheet } from '@/lib/shown'
 import type { AssistantView } from '@/features/assistant/types'
 import type { Bill, BillItem, Category, Row } from '@/types'
 
@@ -77,7 +78,11 @@ export type SheetOptions = {
   personDetails: { id: string }
   personPassword: { id: string }
   priority: Dates & { level: number }
+  privacy: object
   reminder: object
+  /** One mistake in somebody's app, and the list of all of them. */
+  report: { id: string }
+  reports: object
   removePerson: { id: string }
   resume: { b: Bill }
   reveal: { next: AnySheet }
@@ -131,6 +136,7 @@ function sheetActions(setSheets: Dispatch<SetStateAction<OpenSheet[]>>) {
       const id = ++lastId
       // A keyboard that was up for a field below would lie over the new sheet.
       Keyboard.dismiss()
+      showSheet(sheet.kind)
       setSheets((list) => {
         const top = list.findLast((item) => !item.leaving)
         if (!instead && top && isSame(top.sheet, sheet)) return list

@@ -12,7 +12,8 @@
       "extends": "base",
       "distribution": "internal",
       "android": {
-        "buildType": "apk"
+        "buildType": "apk",
+        "buildArtifactPaths": ["android/app/build/generated/sourcemaps/react/release/*.map"]
       }
     },
     "store": {

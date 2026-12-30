@@ -497,65 +497,29 @@ What turned out different from the first plan:
 
 **Goal:** when the app breaks for somebody, you know who, where and what, without asking and without seeing their money.
 
-**What you will see:** **Profile → Reports**, a card next to **People** and only for the super admin.
+**How it was built** (`Frontend/src/domain/{report,reports,privacy}.js` with their copies, `Backend/src/services/{reports,watch,space,where}.js`, `ops/where.js`)
 
-```
-Reports                                    3 new
-────────────────────────────────────────────────
-●  Ravi Nair                       today, 21:14
-   Reports page stopped · Android 2.0.1 · 4 times
-●  Asha Rao                         yesterday
-   Could not save a backup · Website
-○  Server                            Monday
-   Could not complete a request · 2 times
-```
+- **Profile → Error reports,** a card next to **People** and only for the super admin: the last three, how many are new, and the rest behind **See all**. A report says who, when, how often, page, version, phone and mistake, and what the person wrote. Buttons: **Copy**, **Solved**, **Delete**.
+- **Where errors are caught.** Phone: `Crash.tsx`, the global handler, and promises nobody waited for. Website: `Trouble.jsx`, `error` and `unhandledrejection`. Server: `errors()` in `access.js`, for real mistakes (500) only.
+- **On a phone it is written down first** and sent when there is a connection, at the latest at the next start. One problem is told once for each start. Nobody sends the report of somebody else who used the same phone.
+- **The page after a crash asks** "What did you do just before?". That can be left out.
+- **Told without looking:** a number on the card, and at most one email a day, without names.
+- **A4, "Your privacy"** in both apps, with the switch of D8. The words are in one shared file.
+- **A5, the size of the database** at the end of the list. From 70 % on it warns on the card and by email once a week. [DEPLOY.md](DEPLOY.md#when-the-database-fills-up) says what to do then.
+- Requests: `POST /reports` (10 an hour, answers 202), `GET /admin/reports`, `GET`, `PATCH` and `DELETE /admin/reports/:id`.
 
-A tap opens the report: who, when, which version, phone and screen, what broke, how often, and what the person wrote. Buttons: **Solved** and **Delete**.
+**What the first plan had differently:**
 
-**Design**
+- **Words are not cleaned, they have to be on a list.** The plan wanted to take amounts, names and quotes out of a message. But our own errors name bills without quotes, such as "Choose the first due date for Rent", and nobody could find all of that. Now only about twenty known sentences of JavaScript, React and Expo are sent, with at most the name of a part of the program. Everything else becomes "Error", and the place says enough.
+- **It is called "Error reports",** because "Reports" is already the page with the figures.
+- **There is no kind `message`.** What somebody writes belongs to the crash they saw. Numbers are taken out of it, because rule 4 also counts for reports.
+- **The website needs no translation by hand.** The server has the maps of its own website and writes the real file and line into the report. Only a phone's report needs `ops/where.js`.
+- **A map of each build** is kept by Expo (`buildArtifactPaths` in `eas.json`), and one of each fix by GitHub for 90 days. That changed the native part of 2.0.0, which is not built yet, so its line in `native.json` was written again.
+- **"10-digit numbers with a space"** were not taken out of questions to the AI ("98765 43210"). Found here, and corrected for both.
 
-- New collection `reports`:
+**Tests:** many made-up messages with amounts, names, emails and notes, none of which may come through; a member and an admin get 403; the same crash twice is one report, also at the same time; a crash without a connection arrives later; the server's own mistakes appear; a website that is broken on purpose in Chrome. The translation of a real Android file gives the same lines as React Native's own tool.
 
-  | Field | Meaning |
-  | --- | --- |
-  | `user` | Whose app. The name is looked up when you read it |
-  | `source` | `phone`, `website` or `server` |
-  | `kind` | `crash`, `error` or `message` |
-  | `print` | A short hash of kind, place and version. The same problem is counted, not repeated |
-  | `count`, `first`, `last` | How often and when |
-  | `screen` | The name of the page or sheet, nothing it showed |
-  | `what` | The cleaned message |
-  | `place` | Up to 12 lines of the stack, only file and function names |
-  | `app`, `system`, `device` | Version, "Android 17", "Pixel 8" |
-  | `note` | What the person wrote, if they did. At most 500 characters |
-  | `state` | `new`, `seen`, `solved`. A solved one that comes back is `new` again |
-  | `expires` | Deleted by itself after 90 days |
-
-- **Cleaning, on the device and again on the server** (`Frontend/src/domain/report.js`, shared, so both do exactly the same):
-  - amounts and all numbers of three digits or more become `#`,
-  - emails, phone numbers and everything `redact` knows go,
-  - text in quotes goes, except names of properties in known messages such as `Cannot read properties of undefined (reading 'rows')`,
-  - nothing from the ledger, the screen or what was typed is ever added.
-- **Where errors are caught**
-  - Phone: `shell/Crash.tsx`, the global handler, and promises nobody waited for. A crash is written to the phone first and sent at the next start, because a crashed app cannot send anything.
-  - Website: `Trouble.jsx`, `window.onerror`, `unhandledrejection`.
-  - Server: `errors()` in `access.js`, for real mistakes (500) only. Reuse `placeOf`. Writing the report must never make the error worse, so failures are ignored.
-- **Requests**
-  - `POST /reports`: signed in, 10 an hour for each person, 4 kB at most. Answers 202 at once.
-  - `GET /admin/reports`, `GET /admin/reports/:id`, `PATCH /admin/reports/:id`, `DELETE /admin/reports/:id`: super admin only, with a new action `reports` in `reserved` of `people.js`.
-- **The crash page** gets "Tell us what you did", which is optional. It says that the report goes to the person who runs MoneyManager, with your name, and never with your money.
-- **Told without looking:** a number on the card, and one email a day at most when something new came in, if the email budget has room.
-- The switch of D8: **Profile → Signing in → Error reports**.
-
-**What can go wrong**
-
-- An endless loop: the report itself breaks and makes a report. Allow one report per problem and start, and catch everything inside.
-- The stack of a finished phone app has short names without meaning. Keep the source maps of each build and update as files in GitHub Actions, and add `npm run where <report>` to translate.
-- Someone writes private things into the note. Say that only you read it, and it goes after 90 days.
-
-**Tests:** cleaning with amounts, names, emails and notes in messages (many made-up ones, as in `negative.test.js`); a member and an admin get 403; the same crash twice is one report; a crash without a connection arrives later; the server's own errors appear.
-
-**Done when** a crash made on purpose on your phone shows up in your Reports with name and place, and nothing in it says anything about money.
+**Done when** a crash made on purpose on your phone shows up in your reports with name and place, and nothing in it says anything about money. That needs the finished 2.0.0, because Expo Go shows its own red page first.
 
 ---
 
@@ -828,7 +792,7 @@ Things you did not ask for. In order of how much they help.
 - [x] F5 App lock built, with a password of its own and the finger
 - [ ] F5 Used on a real phone with Expo Go: finger, wrong finger, password, sharing a backup
 - [x] F6 Your devices, on the website and in the phone app
-- [ ] F8 Reports, with A4 (privacy page) and A5 (database size)
+- [x] F8 Error reports, with A4 (privacy page) and A5 (database size)
 
 **Phase 4: sign-in codes**
 - [ ] F9 built, recovery codes printed
@@ -841,6 +805,7 @@ Things you did not ask for. In order of how much they help.
 **Phase 6: release**
 - [ ] The one new app is built, has the right certificate, and was installed over version 1
 - [ ] F10 A word changed on a phone without installing anything, and taking it back worked
+- [ ] F8 A crash on purpose on a real phone arrives, and `ops/where.js` finds its line with the map from expo.dev
 - [ ] F7 The page "too old" comes and goes on a real phone
 - [ ] 2.0.0 with everyone, guides updated, this file marked as done
 

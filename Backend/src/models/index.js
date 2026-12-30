@@ -6,6 +6,7 @@ module.exports = {
   tokens: require('./Token'),
   codes: require('./Code'),
   audit: require('./AuditEvent'),
+  reports: require('./Report'),
   locks: require('./Lock'),
   ledgers: require('./Ledger'),
   entries: require('./Entry'),

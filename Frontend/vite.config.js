@@ -7,6 +7,8 @@ const backend = 'http://127.0.0.1:4080'
 export default defineConfig({
   plugins: [react(), tailwindcss()],
   build: {
+    // For the server only, see Backend/src/services/where.js. Browsers are not told about them.
+    sourcemap: 'hidden',
     rolldownOptions: {
       output: {
         // React changes far less often than the app. In a file of its own, browsers keep it when a new version comes out.

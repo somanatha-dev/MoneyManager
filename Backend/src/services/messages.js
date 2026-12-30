@@ -24,6 +24,18 @@ Afterwards a code can go here if you ever forget your password.
 If you did not ask for this, you can ignore this email. Nothing happens then.
 `
 
+/** Only that there is something to read, never about whom. Emails pass through other companies. */
+const noticeEmail = ({ fresh, full }, origin) =>
+  [
+    fresh &&
+      `Something went wrong in MoneyManager. ${fresh === 1 ? 'There is a new report' : `There are ${fresh} new reports`} for you.`,
+    full &&
+      `The free database is ${full} % full. When it is full, nobody can save anything any more. DEPLOY.md says what to do, under "When the database fills up".`,
+    `Open ${origin}/#Profile and look under Error reports.`,
+  ]
+    .filter(Boolean)
+    .join('\n\n') + '\n'
+
 /** https://docs.fast2sms.com, "Quick SMS". It is paid in advance, so it can never cost more than what was loaded. */
 async function fast2sms(key, transport, to, code) {
   const query = new URLSearchParams({ route: 'q', message: codeText(code), numbers: to })
@@ -59,6 +71,11 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
     email &&
     ((to, link) =>
       email({ kind: 'link', to, subject: 'Confirm your email for MoneyManager', text: linkEmail(link) }))
+  /** For the super admin only, see services/watch.js. */
+  const notify =
+    email &&
+    ((to, news, origin) =>
+      email({ kind: 'notice', to, subject: 'MoneyManager needs a look', text: noticeEmail(news, origin) }))
   let codes
   // Email is free, so it comes first. Text messages cost money and are only used without it.
   if (email)
@@ -80,6 +97,6 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
       how: 'shown in this window, only for trying it out',
       send: async (to, code) => print(`Code for the number ending in ${showMobile(to).slice(-4)}: ${code}`),
     }
-  return { deliver, codes, check, warning: [mailWarning, smsWarning].filter(Boolean).join(' ') }
+  return { deliver, notify, codes, check, warning: [mailWarning, smsWarning].filter(Boolean).join(' ') }
 }
 module.exports = { createMessages }

@@ -23,7 +23,7 @@ const needsAmounts: SheetKind[] = ['salary', 'budget', 'opening', 'setup', 'paym
 // These work before an account has a ledger. Everything else first asks for the starting numbers.
 const needsNothing: SheetKind[] = [
   ...(['begin', 'backup', 'choice', 'confirm', 'confirmEmail', 'custom', 'devices', 'invite', 'lock'] as const),
-  ...(['me', 'password', 'reveal', 'signOut'] as const),
+  ...(['me', 'password', 'privacy', 'report', 'reports', 'reveal', 'signOut'] as const),
   ...(['history', 'person', 'personDetails', 'personPassword', 'removePerson'] as const),
 ]
 const notSaved = 'Could not save. What you typed is still here. Free up some space on your phone, then try again.'

@@ -4,23 +4,9 @@ import { useTask } from '../../app/hooks.js'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { aboutDevice, deviceIcon, deviceName } from '../../domain/devices.js'
+import { Sure } from './Sure.jsx'
 
-/** Asks once more, because the other device has to sign in again. */
-function Sure({ text, busy, no, yes }) {
-  return (
-    <div className="device-sure" role="group" aria-label={text}>
-      <p>{text}</p>
-      <div className="buttons">
-        <button type="button" className="btn small" onClick={no}>
-          Keep it
-        </button>
-        <button type="button" className="btn small danger" disabled={busy} onClick={yes}>
-          {busy ? 'Signing out' : 'Yes, sign out'}
-        </button>
-      </div>
-    </div>
-  )
-}
+const words = ['Yes, sign out', 'Signing out']
 
 /** Where somebody is signed in, with a way to sign out a lost phone. */
 export function Devices() {
@@ -94,7 +80,7 @@ export function Devices() {
               {asked === device.id && (
                 <Sure
                   text={`Sign out ${deviceName(device)}? It needs your password to come back.`}
-                  {...{ busy, no: () => ask(''), yes: () => signOut(device) }}
+                  {...{ words, busy, no: () => ask(''), yes: () => signOut(device) }}
                 />
               )}
             </div>
@@ -106,7 +92,7 @@ export function Devices() {
         (asked === 'all' ? (
           <Sure
             text={`Sign out all ${others.length} others? Each needs your password to come back.`}
-            {...{ busy, no: () => ask(''), yes: signOutOthers }}
+            {...{ words, busy, no: () => ask(''), yes: signOutOthers }}
           />
         ) : (
           <button type="button" className="btn" onClick={() => ask('all')}>

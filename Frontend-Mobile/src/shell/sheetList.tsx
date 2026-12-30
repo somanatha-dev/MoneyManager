@@ -19,11 +19,13 @@ import { ConfirmMe } from '@/features/profile/ConfirmMe'
 import { CreateAccount } from '@/features/profile/CreateAccount'
 import { Devices } from '@/features/profile/Devices'
 import { EditMe } from '@/features/profile/EditMe'
+import { ErrorReport, ErrorReports } from '@/features/profile/ErrorReports'
 import { History } from '@/features/profile/History'
 import { PasswordForm } from '@/features/profile/PasswordForm'
 import { PersonDetails } from '@/features/profile/PersonDetails'
 import { PersonPassword } from '@/features/profile/PersonPassword'
 import { PersonSheet } from '@/features/profile/PersonSheet'
+import { Privacy } from '@/features/profile/Privacy'
 import { RemovePerson } from '@/features/profile/RemovePerson'
 import { SignOut } from '@/features/profile/SignOut'
 import { AllowanceDetail, CashDetail, DayList, DebtDetail, EntryList, PriorityDetail } from '@/features/reports/details'
@@ -74,8 +76,11 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   personDetails: (options) => <PersonDetails {...options} />,
   personPassword: (options) => <PersonPassword {...options} />,
   priority: (options) => <PriorityDetail {...options} />,
+  privacy: () => <Privacy />,
   reminder: () => <Reminder />,
   removePerson: (options) => <RemovePerson {...options} />,
+  report: ({ id }) => <ErrorReport id={id} />,
+  reports: () => <ErrorReports />,
   resume: (sheet) => <BillSheet sheet={sheet} />,
   reveal: (options) => <ShowAmounts {...options} />,
   review: (options) => <Review {...options} />,

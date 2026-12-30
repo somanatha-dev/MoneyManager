@@ -7,6 +7,7 @@ const { z, strict } = require('../services/validation')
 const { rules, startLedger } = require('../services/money')
 const { password } = require('../services/identity')
 const { bodies: people } = require('../services/people')
+const { bodies: reports } = require('../services/reports')
 const { bodies: assistant } = require('../controllers/assistant')
 const { bodies: accounts } = require('./accounts')
 const { answers, plain, schemas } = require('./answers')
@@ -29,6 +30,8 @@ const bodies = {
   'put /admin/people/:id/access': people.access,
   'put /admin/people/:id/password': people.password,
   'put /admin/people/:id/role': people.role,
+  'post /reports': reports.report,
+  'patch /admin/reports/:id': reports.change,
   'post /ledger': startLedger.input,
   ...Object.fromEntries(Object.entries(rules).map(([route, rule]) => [route, rule.input])),
   'patch /assistant/settings': assistant.settings,
@@ -54,6 +57,7 @@ const statuses = {
   'post /auth/sessions': 201,
   'post /auth/recovery': 202,
   'post /admin/people': 201,
+  'post /reports': 202,
   'post /ledger': 201,
   'post /imports/:importId/commit': 201,
 }
@@ -64,7 +68,7 @@ const isFree = (method, path) =>
 /** What changes a ledger needs its revision and a key. The rest of the assistant does not. */
 const isSave = (method, path) =>
   method !== 'get' &&
-  !/^\/(me|admin|auth)\b/.test(path) &&
+  !/^\/(me|admin|auth|reports)\b/.test(path) &&
   path !== '/imports/validate' &&
   (!path.startsWith('/assistant') || path.endsWith('/confirm'))
 

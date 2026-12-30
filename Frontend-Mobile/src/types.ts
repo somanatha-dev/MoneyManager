@@ -172,6 +172,8 @@ export type Preferences = {
   dayFirst: boolean
   showDay: boolean
   showInsights: boolean
+  /** Whether error reports may be sent. They are, until somebody switches them off. */
+  reports?: boolean
   /** Nightly notifications from this phone. */
   notify?: boolean
   version?: number

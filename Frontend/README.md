@@ -47,6 +47,8 @@ The browser never stores the ledger itself. It only remembers the theme, hidden 
 
 **Profile → Backup** saves or restores a file, and can erase everything to start again. **Undo** in the message afterwards takes either back. Entries that were kept in the browser before there were accounts can be brought in there too.
 
+**When a page breaks,** "Something went wrong" takes its place and asks what somebody did just before. A report goes to the super admin, see [Error reports](../Backend/README.md#error-reports). `src/domain/report.js` makes it, and `src/domain/reports.js` has the words for reading it. Both apps share them.
+
 ## What somebody can spend a day
 
 `src/domain/allowance.js` works out the figure on Home, for the website, the phone app and the assistant. It is the smaller of two amounts, so it is right from any day and with any amount of money:

@@ -5,6 +5,7 @@ import { useAssist } from '@/features/assistant/useAssist'
 import { useAssistant } from '@/features/assistant/useAssistant.js'
 import { Opening } from '@/features/profile/Opening'
 import { goAsk } from '@/lib/navigate'
+import { showPage, showSheet } from '@/lib/shown'
 import { Shell } from '@/shell/Shell'
 import { UpdateNeeded } from '@/shell/UpdateNeeded'
 import { account, assistantHttp } from './account'
@@ -29,7 +30,13 @@ export function SavedApp({ children }: { children: ReactNode }) {
   const isReady = !stack.sheets.length && !online.waiting.length
   if (closed ? !needed : needed && isReady) setClosed(!closed)
   // The nightly review never opens over a chat.
-  const paused = (useSegments()[0] as string) === 'ask'
+  const segments = useSegments() as string[]
+  const paused = segments[0] === 'ask'
+  // Also after going back, or after a tab at the bottom.
+  const route = segments.at(-1)
+  useEffect(() => showPage(route?.startsWith('(') ? 'index' : route), [route])
+  const top = stack.sheets.findLast((item) => !item.leaving)?.sheet.kind
+  useEffect(() => showSheet(top), [top])
   const ledger = useSavedLedger(stack, setToast, { online, error, setError, paused })
   const { loaded, offline } = online
   // Someone who still has to choose a password is not in yet.

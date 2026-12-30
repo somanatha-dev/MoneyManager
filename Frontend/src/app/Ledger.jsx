@@ -44,6 +44,7 @@ const protectedDialogs = ['salary', 'budget', 'opening', 'setup', 'payment', 'ed
 const needsNothing = [
   ...['begin', 'backup', 'confirm', 'confirmEmail', 'custom', 'devices', 'me', 'password', 'reveal'],
   ...['invite', 'person', 'personDetails', 'personPassword', 'removePerson', 'history'],
+  ...['privacy', 'reports', 'report'],
 ]
 const notSaved = 'Could not save. What you typed is still here. This browser’s storage is full or switched off.'
 /** The chat has an address of its own, with the id of the chat that is open: #Ask/65f0… */
@@ -191,7 +192,7 @@ export function Ledger() {
       (kind === 'entry' && (options.id || options.type === 'salary')) ||
       // Names of chats, goals and prepared changes all repeat amounts.
       (kind === 'assist' && options.view !== 'settings')
-    history.pushState({ page, depth: stack.length + 1 }, '')
+    history.pushState({ page, depth: stack.length + 1, sheet: kind }, '')
     setStack((items) => [...items, prefs.hidden && reveals ? { kind: 'reveal', next: dialog } : dialog])
   }
 

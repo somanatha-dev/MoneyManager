@@ -291,10 +291,10 @@ export function RowItem({
   )
 }
 
-export function Tag({ children, tone, icon }: { children: string; tone?: 'good' | 'accent'; icon?: string }) {
+export function Tag({ children, tone, icon }: { children: string; tone?: 'good' | 'accent' | 'warn'; icon?: string }) {
   const c = useColors()
-  const [background, ink] =
-    tone === 'good' ? [c.goodSoft, c.good] : tone === 'accent' ? [c.accentSoft, c.accentText] : [c.raised, c.muted]
+  const tones = { good: [c.goodSoft, c.good], accent: [c.accentSoft, c.accentText], warn: [c.warnSoft, c.warn] }
+  const [background, ink] = tone ? tones[tone] : [c.raised, c.muted]
   return (
     <View style={[shapes.tag, { backgroundColor: background }]}>
       {icon && <Icon name={icon} size={15} weight={2} color={ink} />}

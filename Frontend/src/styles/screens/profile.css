@@ -344,20 +344,156 @@
   }
 }
 
-/* The question below a device, before it is signed out */
-.device-sure {
+/* One more question, before something cannot be taken back */
+.sure {
   margin: 2px 0 10px;
   padding: 14px 16px;
   border-radius: 20px;
   background: var(--raised);
 }
-.device-sure .buttons {
+.sure .buttons {
   margin-top: 12px;
 }
-.device-sure .btn:not(.danger) {
+.sure .btn:not(.danger) {
   background: var(--card);
 }
 .text-link {
   color: var(--accent-text);
   font-weight: 600;
+}
+
+/* Error reports, for the super admin */
+.profile-reports .tag {
+  margin-left: auto;
+}
+.row-text small b {
+  color: var(--warn);
+  font-weight: 600;
+}
+.space {
+  display: grid;
+  gap: 8px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--raised);
+  font-size: 15px;
+}
+.profile-reports .space {
+  margin-top: 12px;
+}
+.space p:first-child {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  justify-content: space-between;
+}
+.space.tight {
+  background: var(--warn-soft);
+}
+.space-bar {
+  overflow: hidden;
+  height: 8px;
+  border-radius: 4px;
+  background: var(--raised-2);
+}
+.space-bar i {
+  display: block;
+  height: 100%;
+  border-radius: 4px;
+  background: var(--accent);
+}
+.space.tight i {
+  background: var(--warn);
+}
+.report-note {
+  margin: 0;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--raised);
+  overflow-wrap: anywhere;
+}
+.report-note p {
+  white-space: pre-line;
+}
+.report-note footer {
+  margin-top: 6px;
+  color: var(--muted);
+  font-size: 14px;
+}
+.facts {
+  margin: 0;
+}
+.facts div {
+  display: flex;
+  gap: 16px;
+  padding: 9px 0;
+}
+.facts div + div {
+  border-top: 1px solid var(--line);
+}
+.facts dt {
+  flex: none;
+  width: 92px;
+  color: var(--muted);
+}
+.facts dd {
+  flex: 1;
+  min-width: 0;
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+.steps summary {
+  min-height: 44px;
+  align-content: center;
+  color: var(--accent-text);
+  font-weight: 600;
+  cursor: pointer;
+}
+.steps ol {
+  margin: 4px 0 0;
+  padding: 12px 16px 12px 34px;
+  border-radius: 20px;
+  background: var(--raised);
+  font:
+    13px/1.6 ui-monospace,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+}
+
+/* Your privacy */
+.promise {
+  display: flex;
+  gap: 14px;
+}
+.promise p {
+  margin-top: 4px;
+  color: var(--muted);
+}
+
+/* What somebody can say about a crash */
+.trouble form {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+  max-width: 340px;
+  margin-top: 26px;
+  text-align: left;
+}
+.trouble textarea {
+  width: 100%;
+  padding: 12px 14px;
+  border: 0;
+  border-radius: 18px;
+  background: var(--hero-chip);
+  color: var(--hero-ink);
+  resize: vertical;
+}
+.trouble form .btn {
+  margin-top: 0;
+  background: var(--hero-chip);
+  color: var(--hero-ink);
+}
+.trouble small {
+  color: var(--hero-muted);
 }

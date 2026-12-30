@@ -1,6 +1,6 @@
 # Backups
 
-This folder also has two programs that have their own places in [DEPLOY.md](../DEPLOY.md): `live.js` asks the real server whether it is well, and `phones.js` sends [small fixes](../DEPLOY.md#small-fixes) to the phones.
+This folder also has three programs that have their own places in [DEPLOY.md](../DEPLOY.md): `where.js` finds the line of code behind [a phone's error report](../DEPLOY.md#error-reports), `live.js` asks the real server whether it is well, and `phones.js` sends [small fixes](../DEPLOY.md#small-fixes) to the phones.
 
 Once a day this computer copies the whole database of the real server, encrypts it, opens it again to check it, and puts a second copy into a cloud folder. On a bad day, go straight to [RESTORE.md](RESTORE.md).
 

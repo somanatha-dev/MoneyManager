@@ -1,5 +1,7 @@
 // Who is signed in, and their ledger. Everything comes from the server. This browser never stores the ledger itself.
 import { createAccount, httpFor } from '../domain/account.js'
+import { createReporter } from '../domain/report.js'
+import { createReports } from '../domain/reports.js'
 import { opening, readGuard, request } from './http.js'
 
 const prefix = 'moneymanager:'
@@ -27,6 +29,18 @@ const queue = {
 
 export const account = createAccount({ request, queue })
 export const assistantHttp = httpFor(account)
+export const reports = createReports(account)
+
+/** Tells the super admin what broke. The address has the page, and the open sheet is noted beside it. */
+export const reporter = createReporter({
+  account,
+  kept: queue,
+  about: () => ({
+    screen: [location.hash.slice(1).split('/')[0] || 'Home', history.state?.sheet].filter(Boolean).join(', '),
+  }),
+})
+window.addEventListener('error', ({ error }) => reporter.tell('error', error))
+window.addEventListener('unhandledrejection', ({ reason }) => reporter.tell('error', reason))
 
 /** Other tabs in this browser use the same sign-in. */
 const tabs = new BroadcastChannel('money-access')

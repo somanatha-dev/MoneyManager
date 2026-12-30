@@ -18,7 +18,8 @@ const signedOut = {
   problem: '',
 }
 const isKept = (value) => typeof value?.me?.id === 'string' && typeof value.revision === 'number'
-const isRefused = ({ status }) => status >= 400 && status < 500 && ![401, 408, 429].includes(status)
+/** The server has decided, so sending the same again would not help. */
+export const isRefused = ({ status }) => status >= 400 && status < 500 && ![401, 408, 429].includes(status)
 const problem = (message) => Object.assign(new Error(message), { status: 0, code: '' })
 
 /** A device that keeps nothing. */
