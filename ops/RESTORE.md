@@ -5,7 +5,7 @@ Print this page and keep it with the key. Take your time: a restore never writes
 ## What you need
 
 - **The key** of the backups, which begins with `AGE-SECRET-KEY-1`. It is in your password manager and on paper.
-- **A backup:** the newest `moneymanager-….archive.gz.age` in `C:\MoneyManagerBackups`, or in the folder `MoneyManagerBackups` at [onedrive.com](https://onedrive.com). If the newest one already has the damage in it, take an older one. Avoid those with `-problem` in the name if there is another.
+- **A backup:** the newest `moneymanager-….archive.gz.age` in `C:\MoneyManagerBackups`, or in the folder `MoneyManagerBackups` of your cloud, such as [drive.google.com](https://drive.google.com). If the newest one already has the damage in it, take an older one. Avoid those with `-problem` in the name if there is another.
 - **To sign in** to Atlas, Render and GitHub.
 - **A computer** with [Git](https://git-scm.com) and [Docker Desktop](https://www.docker.com/products/docker-desktop/).
 
@@ -47,18 +47,15 @@ Do this once after setting up, and every few months. It uses the database in Doc
    powershell -ExecutionPolicy Bypass -File ops\Restore.ps1
    ```
 
-2. It asks for the key, and then says which two commands start the server with these records. Open [127.0.0.1:4080](http://127.0.0.1:4080), sign in as yourself, and compare Home, Plan and Reports with the real app.
-3. Close that window. Then delete the records from this computer again:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File ops\Restore.ps1 -Forget
-   ```
+2. It asks for the key, restores the newest backup and opens it in the browser. Sign in as yourself, and compare Home, Plan and Reports with the real app.
+3. Press Enter in the window. That stops it and deletes the records from this computer again. If the window was closed too early, the same command with `-Forget` at the end does it.
 
 The records of the others are in there too. Only ever sign in with your own account.
 
 | Day | Which backup | How long | What it showed |
 | --- | --- | --- | --- |
 | 30 December 2026 | Made-up records of 3 people, 20,082 entries | 5 seconds | Every record, index and rule the same as before. Signing in worked |
+| 30 December 2026 | The first real one: 3 people, 1 ledger, 5 entries | A few seconds | Home, Plan and Reports the same as in the real app |
 | | | | |
 
 ## Without this project
@@ -77,7 +74,7 @@ Afterwards everyone should sign out and in again once, because this way does not
 These belong into your password manager and on paper, not only on this computer:
 
 - [ ] The key of the backups
-- [ ] The recovery codes of GitHub, Atlas, Render, Expo, Brevo, GoDaddy, healthchecks.io, cron-job.org and your mailbox
+- [ ] The recovery codes of GitHub, Atlas, Render, Expo, Brevo, GoDaddy, healthchecks.io, cron-job.org, the cloud with the backups and your mailbox
 - [ ] Which email address belongs to which of these accounts
-- [ ] A copy of the key that signs the Android app. In `Frontend-Mobile`, `npx.cmd eas-cli@latest credentials` can download it. Without it, nobody can ever update the app they have
+- [ ] A copy of the key that signs the Android app. Without it, nobody can ever update the app they have. In `Frontend-Mobile`, `npx.cmd eas-cli@latest credentials` downloads two files: `credentials.json` with the passwords, whose text belongs into the password manager, and the key itself (`.jks`), which belongs into the cloud folder. Then delete both from the project
 - [ ] This page, printed
