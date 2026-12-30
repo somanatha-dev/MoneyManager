@@ -9,10 +9,12 @@ import { Columns, Page, PageHead } from '@/components/Page'
 import { Text } from '@/components/Text'
 import { rankCategories } from '@/domain/categories.js'
 import { reminderCommand } from '@/domain/commands.js'
-import { effective, twelve } from '@/domain/model.js'
+import { clock, effective, label, twelve } from '@/domain/model.js'
 import { ordinal } from '@/domain/observe.js'
-import { accessText, initials, isAdmin, showMobile } from '@/domain/people.js'
+import { accessText, initials, isAdmin, isSuper, showMobile } from '@/domain/people.js'
+import { build, fix, version } from '@/lib/version'
 import { useApp } from '@/state/app'
+import { firstToTry } from '@/state/fixes'
 import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
@@ -257,6 +259,48 @@ function Account() {
   )
 }
 
+/** When a fix was made, in India's time like everything else. */
+function madeAt(date: Date) {
+  const [day, time] = clock(date.getTime()).split('T')
+  return `${label(day)}, ${twelve(time)}`
+}
+
+/** Which version is running. Whoever has a question about the app is asked for this first. */
+function ThisApp() {
+  const { accounts, setToast } = useApp()
+  const { on } = firstToTry
+  const latest = fix && `, fixed ${fix.made ? madeAt(fix.made) : fix.id}`
+  return (
+    <Card>
+      <Text kind="heading" accessibilityRole="header">
+        This app
+      </Text>
+      <RowItem
+        first
+        lead={<Tile icon="phone" />}
+        title={'Version ' + version}
+        text={build ? `Build ${build}${latest ?? ''}` : 'Only for trying things out'}
+      />
+      {isSuper(accounts.me) && on !== null && (
+        <RowItem
+          lead={<Tile icon="download" />}
+          title="Get fixes first"
+          text="Before everybody else. The app starts again"
+          end={
+            <Switch
+              on={on}
+              label="Get fixes first"
+              change={() =>
+                void firstToTry.set(!on).catch(() => setToast({ message: 'Could not change that now.', problem: true }))
+              }
+            />
+          }
+        />
+      )}
+    </Card>
+  )
+}
+
 export function Profile() {
   const { accounts } = useApp()
   const { columns, insets } = useLayout()
@@ -272,6 +316,7 @@ export function Profile() {
             isAdmin(accounts.me) && { key: 'people', side: 'right', node: <PeopleCard /> },
             { key: 'setup', side: 'right', node: <Setup /> },
             { key: 'account', side: 'right', node: <Account /> },
+            { key: 'app', side: 'right', node: <ThisApp /> },
           ]}
         />
       </View>

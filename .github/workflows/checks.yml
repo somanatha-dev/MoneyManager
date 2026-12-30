@@ -143,7 +143,7 @@ jobs:
           cache-dependency-path: Frontend-Mobile/package-lock.json
       - run: npm ci
       - if: matrix.part == 'types'
-        run: npm run typecheck && npm run lint
+        run: npm run typecheck && npm run lint && node ../ops/phones.js native
       - if: matrix.part != 'types'
         run: npx jest --selectProjects ${{ matrix.part }}
 

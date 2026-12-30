@@ -175,6 +175,9 @@ async function attempt(browser, server, name, theme, options) {
     await page.p.screenshot({ path: file }).catch(() => {})
     console.log('FAIL', theme.padEnd(5), name, '\n    ', error.message.split('\n').slice(0, 9).join('\n     '))
     console.log('     ', [...page.errors].join(' | ').slice(0, 300), file)
+    // GitHub shows this next to the failed check, also to somebody who may not read the whole log.
+    const words = error.message.slice(0, 700).replaceAll('%', '%25').replaceAll('\n', '%0A')
+    if (process.env.GITHUB_ACTIONS) console.log(`::error title=${name}, ${theme}::${words}`)
     return false
   } finally {
     await page.context.close()

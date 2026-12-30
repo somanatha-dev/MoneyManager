@@ -8,6 +8,12 @@ const { chromium } = createRequire(import.meta.url)(process.env.PLAYWRIGHT_PATH 
 /** How long a step may take. GitHub's machines are slower than most, so they get more. */
 const patience = 1000 * (process.env.MONEY_SECONDS || 12)
 
+/** GitHub shows this next to the failed check, also to somebody who may not read the whole log. All of it is made up. */
+export function report(title, text) {
+  if (process.env.GITHUB_ACTIONS)
+    console.log(`::error title=${title}::${text.replaceAll('%', '%25').replaceAll('\n', '%0A')}`)
+}
+
 /** With `--vite` the website comes from its source files, otherwise from the last build. */
 export async function openStage(options) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })

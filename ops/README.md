@@ -1,5 +1,7 @@
 # Backups
 
+This folder also has two programs that have their own places in [DEPLOY.md](../DEPLOY.md): `live.js` asks the real server whether it is well, and `phones.js` sends [small fixes](../DEPLOY.md#small-fixes) to the phones.
+
 Once a day this computer copies the whole database of the real server, encrypts it, opens it again to check it, and puts a second copy into a cloud folder. On a bad day, go straight to [RESTORE.md](RESTORE.md).
 
 **What it cannot do:** the computer has to be on. If it is off for a week, there is no backup for a week. It makes up for a missed one within an hour after it is switched on, and you get an email when none has worked for two days.

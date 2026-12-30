@@ -3,6 +3,7 @@ import { Linking, AppState as Phone } from 'react-native'
 import { request } from '@/lib/api'
 import { onConnected } from '@/lib/connection'
 import { build } from '@/lib/version'
+import { lookForFix } from './fixes'
 import { disk } from './store'
 
 /** What the server knows about new versions. See Backend/src/services/release.js. */
@@ -87,7 +88,11 @@ export const useRelease = () => useSyncExternalStore(releases.subscribe, release
 export function useReleaseCheck() {
   useEffect(() => {
     void ask()
-    const listener = Phone.addEventListener('change', (state) => state === 'active' && void ask())
+    const listener = Phone.addEventListener('change', (state) => {
+      if (state !== 'active') return
+      void ask()
+      void lookForFix()
+    })
     const stop = onConnected(() => void ask())
     return () => {
       listener.remove()

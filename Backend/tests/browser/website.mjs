@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { demoBills, sample } from '../../../Frontend/tests/fixtures/ledger.js'
 import { readFileSync } from 'node:fs'
-import { openStage } from './stage.mjs'
+import { openStage, report } from './stage.mjs'
 
 const { origin, email, errors, page, stored, tools, close } = await openStage()
 const p = await page()
@@ -206,6 +206,7 @@ try {
     e.message.slice(0, 280),
     (await p.locator('body').innerText()).replace(/#.*/g, '').slice(-260)
   )
+  report('Website', e.stack.slice(0, 700))
   process.exitCode = 1
 } finally {
   await close()
