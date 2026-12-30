@@ -24,7 +24,7 @@ It asks for a password, which does not show while you type. If there are admin a
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `npm.cmd run superadmin`    | Makes the super admin, or gives them a new password. See above                                                    |
 | `npm.cmd run db`            | Starts the database and the pretend inbox in Docker. `db:stop` stops them and keeps what is in them               |
-| `npm.cmd test`              | Tests the API and the database, on temporary collections in the database in Docker                                |
+| `npm.cmd test`              | Tests the API, the database and the rules for [backups](../ops/README.md), on temporary collections in Docker     |
 | `npm.cmd run e2e:dev`       | Uses the connected website in Chrome, from sign-in to sign-out                                                    |
 | `npm.cmd run e2e`           | The same on the built website. Run `npm run build` in Frontend first                                              |
 | `npm.cmd run e2e:assistant` | Uses the assistant in Chrome, with a stand-in for the AI                                                          |

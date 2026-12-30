@@ -20,6 +20,7 @@ build/
 # Local MongoDB Data & Dumps (if running a local DB inside the project)
 data/
 dump/
+*.age
 *.db
 *.sqlite
 

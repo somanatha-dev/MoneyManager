@@ -1,5 +1,6 @@
 const { keptFor } = require('../../../Frontend/src/domain/people.js')
 const { lists } = require('./shape')
+/** Every collection whose documents belong to a ledger. */
 const contents = [
   ...Object.values(lists).map((list) => list.name),
   ...['reviews', 'removals', 'conversations', 'turns', 'proposals', 'dismissals'],
@@ -62,4 +63,4 @@ function keepClean(s) {
   return () => clearInterval(timer)
 }
 
-module.exports = { clean, empty, eraseAccount, eraseAccounts, gone, keepClean }
+module.exports = { clean, contents, empty, eraseAccount, eraseAccounts, gone, keepClean }

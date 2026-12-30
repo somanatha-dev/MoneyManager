@@ -129,6 +129,8 @@ Read the folder guides for details: [Backend/README.md](Backend/README.md), [Fro
 | **`npm audit fix --force`** in `Frontend-Mobile` | Installs a much older Expo | Never run it |
 | **Phone tests are slow** | Four minutes for each platform, longer when the computer is busy | Run iPhone and Android side by side with `--selectProjects` and `--maxWorkers=4`, in the background, and nothing else with them |
 | **A busy computer breaks browser tests** | Chrome steps wait 8 seconds at most. On battery, during a Lenovo Vantage scan or with more than two files at once they fail without a reason | Plug the laptop in, look at the processor first, and run at most two files side by side |
+| **`mongorestore` can do nothing and say nothing** | With the name of a database in its address, it only takes what came from a database of that name. Otherwise it restores nothing and reports success | `withoutDatabase` in `ops/tools.js`, and always count what arrived |
+| **PowerShell changes what it passes on** | Windows PowerShell puts an invisible character in front of everything it pipes into another program, and damages files that way | Never pipe files or keys in PowerShell without cleaning them on the other side |
 | **Docker answers more slowly** | A request to a database in Docker takes 2 ms instead of 0.3 ms on Windows | Nothing. It only matters for how long tests take |
 | **Adding a permission or native package** | Needs a new APK, an update over the air is not enough | Put all native packages of v2 into the first v2 APK. See part 5 |
 
@@ -220,61 +222,43 @@ Each part has the same order: goal, design, steps, what can go wrong, tests, don
 
 **Goal:** if Atlas, the account or a mistake destroys everything, at most about a day is lost.
 
-**Be honest about what this can do:** the computer has to be switched on. If it is off for a week, there is no backup for a week. A missed backup is made up for as soon as it is on again, and an email says when none has worked for two days.
+**Be honest about what this can do:** the computer has to be switched on. If it is off for a week, there is no backup for a week. A missed backup is made up for within an hour after it is on again, and an email says when none has worked for two days.
 
-**Design**
+**How it was built.** [ops/README.md](ops/README.md) explains it, [ops/RESTORE.md](ops/RESTORE.md) is the page for a bad day.
 
 ```
-Windows Task Scheduler, every day at 21:00, or as soon as possible after
+Windows Task Scheduler, every hour from 21:00, and as soon as possible after
         │
-  ops/Run-Backup.ps1      starts Docker Desktop if needed, waits for it
+  Run-Backup.ps1          stops if there is one since 21:00, starts Docker Desktop if needed
         │
-  container "backup"      1. mongodump from Atlas (an account that can only read)
+  container, in memory    1. mongodump from Atlas (an account that can only read)
         │                 2. encrypt with age, before anything is written to disk
-        │                 3. restore it into an empty database in memory
+        │                 3. open that file again and restore it into an empty database in memory
         │                 4. check it with the app's own rules
-        │                 5. keep it, copy it to OneDrive, delete old ones
+        │                 5. keep it, delete old ones
         │
-  tell healthchecks.io "it worked"  →  no message for two days  →  email to you
+  copy it to OneDrive  →  tell healthchecks.io "it worked"  →  no message for two days  →  email to you
 ```
 
-- **Encrypted from the start.** The dump holds everyone's money, emails and password hashes. [age](https://github.com/FiloSottile/age) encrypts with a public key. The private key is not on this computer in normal use. **Print it or keep it in a password manager: without it, all backups are worthless.**
-- **A backup that was never restored is not a backup.** Every run restores into a container whose data lives in memory only (`tmpfs`) and disappears afterwards. `ops/check-backup.js` then:
-  - reads every active ledger and runs it through `validateLedger`,
-  - compares `ledgers.entries` and `ledgers.turnover` with the entries themselves,
-  - compares the number of people and ledgers with the last backup and warns if there are suddenly fewer.
-- **All at one moment.** The free Atlas plan has no `--oplog`, so a dump can catch a save halfway. The check above notices that. Then it dumps again, up to three times.
-- **What is kept:** 7 days, 4 weeks, 12 months.
-- **Names:** `moneymanager-2027-01-15T2100.archive.gz.age`. Never in the project folder, so it can never be committed. Default: `C:\MoneyManagerBackups` and a OneDrive folder.
+What turned out different from the first plan:
 
-**Files**
+- **One container instead of two.** The empty database runs inside it, so nothing else can reach it, and nothing readable is ever written to a disk.
+- **The encrypted file itself is checked.** Your private key is not on the computer, so the file is encrypted for a second key too. That one is made for each backup, only exists in memory and is lost afterwards.
+- **Every hour instead of once.** Windows does not repeat a task that failed. This way a backup that failed without the internet is made up for within an hour, and otherwise the task stops at once.
+- **A failure is told at once,** not only after two days. healthchecks.io hears "failed" and sends an email, and another one when it works again.
+- **The daily run does not depend on the project.** It uses copies in `C:\MoneyManagerBackups\program` and a finished container. So nothing that is being changed here can break it. After a new version of the server, `Install-Backup.ps1` has to run again.
+- **The address of the database is not in `ops/.env`.** This project is in OneDrive, and with that address anybody could read everything. It is in `C:\MoneyManagerBackups\settings.json`, scrambled by Windows for this account on this computer.
+- **A backup with a problem is kept,** with `-problem` in its name. It is far better than none. As long as something is wrong, nothing old is deleted.
+- **After a restore every ledger gets a new id.** Otherwise a phone that saved after the backup could believe that it is up to date, and show entries that no longer exist.
+- **A restore never writes over anything.** It only accepts an empty database. A new name at the end of the address is enough.
 
-| File | What it does |
-| --- | --- |
-| `ops/docker-compose.backup.yml` | `backup` and `check` containers |
-| `ops/backup.sh` | Dump, encrypt, restore, check, tidy up |
-| `ops/check-backup.js` | The checks, using the server's own code |
-| `ops/Run-Backup.ps1` | Starts Docker Desktop and the backup |
-| `ops/Install-BackupTask.ps1` | Adds the task to Windows |
-| `ops/Restore.ps1` | Restores a chosen file, into the Docker database unless told otherwise |
-| `ops/.env.example` | `BACKUP_MONGODB_URI`, `AGE_PUBLIC_KEY`, `BACKUP_FOLDER`, `ONEDRIVE_FOLDER`, `HEALTHCHECK_URL` |
-| `ops/RESTORE.md` | What to do when everything is gone, step by step, for a bad day |
+**What is still to be done, by you:** the steps in [ops/README.md](ops/README.md#setting-it-up), then [practising](ops/RESTORE.md#practising) with the real records, and the [emergency kit](ops/RESTORE.md#your-emergency-kit) (A2).
 
-**Steps**
-
-1. In Atlas, make a database user `backup` with the role `read` on this one database only. The laptop's internet address must be allowed under Network Access.
-2. Make the key: `docker run --rm -it <image with age> age-keygen`. Store the private key outside the computer.
-3. Write `backup.sh` and `check-backup.js`. Try them on the Docker database first.
-4. Run it once against Atlas. Reading is safe. Compare the figures with the website.
-5. Write the Task Scheduler script with "run as soon as possible after a missed start".
-6. Set up a free check at [healthchecks.io](https://healthchecks.io). It only hears "done", no data.
-7. **Practise the emergency:** restore into the Docker database, start the server against it, sign in and compare Home, Plan and Reports. Write down how long it took in `RESTORE.md`.
-
-**What can go wrong:** a wrong private key (test it in step 7), a full disk (check free space first), a home internet address that changes (Atlas then refuses: say exactly that in the log), and Atlas's limit of 10 GB of transfer in seven days (one dump is a few MB today).
+**What can go wrong:** a wrong private key (setting it up asks for it a second time, and practising proves it), a home internet address that changes (Atlas then refuses, and the log says so), Atlas's limit of 10 GB of transfer in seven days (one dump is a few MB today), and `docker system prune -a`, which deletes the container's program. The log then says what to do.
 
 **Extra, if it is there:** Atlas has daily snapshots for free databases as a private preview. If the option shows up in your Atlas account, switch it on too. It does not replace this.
 
-**Done when** three backups in a row worked by themselves, one was restored by hand with the right figures, and pulling the plug for two days sent an email.
+**Done when** three backups in a row worked by themselves, one was restored by hand with the right figures, and leaving the computer off for two days sent an email.
 
 ---
 
@@ -765,7 +749,7 @@ Things you did not ask for. In order of how much they help.
 | Where | Command | What |
 | --- | --- | --- |
 | `Backend` | `npm.cmd run db` | Starts the Docker database and the pretend inbox. Needed once, before any test |
-| `Backend` | `npm.cmd test` | All server tests, about 75 seconds. Two minutes on battery |
+| `Backend` | `npm.cmd test` | All server tests and the rules for backups, about 75 seconds. Two minutes on battery |
 | `Backend` | `npm.cmd run contract` | Writes `openapi.json` after a change that is meant |
 | `Backend` | `npm.cmd run e2e`, `e2e:assistant` | The website in Chrome from sign-in to sign-out |
 | `Frontend` | `npm.cmd run lint`, `test`, `build`, `test:browser` | All website checks |
@@ -773,8 +757,8 @@ Things you did not ask for. In order of how much they help.
 
 ### Releasing 2.0.0
 
-1. A backup by hand, and check that it can be restored.
-2. Merge everything. Render deploys after the checks. All switches (`LOGIN_CODES`, `APP_MINIMUM_BUILD`) are still off.
+1. A backup by hand, and check that it can be restored. See [ops/README.md](ops/README.md#every-day).
+2. Merge everything. Render deploys after the checks. All switches (`LOGIN_CODES`, `APP_MINIMUM_BUILD`) are still off. Then run `ops\Install-Backup.ps1` again, so that backups are checked with the new code.
 3. `version` 2.0.0 in `app.json`, build with the `preview` profile, and compare the signing certificate. It must be this one, or nobody can update:
    `8cb5383395e1ff4934e9020655381da42d5a5fe0e40f71a50a65456c827f8974`
 4. Install it **over** version 1 on your phone. Entries, sign-in and waiting changes must still be there.
@@ -803,8 +787,9 @@ Things you did not ask for. In order of how much they help.
 **Phase 1: safety net**
 - [ ] F11 The server stays awake, and an email comes when it is down
 - [x] F2 Docker database and Mailpit, the laptop refuses the Atlas address
-- [ ] F1 Encrypted daily backup, checked, restored once by hand
-- [ ] A2 Emergency kit
+- [x] F1 built, and tried with made-up records
+- [ ] F1 set up with the real database, three backups in a row, restored once by hand
+- [ ] A2 Emergency kit, the list is in `ops/RESTORE.md`
 - [ ] F4 Checks on every change, Render waits for them
 
 **Phase 2: foundation**

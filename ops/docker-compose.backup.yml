@@ -1,0 +1,22 @@
+# One backup, or one restore. The scripts next to this file start it and fill in the settings.
+name: moneymanager-backup
+
+services:
+  backup:
+    image: moneymanager-backup
+    # It was built on this computer and is nowhere else.
+    pull_policy: never
+    # Only the names. The values come from the script and are not written down anywhere.
+    environment: [DATABASE_URI, AGE_PUBLIC_KEY, BACKUP_NAME]
+    volumes:
+      - type: bind
+        source: ${BACKUP_FOLDER:?}
+        target: /backups
+        bind: { create_host_path: false }
+    # Everything readable stays in memory and is gone when the container ends. Nothing else in here can be written to.
+    tmpfs: ['/memory:size=1536m,uid=999,gid=999,mode=700']
+    read_only: true
+    cap_drop: [ALL]
+    security_opt: ['no-new-privileges:true']
+    network_mode: bridge
+    init: true

@@ -31,7 +31,7 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 
 - Under Network Access, allow the outgoing address of the host. Allow every address (`0.0.0.0/0`) only if the host has no fixed one, and then use a long random database password.
 - Give the server a database user of its own that can only read and write this one database, plus `dbAdmin` on it for the rules and indexes.
-- Turn on backups if your Atlas plan has them. The free plan has none. **Profile → Backup** saves only your own entries, so for everyone's use MongoDB's `mongodump` now and then.
+- The free plan has no backups. [ops](ops/README.md) makes an encrypted one every day on your computer, and [RESTORE.md](ops/RESTORE.md) says how to get everything back. **Profile → Backup** saves only your own entries.
 
 **Before the first start:** change the database password if anyone else has ever seen it, and make the password of the super admin a new one that is used nowhere else.
 
@@ -81,6 +81,6 @@ Close the window afterwards. It forgets both, so nothing that you try out later 
 
 ## Later
 
-- **A new version of the server:** the website is new at once. Phones keep the version they have, so do not remove or rename what the API gives them.
-- **Going back:** start the previous version again. Make a copy of the database before a large change.
+- **A new version of the server:** the website is new at once. Phones keep the version they have, so do not remove or rename what the API gives them. Afterwards run `ops\Install-Backup.ps1` once more, because backups are checked with the code of the server.
+- **Going back:** start the previous version again. Make a backup before a large change, see [ops](ops/README.md#every-day).
 - **AI stays free,** because Groq's free limits are shared by everyone. When they are used up, the assistant says so and works again by itself. `AI_ENABLED=off` in the settings of the host switches it off.
