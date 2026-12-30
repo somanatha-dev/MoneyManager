@@ -1,6 +1,7 @@
 // What the server answers, for the list of all requests and for the tests. Both apps rely on exactly this.
 const { z, strict, id, day, month, ledger } = require('../services/validation')
 const { schema: user } = require('../models/User')
+const { schema: report } = require('../models/Report')
 const { names } = require('../assistant/settings')
 const { answer, parts, scope } = require('../assistant/shape')
 const { bodies: accounts } = require('./accounts')
@@ -39,6 +40,21 @@ const Person = strict({
   erasedOn: day.optional(),
 })
 const Preferences = accounts.preferences
+
+const { kind, source, state } = Object.fromEntries(
+  ['kind', 'source', 'state'].map((name) => [name, z.enum(report.path(name).enumValues)])
+)
+/** One mistake in one app, in short. */
+const Report = strict({
+  id: objectId,
+  /** Whose app it was. Empty for the server's own mistakes, and for people who switched reports off. */
+  who: z.string(),
+  ...{ kind, source, state },
+  ...{ what: z.string(), screen: z.string(), app: z.string(), system: z.string(), device: z.string() },
+  count: z.int().min(1),
+  ...{ first: localTime, last: localTime },
+})
+const WholeReport = Report.extend({ place: z.array(z.string()), note: z.string() })
 
 // ---- The ledger
 
@@ -97,7 +113,21 @@ const Insight = strict({
 })
 
 const schemas = {
-  ...{ Me, Person, Preferences, Ledger, Changes, News, Start, Chat, Turn, Assistant, Insight },
+  ...{
+    Me,
+    Person,
+    Preferences,
+    Report,
+    WholeReport,
+    Ledger,
+    Changes,
+    News,
+    Start,
+    Chat,
+    Turn,
+    Assistant,
+    Insight,
+  },
   Done: done,
   Error: strict({
     code: z.string().regex(/^[A-Z_]+$/),
@@ -177,6 +207,15 @@ const answers = {
       }),
     ])
   ),
+  'post /reports': done,
+  'get /admin/reports': strict({
+    reports: z.array(Report),
+    /** How much of the free database is used, in bytes. */
+    space: strict({ used: z.int().min(0), most: z.int().min(1) }).optional(),
+  }),
+  'get /admin/reports/:id': WholeReport,
+  'patch /admin/reports/:id': WholeReport,
+  'delete /admin/reports/:id': done,
   'get /bootstrap': Start,
   'get /ledger/changes': News,
   'post /imports/validate': strict({

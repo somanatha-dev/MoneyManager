@@ -61,7 +61,7 @@ jobs:
       - run: npm install --prefix ../eas --ignore-scripts --no-audit --no-fund eas-cli@28.5.0
       - name: Make the files of the fix
         if: startsWith(inputs.what, '1')
-        run: npx expo export --platform android --clear
+        run: npx expo export --platform android --clear --source-maps
         working-directory: Frontend-Mobile
       - name: ${{ inputs.what }}
         env:
@@ -76,3 +76,12 @@ jobs:
             Build*) node ops/phones.js build ;;
             *) exit 1 ;;
           esac
+      # Only with it can an error report of this fix be read, see ops/where.js. It is never sent to a phone.
+      - name: Keep the map of the fix
+        if: startsWith(inputs.what, '1')
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: map-of-the-fix
+          path: Frontend-Mobile/dist/**/*.map
+          if-no-files-found: error
+          retention-days: 90

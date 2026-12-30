@@ -29,6 +29,8 @@ const schema = define({
     dayFirst: Boolean,
     showDay: Boolean,
     showInsights: Boolean,
+    /** Whether reports about crashes may be sent. They are, until somebody switches them off. */
+    reports: Boolean,
   },
   /** How the assistant may help. Sending anything to the AI service is off until the person turns it on. */
   assistant: {

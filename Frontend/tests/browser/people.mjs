@@ -10,6 +10,15 @@ const password = 'Test-' + randomUUID()
 const admin = { name: 'Bela Shah', email: 'bela@example.test', role: 'Admin' }
 const member = { name: 'Mira Nair', email: 'mira@example.test', phone: '9876543210', role: 'Member' }
 
+/** Every amount goes wrong from now on, and hiding them and showing them again draws them all. */
+async function breakIt(p) {
+  await p.evaluate(() => {
+    Math.round = () => undefined.rows
+  })
+  await p.keyboard.press('Alt+h')
+  await p.keyboard.press('Alt+h')
+}
+
 /** A second browser, where nobody is signed in. */
 async function elsewhere({ context, origin }) {
   const other = await context.browser().newContext({ viewport: phone, reducedMotion: 'reduce' })
@@ -251,6 +260,89 @@ run({
       await p.reload()
       await p.locator('.app').waitFor()
       for (const other of others) await other.close()
+    },
+  },
+
+  // The page of a member breaks. The super admin reads what happened, and nothing about money.
+  'a-crash-and-its-report': {
+    async run(page) {
+      const { p, click, tap, sheet, see, closed, server, origin, errors } = page
+      await click('Reports')
+      await breakIt(p)
+      await see('Something went wrong')
+      await see('Your entries are safe')
+      await p.getByLabel(/What did you do just before/).fill('I spent ₹4,500 and tapped on Reports')
+      await click('Send')
+      await see('Sent. Thank you.')
+      // The error is on purpose. Anything else would still count.
+      assert.ok(errors.length && errors.every((text) => /reading 'rows'/.test(text)), errors.join())
+      errors.length = 0
+      const [stored, ...rest] = await server.store.reports.find().lean()
+      assert.equal(rest.length, 0)
+      assert.deepEqual(
+        [stored.kind, stored.source, stored.count, stored.what, stored.screen, stored.device, stored.note],
+        [
+          ...['crash', 'website', 1, "TypeError: Cannot read properties of undefined (reading 'rows')", 'Reports'],
+          ...['Chrome on Windows', 'I spent # and tapped on Reports'].map((text) =>
+            text.replace('Windows', process.platform === 'win32' ? 'Windows' : 'Linux')
+          ),
+        ]
+      )
+      // The website is squeezed together, and the report still names the real files.
+      assert.ok(
+        stored.place.some((step) => /^(?:\w+ \()?(?:features|domain|components|app)\/[\w/.]+\.jsx?:\d+/.test(step)),
+        stored.place.join()
+      )
+
+      await p.goto(origin + '/#Profile')
+      await p.reload()
+      const card = p.locator('.profile-reports')
+      await card.getByText('1 new').waitFor()
+      await click(/^Asha Rao/, card)
+      await sheet().getByText('I spent # and tapped on Reports').waitFor()
+      await sheet().getByText('The way to the mistake').click()
+      await tap('Solved')
+      await closed()
+      await see('Solved. If it comes back')
+      await card.getByText('1 new').waitFor({ state: 'detached' })
+      await click('Open', card)
+      await sheet()
+        .getByText(/^Solved, /)
+        .waitFor()
+      await sheet()
+        .getByText(/of 512 MB used/)
+        .waitFor()
+      await tap(/^Asha Rao/)
+      await tap('Delete')
+      await tap('Keep it')
+      await tap('Delete')
+      await tap('Yes, delete')
+      await sheet().getByText('Nothing has gone wrong so far.').waitFor()
+      assert.equal(await server.store.reports.countDocuments({}), 0)
+    },
+  },
+
+  'reports-switched-off': {
+    as: { ...member, password },
+    hash: '#Profile',
+    ledger: null,
+    async run({ p, tap, click, closed, see, sheet, server, errors }) {
+      await tap('Fill this in later')
+      await closed()
+      // Nobody but the super admin has the card.
+      assert.equal(await p.locator('.profile-reports').count(), 0)
+      await click(/^Your privacy/)
+      await sheet().getByText('How to leave').waitFor()
+      await sheet().getByRole('switch', { name: 'Send error reports' }).click()
+      await p.keyboard.press('Escape')
+      await closed()
+      assert.equal(await p.getByRole('switch', { name: 'Send error reports' }).getAttribute('aria-checked'), 'false')
+      await p.waitForFunction(async () => (await (await fetch('/api/v1/me/preferences')).json()).data.reports === false)
+      await breakIt(p)
+      await see('Something went wrong')
+      await see('If you send this, the person who runs MoneyManager reads it')
+      assert.equal(await server.store.reports.countDocuments({}), 0)
+      errors.length = 0
     },
   },
 

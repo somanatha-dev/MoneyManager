@@ -163,6 +163,31 @@ Phones do not get a new app by themselves. These four settings on the host tell 
 - **Version 1 knows nothing of this.** It never shows the card or the page. With a minimum it can still save, but nobody can sign in with it again. It then says "Install the new version of MoneyManager to sign in." So send the link to everyone with version 1 yourself.
 - **Install the new one over the old one.** Whoever deletes the old app first loses what was not sent yet.
 
+### Error reports
+
+**Profile → Error reports** shows the super admin what broke, for whom, on which page and in which version. **Solved** ticks it off. If the same thing happens again, it is new again.
+
+- **On the website and the server** "The way to the mistake" names the file and the line, such as `features/reports/Reports.jsx:120`. A tab that was open since before the last change shows `index-….js` instead.
+- **A phone** runs a finished file, so its report says `index.android.bundle:1:568081`. The map of that version knows which line that was:
+  1. **Get the map once.** For a fix: GitHub → **Actions** → the run that sent it → **Artifacts → map-of-the-fix**. For a new app: the page of the build at expo.dev → **Build artifacts**. Both are kept for a limited time, a fix for 90 days. Unpack the file into a folder.
+  2. **Copy the report** in the app with **Copy for whoever repairs it**, for example on the website on this computer.
+  3. Run this in the main folder, with your folder at the end:
+
+```powershell
+Get-Clipboard | node ops/where.js C:\Users\you\Downloads\map-of-the-fix
+```
+
+### When the database fills up
+
+The free database holds 512 MB, records and indexes together. **Profile → Error reports → Open** shows how much is used. From 70 % on there is a warning on the card and an email once a week. When it is full, nobody can save any more, and what people change waits on their phones.
+
+An entry takes about 320 bytes, so the warning comes after roughly a million entries of all people together. If it comes much earlier, something else is wrong:
+
+1. In Atlas, open **Browse Collections** and look which collection is the largest. Only look, and change nothing there.
+2. `turns` and `conversations` are chats. Everyone can delete their own under **Assistant**, and switch **Save my chats** off.
+3. **Profile → People** lists deleted accounts. **Erase** frees their room at once instead of after 30 days.
+4. Anything beyond that needs a larger database, and that costs money. Make a backup before you move.
+
 ## From a change to the real server
 
 GitHub tests every change by itself, and Render only takes what passed. The files are in `.github`.

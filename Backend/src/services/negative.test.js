@@ -77,6 +77,11 @@ const good = [
   ['patch', 'goals/save', { ...goal, add: 5, done: false }],
   ['post', 'hints', { words: 'some words', cat: 'food' }],
   ['patch', 'me/preferences', { chart: 'Pace', dayFirst: true }],
+  [
+    'post',
+    'reports',
+    { kind: 'crash', what: 'Error', place: ['x (a.js:1:2)'], screen: 'Home', note: 'Hello', ago: 5 },
+  ],
   ['patch', 'assistant/settings', { on: true, history: true }],
   ['post', 'assistant/turns', { key: 'x', question: 'How much this month?', scope: seen }],
   ['post', 'assistant/insights', { from: '2026-12-01', to: today, ask: true }],
@@ -97,7 +102,11 @@ function put(value, [name, ...rest], replacement) {
 }
 
 test('odd values are refused, or saved as they are answered', async (t) => {
-  const { config, owner, close } = await startTest({ requestsPerMinute: 1e6, questionsPerMinute: 1e6 })
+  const { config, owner, close } = await startTest({
+    requestsPerMinute: 1e6,
+    questionsPerMinute: 1e6,
+    reportsPerHour: 1e6,
+  })
   t.after(close)
   const client = createClient(config)
   await client('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
@@ -122,7 +131,7 @@ test('odd values are refused, or saved as they are answered', async (t) => {
         // The client itself checks that the answer is as promised, and leads to exactly what is stored.
         const answer = await client(path, sent, {
           method: method.toUpperCase(),
-          status: [200, 400, 403, 404, 409, 413, 422],
+          status: [200, 202, 400, 403, 404, 409, 413, 422],
         }).catch((error) => assert.fail(what + '\n' + error.message))
         if (answer.error) refused++
         if (answer.error) assert.equal(client.db, before, what)

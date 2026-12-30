@@ -10,10 +10,12 @@ import { Loan } from '../features/plan/Loan.jsx'
 import { PlanForm } from '../features/plan/PlanForm.jsx'
 import { CreateAccount } from '../features/profile/CreateAccount.jsx'
 import { Devices } from '../features/profile/Devices.jsx'
+import { ErrorReport, ErrorReports } from '../features/profile/ErrorReports.jsx'
 import { History } from '../features/profile/History.jsx'
 import { ConfirmEmail, ConfirmMe, EditMe, PasswordForm } from '../features/profile/me.jsx'
 import { PersonDetails, PersonPassword, RemovePerson } from '../features/profile/personForms.jsx'
 import { PersonSheet } from '../features/profile/PersonSheet.jsx'
+import { Privacy } from '../features/profile/Privacy.jsx'
 import {
   AllowanceDetail,
   CashDetail,
@@ -85,8 +87,11 @@ const contents = {
   personDetails: ['Details', PersonDetails],
   personPassword: ['New password', PersonPassword],
   priority: [(app, modal) => levels[modal.level], PriorityDetail, true],
+  privacy: ['Your privacy', Privacy],
   reminder: ['Nightly review', Reminder],
   removePerson: [removeTitle, RemovePerson],
+  report: ['What broke', ErrorReport],
+  reports: ['Error reports', ErrorReports],
   reveal: ['Amounts are hidden', ShowAmounts],
   salary: ['Your salary', PlanForm],
   search: ['Search', Search, true],

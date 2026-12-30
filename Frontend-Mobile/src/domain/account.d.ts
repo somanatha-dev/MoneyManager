@@ -15,7 +15,7 @@ type Waiting = {
   revision?: number
 }
 /** What the server remembers for every device of a person. */
-export type SharedPrefs = Partial<Pick<Preferences, 'chart' | 'dayFirst' | 'showDay' | 'showInsights'>>
+export type SharedPrefs = Partial<Pick<Preferences, 'chart' | 'dayFirst' | 'showDay' | 'showInsights' | 'reports'>>
 
 export type AccountState = {
   /** Nobody while signed out. */
@@ -68,6 +68,8 @@ export type Account = {
   restore: (ledger: LedgerData) => Promise<string>
 }
 
+/** The server has decided, so sending the same again would not help. */
+export const isRefused: (error: { status?: number }) => boolean
 /** How a phone says which one it is, and remembers the key it gets for the next time. */
 type DeviceIs = { about: () => { name: string; key?: string }; keep: (key: string) => void }
 export function createAccount(options: {

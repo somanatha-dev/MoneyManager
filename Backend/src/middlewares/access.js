@@ -54,6 +54,8 @@ function errors(err, req, res, next) {
   if (res.headersSent) return next(err)
   const status = err.public ? err.status : statusOf(err)
   const [code, message] = err.public ? [err.code, err.message] : (told[status] ?? told[400])
+  // A real mistake of ours, see services/reports.js. Everything else says what is wrong by itself.
+  if (status === 500 && !err.public) req.app.locals.mistake?.(err, req)
   if (status >= 500 && !err.public)
     console.error(req.requestId, err.name, err.code || '', status === 500 ? placeOf(err) : '')
   const fields = err instanceof z.ZodError ? err.issues.slice(0, 12).map((i) => i.path.join('.')) : undefined

@@ -343,12 +343,12 @@ test('a description is only ever data', () => {
 
 test('nothing personal is left in what is sent', () => {
   const sent = redact(
-    'Paid Ravi 500 via ravi@okaxis, call +91 98765 43210, card 4111 1111 1111 1111, account 123456789012, HDFC0001234, https://x.test/a?b=1 for 1,20,000 on 2026-12-05',
+    'Paid Ravi 500 via ravi@okaxis, call +91 98765 43210 or 98765 43210, card 4111 1111 1111 1111, account 123456789012, HDFC0001234, https://x.test/a?b=1 for 1,20,000 on 2026-12-05',
     ['Ravi Kumar', 'Asha']
   )
   assert.equal(
     sent,
-    'Paid someone 500 via [contact], call [number], card [number], account [number], [bank], [link] for 1,20,000 on 2026-12-05'
+    'Paid someone 500 via [contact], call [number] or [number], card [number], account [number], [bank], [link] for 1,20,000 on 2026-12-05'
   )
 })
 

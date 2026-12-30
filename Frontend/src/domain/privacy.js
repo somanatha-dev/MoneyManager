@@ -1,0 +1,36 @@
+// The page "Your privacy", with the same words in both apps. Whoever changes what is kept or sent changes them here too.
+import { keptFor } from './people.js'
+
+export const privacy = [
+  {
+    icon: 'wallet',
+    title: 'What is kept',
+    text: 'Your entries, bills, categories, goals and plan, and your name, email and mobile number. Your password is kept in a form that nobody can read. The records are in a database at MongoDB Atlas, the server runs at Render, and emails go out through Brevo.',
+  },
+  {
+    icon: 'user',
+    title: 'Who sees what',
+    text: 'Nobody sees your money in the app, not even an admin. Admins see your name, email and mobile number, and whether you can sign in. Only the person who runs MoneyManager could open its database and the encrypted backups.',
+  },
+  {
+    icon: 'phone',
+    title: 'On your devices',
+    text: 'The phone app keeps a copy of your entries, so that it opens at once. Signing out deletes it. The website keeps none. “Your devices” knows the kind of phone or browser and when it was last used, and never where you are.',
+  },
+  {
+    icon: 'spark',
+    title: 'What goes to AI',
+    text: 'Nothing, until you switch it on under “Assistant”. Then your questions, some of the words you type and your totals go to Groq, but never your list of entries. Your name, the names of people you borrowed from, and account and phone numbers are taken out first.',
+  },
+  {
+    icon: 'alert',
+    title: 'What an error report says',
+    text: 'What broke and on which page, your name, and the version and kind of your phone or browser. Never an amount, an entry or what you typed. If you add a few words about it yourself, they are sent without numbers. Only the person who runs MoneyManager reads it, and it is deleted after 90 days.',
+  },
+  {
+    icon: 'download',
+    title: 'How to leave',
+    text: `Save your records under “Backup” first. Then ask the person who runs MoneyManager to delete your account. It can be brought back for ${keptFor} days. After that everything is erased for good, and the encrypted backups lose it within a year.`,
+  },
+]
+export const reportsPromise = 'What broke, never your money'

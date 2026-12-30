@@ -31,6 +31,8 @@ const { text } = require('../services/validation')
 const { isSuper } = require('../../../Frontend/src/domain/people.js')
 const devices = require('../services/devices')
 const people = require('../services/people')
+const reports = require('../services/reports')
+const { spaceOf } = require('../services/space')
 const { checkCode, limits, sendCode } = require('../services/recovery')
 const { newEnough, nothing } = require('../services/release')
 
@@ -54,6 +56,7 @@ const bodies = {
       showDay: z.boolean(),
       showInsights: z.boolean(),
       chart: z.enum(['Pace', 'Priority', 'Money flow']),
+      reports: z.boolean(),
     })
     .partial(),
 }
@@ -248,6 +251,16 @@ function routes(r, s, config, p) {
     const u = await s.users.findByIdAndUpdate(req.me._id, { $set: patch }, { returnDocument: 'after' }).lean()
     send(req, u.prefs)
   })
+  const hour = 60 * 60000
+  const reported = limiter({
+    windowMs: hour,
+    limit: () => config.reportsPerHour ?? 10,
+    keyGenerator: byPerson,
+  })
+  r.post('/reports', reported, async (req) => {
+    await reports.fromApp(s, req, reports.bodies.report.parse(req.body))
+    send(req, { ok: true }, {}, 202)
+  })
   r.use('/admin', p.admin)
   const base = '/admin/people'
   r.get(base, async (req) => send(req, { people: await people.list(s, req.me) }))
@@ -256,6 +269,22 @@ function routes(r, s, config, p) {
   r.get('/admin/history', async (req) => {
     check(isSuper(req.me), 'Only the super admin can do this.', 403, 'NOT_ALLOWED')
     send(req, { events: await people.history(s, req.me, req) })
+  })
+  // Before the rule below: nobody has to type a password to tick off a report.
+  r.use('/admin/reports', (req, res, next) => {
+    check(isSuper(req.me), 'Only the super admin can do this.', 403, 'NOT_ALLOWED')
+    next()
+  })
+  r.get('/admin/reports', async (req) => {
+    // How full the database is belongs to what may go wrong next. Without an answer the list is still useful.
+    const [list, space] = await Promise.all([reports.list(s), spaceOf(s).catch(() => undefined)])
+    send(req, { reports: list, ...(space ? { space } : {}) })
+  })
+  r.get('/admin/reports/:id', async (req) => send(req, await reports.read(s, req)))
+  r.patch('/admin/reports/:id', async (req) => send(req, await reports.change(s, req)))
+  r.delete('/admin/reports/:id', async (req) => {
+    await reports.remove(s, req)
+    send(req, { ok: true })
   })
   r.use('/admin', (req, res, next) => {
     check(req.method === 'GET' || p.isRecent(req), 'Sign in again for this action.', 403, 'REAUTH')

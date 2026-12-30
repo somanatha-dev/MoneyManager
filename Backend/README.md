@@ -58,7 +58,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
-| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `reports.js` what broke and for whom, `watch.js` the email about it, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
 | `src/routes`, `src/controllers` | The addresses of the API, and the sign-in pages. `answers.js` and `contract.js` say exactly what each request accepts and answers                                                                                              |
@@ -89,8 +89,9 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `proposals`     | One change the assistant prepared. It can be saved once                                       | Chat. Deleted by itself after a day when it has no chat                                                     |
 | `dismissals`    | One observation somebody does not want to see again                                           | Person and key, unique                                                                                      |
 | `aibudget`      | One document that counts what AI used. Numbers only                                           |                                                                                                             |
-| `emailbudget`   | One document with the moments when emails were sent in the last 24 hours. Never to whom        |                                                                                                             |
+| `emailbudget` | One document with the moments when emails were sent in the last 24 hours, never to whom. Two small ones with the last notice to the super admin | |
 | `audit`         | What an admin did with whose account                                                          | Person and moment. Deleted by itself after a year                                                           |
+| `reports` | One mistake in one person's app or in the server, however often it happened. Known words, names of files and what the person wrote, never an amount | Person and mistake, unique. Deleted by itself 90 days after the last time |
 | `locks`         | One document that keeps two changes of admins apart                                           |                                                                                                             |
 
 - **Types.** Money is whole paise as a 64-bit integer, so sums never drift. Dates and moments are real dates. Links between collections are ObjectIds. MongoDB checks every document against the schema too, so nothing malformed gets in by another way.
@@ -143,6 +144,7 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 | Changes someone's email                                                                                 | Yes                      | –                    | –      |
 | Deletes, restores and erases accounts                                                                   | Yes                      | –                    | –      |
 | Sees everything that admins did                                                                         | Yes                      | One member at a time | –      |
+| Reads error reports | Yes | – | – |
 | Sees other people's money                                                                               | Never                    | Never                | Never  |
 
 - The rules are in `Frontend/src/domain/people.js`. The server checks every request with them, and both apps use the same file to show only what is allowed. `src/services/people.test.js` tries every action with every role.
@@ -151,6 +153,17 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 - **A password from an admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored.
 - **A deleted account is closed at once** and can be restored for 30 days. Then the clean-up of the server erases it with everything in it. The super admin can also erase it earlier.
 - **What this cannot prevent:** an admin who gives someone a new password could sign in with it first, choose another one and see that person's entries. The person would notice, because their own password stops working, and the change is listed under **Changes** for a year. So only make people admins whom you trust.
+
+### Error reports
+
+When an app or the server makes a mistake, the super admin finds it under **Profile → Error reports**. [DEPLOY.md](../DEPLOY.md#error-reports) says how to read one.
+
+- **Nothing private can get in.** An error can repeat what somebody typed, such as "Choose the first due date for Rent". So its words are not cleaned, they are compared with a list of what JavaScript, React and Expo say about a mistake. Only what is on the list is sent. The list is in `Frontend/src/domain/report.js`. The app uses it before it sends a report, and the server uses it once more.
+- **What somebody writes about a crash** is kept, without numbers, addresses and links.
+- The same mistake of the same person is counted and not repeated. A solved one that comes back is new again.
+- A person can send 10 in an hour, and no more than 100 are kept for each. Everyone can switch them off under **Profile → Send error reports**. The server's own mistakes are then kept without a name.
+- Every ten minutes the server looks whether something is new, and writes the super admin at most one email a day about it. It says how many there are and nothing else. Their address has to be confirmed.
+- The words of the page **Your privacy** are in `Frontend/src/domain/privacy.js`. Whoever changes what is kept or sent changes them too.
 
 ### Forgotten passwords
 

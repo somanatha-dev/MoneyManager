@@ -1,6 +1,6 @@
 import { useEffect, useEffectEvent, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import { Button, Buttons, TextButton } from '@/components/buttons'
+import { Button, TextButton } from '@/components/buttons'
 import { Note, RowItem, Tile } from '@/components/cards'
 import { Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
@@ -9,29 +9,9 @@ import { aboutDevice, deviceIcon, deviceName, type Device } from '@/domain/devic
 import type { ApiError } from '@/lib/api'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
-import { InsetColors, useColors } from '@/theme/ThemeProvider'
+import { Sure } from './Sure'
 
-type SureProps = { text: string; busy: boolean; no: () => void; yes: () => void }
-
-/** Asks once more, because the other device has to sign in again. */
-function Sure({ text, busy, no, yes }: SureProps) {
-  const { raised } = useColors()
-  return (
-    <View style={[styles.sure, { backgroundColor: raised }]}>
-      <InsetColors>
-        <Text>{text}</Text>
-        <Buttons>
-          <Button grow size="small" onPress={no}>
-            Keep it
-          </Button>
-          <Button grow size="small" tone="danger" disabled={busy} onPress={yes}>
-            {busy ? 'Signing out' : 'Yes, sign out'}
-          </Button>
-        </Buttons>
-      </InsetColors>
-    </View>
-  )
-}
+const words: [string, string] = ['Yes, sign out', 'Signing out']
 
 /** Where somebody is signed in, with a way to sign out a lost phone. */
 export function Devices() {
@@ -101,6 +81,7 @@ export function Devices() {
                 {asked === device.id && (
                   <Sure
                     text={`Sign out ${deviceName(device)}? It needs your password to come back.`}
+                    words={words}
                     busy={busy}
                     no={() => ask('')}
                     yes={() => signOut(device)}
@@ -115,6 +96,7 @@ export function Devices() {
           (asked === 'all' ? (
             <Sure
               text={`Sign out all ${others.length} others? Each needs your password to come back.`}
+              words={words}
               busy={busy}
               no={() => ask('')}
               yes={signOutOthers}
@@ -136,6 +118,5 @@ export function Devices() {
 }
 
 const styles = StyleSheet.create({
-  sure: { gap: 12, marginBottom: 10, padding: 16, borderRadius: 20 },
   password: { alignSelf: 'center' },
 })

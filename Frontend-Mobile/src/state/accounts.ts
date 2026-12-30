@@ -1,10 +1,12 @@
 import { withPassword, type AccountState } from '@/domain/account.js'
 import { peopleOf, type PeopleActions } from '@/domain/accounts.js'
 import { devicesOf, type DeviceActions } from '@/domain/devices.js'
+import type { Reports } from '@/domain/reports.js'
 import type { Me, Person } from '@/types'
 import { account } from './account'
 import { lock } from './lock'
 import { releases } from './release'
+import { reports } from './reporter'
 
 /** Who is signed in, and the accounts an admin looks after. Each action throws what went wrong. */
 export type Accounts = PeopleActions & {
@@ -19,6 +21,8 @@ export type Accounts = PeopleActions & {
   /** Sends a link to the address in the account. Codes for a forgotten password only go to a confirmed one. */
   confirmEmail: (current: string) => Promise<unknown>
   devices: DeviceActions
+  /** What broke for others. Only the super admin may read it. */
+  reports: Reports
 }
 
 const nobody: Me = { id: '', name: '', email: '', phone: '', role: 'Member' }
@@ -28,6 +32,7 @@ export function accountsOf({ me, people }: AccountState, confirm: () => Promise<
   return {
     ...peopleOf(account, confirm),
     devices: devicesOf(account),
+    reports,
     me: me ?? nobody,
     people,
     signedOut: !me || !!me.temporary,

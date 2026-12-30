@@ -13,6 +13,7 @@ import { clock, effective, label, twelve } from '@/domain/model.js'
 import { ordinal } from '@/domain/observe.js'
 import { accessText, initials, isAdmin, isSuper, showMobile } from '@/domain/people.js'
 import { build, fix, version } from '@/lib/version'
+import { reportsPromise } from '@/domain/privacy.js'
 import { useApp } from '@/state/app'
 import { firstToTry } from '@/state/fixes'
 import { useLock } from '@/state/lock'
@@ -20,7 +21,9 @@ import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
 import { waysOf } from '@/features/lock/LockSheet'
+import { ReportsCard } from './ErrorReports'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow'
+import { ReportsSwitch } from './Privacy'
 import { Ring } from './Ring'
 
 /** How far the contact card reaches up into the coloured header on phones. */
@@ -262,6 +265,10 @@ function Account() {
       {assist?.settings && (
         <Setting icon="spark" name="Assistant" text="Chat, suggestions and privacy" onPress={assist.settings} />
       )}
+      <Setting icon="alert" name="Send error reports" text={reportsPromise} onPress={() => open('privacy')}>
+        <ReportsSwitch />
+      </Setting>
+      <Setting icon="shield" name="Your privacy" text="What is kept, and who sees it" onPress={() => open('privacy')} />
     </Card>
   )
 }
@@ -321,6 +328,7 @@ export function Profile() {
             panel && { key: 'hero', node: <ProfileHero /> },
             { key: 'contact', node: <Contact /> },
             isAdmin(accounts.me) && { key: 'people', side: 'right', node: <PeopleCard /> },
+            isSuper(accounts.me) && { key: 'reports', side: 'right', node: <ReportsCard /> },
             { key: 'setup', side: 'right', node: <Setup /> },
             { key: 'account', side: 'right', node: <Account /> },
             { key: 'app', side: 'right', node: <ThisApp /> },

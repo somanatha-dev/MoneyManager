@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router'
 import type { View } from '@/state/app'
+import { showPage } from './shown'
 
 const paths: Record<View, Href> = {
   Home: '/',
@@ -27,6 +28,7 @@ export function goTo(view: View) {
   const over = view === 'Profile' || view === 'People' || view === 'Bills'
   const href = paths[view]
   once(view, () => {
+    showPage(view)
     // `navigate` never opens a screen on top of itself, however late the second tap arrives.
     if (over) router.navigate(href, { withAnchor: true })
     else router.dismissTo(href, { withAnchor: true })
@@ -35,7 +37,10 @@ export function goTo(view: View) {
 
 /** Opens the chat. What it is about never becomes a part of the address. */
 export function goAsk() {
-  once('ask', () => router.navigate('/ask'))
+  once('ask', () => {
+    showPage('ask')
+    router.navigate('/ask')
+  })
 }
 
 /** Leaves `from` for the screen before it, or for `view` when the app was opened straight on this screen. */

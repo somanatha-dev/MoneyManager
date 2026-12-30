@@ -10,9 +10,11 @@ import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Crash } from '@/shell/Crash'
 import { ThemeReveal } from '@/shell/ThemeReveal'
+import { listenForErrors } from '@/state/reporter'
 import { SavedApp } from '@/state/SavedApp'
 
 SplashScreen.preventAutoHideAsync()
+listenForErrors()
 
 export { Crash as ErrorBoundary }
 

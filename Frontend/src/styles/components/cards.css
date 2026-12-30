@@ -212,6 +212,10 @@
   background: var(--good-soft);
   color: var(--good);
 }
+.tag.warn {
+  background: var(--warn-soft);
+  color: var(--warn);
+}
 
 .pair {
   display: flex;

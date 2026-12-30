@@ -6,7 +6,9 @@ import { rankCategories } from '../../domain/categories.js'
 import { reminderCommand } from '../../domain/commands.js'
 import { effective, twelve } from '../../domain/model.js'
 import { ordinal } from '../../domain/observe.js'
-import { accessText, initials, isAdmin, showMobile } from '../../domain/people.js'
+import { accessText, initials, isAdmin, isSuper, showMobile } from '../../domain/people.js'
+import { reportsPromise } from '../../domain/privacy.js'
+import { ReportsCard } from './ErrorReports.jsx'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow.jsx'
 import { Ring } from './Ring.jsx'
 
@@ -175,7 +177,8 @@ function Setup() {
 }
 
 function Account() {
-  const { accounts, assist, open } = useApp()
+  const { accounts, assist, open, prefs, changePrefs } = useApp()
+  const isSent = prefs.reports !== false
   return (
     <section className="card">
       <h2 className="heading">Signing in</h2>
@@ -196,6 +199,10 @@ function Account() {
         text="Chat, suggestions and privacy"
         onClick={() => assist.panel('settings')}
       />
+      <Setting icon="alert" name="Send error reports" text={reportsPromise} onClick={() => open('privacy')}>
+        <Switch on={isSent} label="Send error reports" change={() => changePrefs({ reports: !isSent })} />
+      </Setting>
+      <Setting icon="shield" name="Your privacy" text="What is kept, and who sees it" onClick={() => open('privacy')} />
     </section>
   )
 }
@@ -210,6 +217,7 @@ export function Profile() {
       </div>
       <div className="page-column profile-cards">
         {isAdmin(accounts.me) && <PeopleCard />}
+        {isSuper(accounts.me) && <ReportsCard />}
         <Setup />
         <Account />
       </div>

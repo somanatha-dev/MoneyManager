@@ -7,6 +7,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { clock } = require('../../Frontend/src/domain/model.js')
 const { policies, errors, randomUUID, fail } = require('./middlewares/access')
 const { limiter } = require('./middlewares/limits')
+const { fromServer } = require('./services/reports')
 const keep = (res) => res.set('Cache-Control', 'public, max-age=31536000, immutable')
 const keepForADay = (res) => res.set('Cache-Control', 'public, max-age=86400')
 /** What a page may load and do. Whatever is not named is refused. Tags inside the page itself need the `nonce`. */
@@ -24,6 +25,7 @@ function rules(nonce) {
 function createApp(s, config) {
   const app = express(),
     p = policies(s, config)
+  app.locals.mistake = (err, req) => void fromServer(s, err, req).catch(() => {})
   app.disable('x-powered-by')
   app.disable('etag')
   app.enable('strict routing')
@@ -108,6 +110,8 @@ function createApp(s, config) {
     res.set('Content-Security-Policy', rules(nonce))
     res.send(html.replace(/<(script|style)>/g, `<$1 nonce="${nonce}">`))
   })
+  // Only for services/where.js.
+  app.use('/assets', (req, res, next) => (req.path.endsWith('.map') ? res.sendStatus(404) : next()))
   // The name of a built file says what is in it, and the fonts never change. A browser asks for each only once.
   for (const name of ['assets', 'fonts'])
     app.use(

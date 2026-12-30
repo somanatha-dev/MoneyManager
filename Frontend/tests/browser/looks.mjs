@@ -248,6 +248,8 @@ const sheets = {
   remove: ['People', /./, '.person:visible', 'Delete account'],
   password: ['Profile', /^Password/],
   devices: ['Profile', /^Your devices/],
+  privacy: ['Profile', /^Your privacy/],
+  reports: ['Profile', 'Open', '.profile-reports'],
   categories: ['Profile', /^Categories/],
   backup: ['Profile', /^Backup/],
   review: ['Home', /^₹1,000$/, '.home-today'],
