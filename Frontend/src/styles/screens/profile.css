@@ -343,3 +343,21 @@
     grid-column: 1 / -1;
   }
 }
+
+/* The question below a device, before it is signed out */
+.device-sure {
+  margin: 2px 0 10px;
+  padding: 14px 16px;
+  border-radius: 20px;
+  background: var(--raised);
+}
+.device-sure .buttons {
+  margin-top: 12px;
+}
+.device-sure .btn:not(.danger) {
+  background: var(--card);
+}
+.text-link {
+  color: var(--accent-text);
+  font-weight: 600;
+}

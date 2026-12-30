@@ -55,6 +55,8 @@ export type SheetOptions = {
   date: DateChoice
   dayList: Dates
   debt: object
+  /** Where somebody is signed in. */
+  devices: object
   editBill: { b: Bill; item?: BillItem | null }
   filters: object
   entry: { id?: string; copy?: boolean; type?: string; date?: string; cat?: string; loan?: string }

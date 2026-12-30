@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { aboutDevice, deviceIcon, deviceName } from '../src/domain/devices.js'
 import { allowance, dayIsOver, nextPayday, salaryIsDue, untilText } from '../src/domain/allowance.js'
 import { billCards, billIcon, payments, templateFor } from '../src/domain/billCards.js'
 import { amend, recordBill, retire, rule, unpaid } from '../src/domain/bills.js'
@@ -349,4 +350,19 @@ test('dates and amounts look the way the system writes them', () => {
     assert.equal(money(paise), written)
     if (paise) assert.equal(money(-paise), '−' + written)
   }
+})
+
+test('a device is described without sounding more exact than it is', () => {
+  const today = '2026-12-27'
+  const phone = { name: 'Google Pixel 8', channel: 'native', app: '2.0.0 (12)', seen: today + 'T20:50', current: false }
+  assert.equal(aboutDevice(phone, today), 'Version 2.0.0, last used today around 9 pm')
+  assert.equal(aboutDevice({ ...phone, seen: today + 'T23:58' }, today), 'Version 2.0.0, last used today around 11 pm')
+  assert.equal(aboutDevice({ ...phone, seen: '2026-12-12T09:00' }, today), 'Version 2.0.0, last used 12 Dec')
+  assert.equal(aboutDevice({ ...phone, app: undefined, current: true }, today), 'Version 1, this phone, in use now')
+  const web = { name: 'Chrome on Windows', channel: 'web', seen: today + 'T09:10', current: true }
+  assert.equal(aboutDevice(web, today), 'This browser, in use now')
+  assert.equal(aboutDevice({ ...web, current: false }, today), 'Last used today around 9 am')
+  assert.deepEqual([deviceName(web), deviceName({ ...web, name: '' })], ['Chrome on Windows', 'A browser'])
+  assert.equal(deviceName({ ...phone, name: '' }), 'A phone')
+  assert.deepEqual([web, phone, { ...web, name: 'Chrome on Android' }].map(deviceIcon), ['laptop', 'phone', 'phone'])
 })

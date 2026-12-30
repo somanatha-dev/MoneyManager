@@ -68,6 +68,14 @@ export type Account = {
   restore: (ledger: LedgerData) => Promise<string>
 }
 
-export function createAccount(options: { request: Request; secret?: Secret; disk?: Disk; queue?: Disk }): Account
+/** How a phone says which one it is, and remembers the key it gets for the next time. */
+type DeviceIs = { about: () => { name: string; key?: string }; keep: (key: string) => void }
+export function createAccount(options: {
+  request: Request
+  secret?: Secret
+  disk?: Disk
+  queue?: Disk
+  device?: DeviceIs
+}): Account
 export function withPassword<T>(task: () => Promise<T>, confirm: () => Promise<boolean>): Promise<T>
 export function httpFor(account: Account): Http

@@ -211,6 +211,49 @@ run({
     },
   },
 
+  // A lost phone is signed out from here, and shows nothing more.
+  devices: {
+    hash: '#Profile',
+    async run(page) {
+      const { p, click, tap, sheet, see, closed, server, origin } = page
+      const others = [await elsewhere(page), await elsewhere(page), await elsewhere(page)]
+      for (const other of others) {
+        await other.signIn(owner.email, owner.password)
+        await other.p.locator('.app').waitFor()
+      }
+      // The one that signed in last.
+      const last = { sort: { _id: -1 } }
+      await server.store.devices.findOneAndUpdate({ name: /Chrome/ }, { $set: { name: 'Lost phone' } }, last)
+      await click(/^Your devices/)
+      await sheet().getByText('This browser, in use now').waitFor()
+      // This one, the three others, and the phone that prepared this check.
+      assert.equal(await sheet().locator('.row').count(), 5)
+      await tap('Sign out Lost phone')
+      // It asks once more, and can still be left alone.
+      await tap('Keep it')
+      await tap('Sign out Lost phone')
+      await sheet().getByText('Sign out Lost phone? It needs your password to come back.').waitFor()
+      await tap('Yes, sign out')
+      await sheet().getByText('Lost phone', { exact: true }).waitFor({ state: 'detached' })
+      const lost = others.at(-1).p
+      await lost.goto(origin + '/')
+      await lost.waitForURL('**/account/login')
+      assert.equal(await sheet().locator('.row').count(), 4)
+      await tap('Sign out all others')
+      await tap('Yes, sign out')
+      await p.waitForFunction(() => document.querySelectorAll('dialog[open] .row').length === 1)
+      await others[0].p.goto(origin + '/')
+      await others[0].p.waitForURL('**/account/login')
+      await p.keyboard.press('Escape')
+      await closed()
+      await see('All other devices are signed out.')
+      // This one stays, also after a reload.
+      await p.reload()
+      await p.locator('.app').waitFor()
+      for (const other of others) await other.close()
+    },
+  },
+
   'first-sign-in': {
     as: null,
     start: '/account/login',

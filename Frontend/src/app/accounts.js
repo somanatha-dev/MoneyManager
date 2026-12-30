@@ -1,12 +1,14 @@
 // Your own details, and the people an admin looks after.
 import { withPassword } from '../domain/account.js'
 import { peopleOf } from '../domain/accounts.js'
+import { devicesOf } from '../domain/devices.js'
 import { account, signOut } from './session.js'
 
 /** `confirm` asks for the password again, and `warn` shows a problem. Everything else throws what went wrong. */
 export function accountsOf({ me, people }, { confirm, warn }) {
   return {
     ...peopleOf(account, confirm),
+    devices: devicesOf(account),
     me,
     people,
     signOut: () => signOut().catch(warn),

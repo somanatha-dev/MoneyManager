@@ -128,10 +128,22 @@ const answers = {
     notes: z.string(),
   }),
   'get /auth/csrf': strict({ csrf: secret }),
-  'post /auth/sessions': strict({ me: Me, token: secret.optional() }),
+  'post /auth/sessions': strict({ me: Me, token: secret.optional(), device: secret.optional() }),
   'get /auth/session': strict({ me: Me }),
   'delete /auth/session': done,
   'delete /auth/sessions': done,
+  'get /auth/devices': strict({
+    devices: z.array(
+      strict({
+        ...{ id: objectId, name: z.string(), channel: z.enum(['web', 'native']) },
+        /** The version of the phone app. Version 1 does not say it. */
+        app: z.string().optional(),
+        ...{ first: localTime, seen: localTime, current: z.boolean() },
+      })
+    ),
+  }),
+  'delete /auth/devices': done,
+  'delete /auth/devices/:id': done,
   'post /auth/recovery': strict({ by: z.enum(['mobile', 'email']), wait: z.int() }),
   'post /auth/recovery/check': strict({ token: secret }),
   'post /auth/recovery/complete': done,

@@ -1,5 +1,6 @@
 import { withPassword, type AccountState } from '@/domain/account.js'
 import { peopleOf, type PeopleActions } from '@/domain/accounts.js'
+import { devicesOf, type DeviceActions } from '@/domain/devices.js'
 import type { Me, Person } from '@/types'
 import { account } from './account'
 import { lock } from './lock'
@@ -17,6 +18,7 @@ export type Accounts = PeopleActions & {
   changePassword: (password: string, current: string) => Promise<void>
   /** Sends a link to the address in the account. Codes for a forgotten password only go to a confirmed one. */
   confirmEmail: (current: string) => Promise<unknown>
+  devices: DeviceActions
 }
 
 const nobody: Me = { id: '', name: '', email: '', phone: '', role: 'Member' }
@@ -25,6 +27,7 @@ const nobody: Me = { id: '', name: '', email: '', phone: '', role: 'Member' }
 export function accountsOf({ me, people }: AccountState, confirm: () => Promise<boolean>): Accounts {
   return {
     ...peopleOf(account, confirm),
+    devices: devicesOf(account),
     me: me ?? nobody,
     people,
     signedOut: !me || !!me.temporary,

@@ -2,6 +2,7 @@
 module.exports = {
   users: require('./User'),
   sessions: require('./Session'),
+  devices: require('./Device'),
   tokens: require('./Token'),
   codes: require('./Code'),
   audit: require('./AuditEvent'),

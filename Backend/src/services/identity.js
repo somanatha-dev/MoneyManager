@@ -41,7 +41,9 @@ const cancelCode = (s, user, session) =>
   s.codes.updateOne({ _id: user }, { $set: { until: new Date(0) } }, { session })
 /** Signs a person out everywhere, except from the session in `but`. Links and codes that are on their way stop working too. */
 async function endAccess(s, session, user, but) {
-  await s.sessions.deleteMany({ user, ...(but ? { _id: { $ne: but } } : {}) }, { session })
+  const others = (id) => ({ user, ...(id ? { _id: { $ne: id } } : {}) })
+  await s.sessions.deleteMany(others(but?._id), { session })
+  await s.devices.deleteMany(others(but?.device), { session })
   await s.tokens.deleteMany({ user }, { session })
   await cancelCode(s, user, session)
 }

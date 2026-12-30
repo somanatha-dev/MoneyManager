@@ -15,5 +15,7 @@ const safe = (name: string) => ({
 
 /** What proves to the server that this phone is signed in. */
 export const secret = safe('moneymanager.session')
+/** How the server knows this phone again when somebody signs in, see device.ts. */
+export const deviceSafe = safe('moneymanager.device')
 /** The app lock, see state/lock.ts. */
 export const lockSafe = safe('moneymanager.lock')
