@@ -36,6 +36,8 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
   const groq = answers && fake.fakeGroq(answers)
   if (groq) config.ai = createGroq({ env: { ...fake.env, ...env }, store, transport: groq.transport })
   const server = createApp(store, config).listen(0, '127.0.0.1')
+  // As long as the real one, see server.js. Otherwise a test sometimes uses a connection that has just been closed.
+  server.keepAliveTimeout = 65000
   await require('node:events').once(server, 'listening')
   config.origin += ':' + server.address().port
   await makeSuperAdmin(store, { ...owner, ...who }).catch(async (error) => {

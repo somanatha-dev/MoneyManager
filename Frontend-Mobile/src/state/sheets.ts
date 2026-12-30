@@ -50,6 +50,7 @@ export type SheetOptions = {
   choice: ListChoice
   /** Asks for the password again. `done` hears whether it was right. */
   confirm: { done: (sure: boolean) => void }
+  confirmEmail: object
   custom: object
   date: DateChoice
   dayList: Dates

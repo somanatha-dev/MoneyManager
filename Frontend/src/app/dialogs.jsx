@@ -10,7 +10,7 @@ import { Loan } from '../features/plan/Loan.jsx'
 import { PlanForm } from '../features/plan/PlanForm.jsx'
 import { CreateAccount } from '../features/profile/CreateAccount.jsx'
 import { History } from '../features/profile/History.jsx'
-import { ConfirmMe, EditMe, PasswordForm } from '../features/profile/me.jsx'
+import { ConfirmEmail, ConfirmMe, EditMe, PasswordForm } from '../features/profile/me.jsx'
 import { PersonDetails, PersonPassword, RemovePerson } from '../features/profile/personForms.jsx'
 import { PersonSheet } from '../features/profile/PersonSheet.jsx'
 import {
@@ -68,6 +68,7 @@ const contents = {
   cash: ['How your cash adds up', CashDetail],
   categories: ['Categories', Categories],
   confirm: ['Confirm it’s you', ConfirmMe],
+  confirmEmail: ['Confirm your email', ConfirmEmail],
   category: [(app, modal) => (modal.id ? 'Edit category' : 'New category'), CategoryForm],
   custom: ['Your Home page', HomeLayout],
   dayList: ['Every day', DayList, true],

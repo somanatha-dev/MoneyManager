@@ -8,7 +8,7 @@ const schema = define({
   until: { type: Date, required: true },
   /** Guesses so far. After five, only a new code helps. */
   tries: int(0, undefined, { required: true }),
-  /** When codes were sent in the last day. Each one costs money, so there is a limit. */
+  /** When codes were sent in the last day. There is a limit, so that nobody can flood an inbox. */
   sent: [Date],
   expires: { type: Date, required: true },
 })

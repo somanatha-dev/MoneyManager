@@ -77,7 +77,7 @@ function Contact() {
         </Strip>
       }
     >
-      <Detail icon="mail" name="Email" value={me.email} />
+      <Detail icon="mail" name={me.verified ? 'Email' : 'Email, not confirmed yet'} value={me.email} />
       <Detail icon="phone" name="Mobile number" value={showMobile(me.phone) || 'Not added'} />
       <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
     </Standout>
@@ -175,10 +175,18 @@ function Setup() {
 }
 
 function Account() {
-  const { assist, open } = useApp()
+  const { accounts, assist, open } = useApp()
   return (
     <section className="card">
       <h2 className="heading">Signing in</h2>
+      {!accounts.me.verified && (
+        <Setting
+          icon="mail"
+          name="Confirm your email"
+          text="So that you can get back in"
+          onClick={() => open('confirmEmail')}
+        />
+      )}
       <Setting icon="lock" name="Password" text="Change it any time" onClick={() => open('password')} />
       <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onClick={() => open('setup')} />
       <Setting

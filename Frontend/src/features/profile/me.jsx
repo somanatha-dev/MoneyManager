@@ -36,7 +36,7 @@ export function EditMe() {
           onChange={(event) => change({ name: event.target.value })}
         />
       </Field>
-      <Field label="Email">
+      <Field label="Email" hint="A code goes here if you forget your password.">
         <input
           type="email"
           value={draft.email}
@@ -44,7 +44,7 @@ export function EditMe() {
           onChange={(event) => change({ email: event.target.value })}
         />
       </Field>
-      <Field label="Mobile number" hint="A code goes here if you forget your password.">
+      <Field label="Mobile number" hint="You can leave it empty.">
         <input
           type="tel"
           value={draft.phone}
@@ -99,6 +99,52 @@ export function ConfirmMe({ modal: { done } }) {
       <FormError>{message}</FormError>
       <button className="btn primary large" disabled={busy || !password}>
         {busy ? 'Checking' : 'Continue'}
+      </button>
+    </form>
+  )
+}
+
+/** Proves that the address in the account is really theirs, with a link that is sent to it. */
+export function ConfirmEmail() {
+  const { accounts } = useApp()
+  const { email } = accounts.me
+  const [password, setPassword] = useState('')
+  const [sent, setSent] = useState(false)
+  const { busy, message, setMessage, run } = useTask()
+  function submit(event) {
+    event.preventDefault()
+    run(async () => {
+      await accounts.confirmEmail(password)
+      setSent(true)
+    })
+  }
+  if (sent)
+    return (
+      <div className="form">
+        <p role="status">
+          The link is on its way to {email}. Open it within 20 minutes, and look into the spam folder too.
+        </p>
+      </div>
+    )
+  return (
+    <form className="form" onSubmit={submit}>
+      <p>We send a link to {email}. Once you have opened it, a code can go there if you ever forget your password.</p>
+      <Field label="Current password">
+        <input
+          data-focus=""
+          type="password"
+          value={password}
+          maxLength={128}
+          autoComplete="current-password"
+          onChange={(event) => {
+            setPassword(event.target.value)
+            setMessage('')
+          }}
+        />
+      </Field>
+      <FormError>{message}</FormError>
+      <button className="btn primary large" disabled={busy || !password}>
+        {busy ? 'Sending' : 'Send the link'}
       </button>
     </form>
   )

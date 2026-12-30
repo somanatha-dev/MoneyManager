@@ -47,7 +47,7 @@ export function PersonDetails({ modal }) {
           onChange={(event) => change({ name: event.target.value })}
         />
       </Field>
-      <Field label="Mobile number" hint="Codes for a forgotten password go here.">
+      <Field label="Mobile number" hint="You can leave it empty.">
         <input
           type="tel"
           value={draft.phone}

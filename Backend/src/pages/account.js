@@ -73,10 +73,11 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   async function askForCode() {
     const { by, wait: seconds } = await send('POST', '/auth/recovery', { email: typed.get() })
-    const place = by === 'mobile' ? 'mobile number' : 'email address'
+    const [place, help] =
+      by === 'mobile' ? ['mobile number', 'Ask'] : ['email address', 'Look into the spam folder too, or ask']
     $('#sent').textContent =
-      `If ${typed.get()} has an account, the code is on its way to its ${place}. Nothing after a minute? ` +
-      'Ask your admin for a new password.'
+      `If ${typed.get()} has an account, the code is on its way to its ${place}. ` +
+      `Nothing after a minute? ${help} your admin for a new password.`
     wait(seconds)
   }
 
@@ -114,21 +115,27 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     async verify() {
       await send('POST', '/auth/email/confirm', { token })
-      tellTabs('logout')
-      location.replace('/account/login?ready')
+      // A new address signs everybody out. The one that was there before does not.
+      const isIn = await request('/auth/session').then(
+        () => true,
+        () => false
+      )
+      tellTabs(isIn ? 'login' : 'logout')
+      location.replace(isIn ? '/#Profile' : '/account/login?ready')
     },
     async email(body) {
       await send('POST', '/me/email-verifications', body)
+      typed.set('')
       form.reset()
-      say('Check your inbox to finish.', true)
+      say('Check your inbox to finish, and the spam folder too.', true)
     },
   }
 
   if (location.search === '?changed') say('Your password is changed. Sign in with the new one.', true)
   if (location.search === '?ready') say('Your email is confirmed. Sign in to continue.', true)
-  if (email && form.dataset.does !== 'email') {
+  if (email) {
     email.value = typed.get()
-    email.addEventListener('change', () => typed.set(email.value.trim()))
+    if (form.dataset.does !== 'email') email.addEventListener('change', () => typed.set(email.value.trim()))
   }
   if (again)
     again.onclick = async () => {

@@ -101,7 +101,7 @@ function Contact() {
         />
       }
     >
-      <Detail first icon="mail" name="Email" value={me.email} />
+      <Detail first icon="mail" name={me.verified === false ? 'Email, not confirmed yet' : 'Email'} value={me.email} />
       <Detail icon="phone" name="Mobile number" value={showMobile(me.phone) || 'Not added'} />
       <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
     </Standout>
@@ -226,13 +226,29 @@ function Setup() {
 }
 
 function Account() {
-  const { assist, open } = useApp()
+  const { accounts, assist, open } = useApp()
+  const unconfirmed = accounts.me.verified === false
   return (
     <Card>
       <Text kind="heading" accessibilityRole="header">
         Signing in
       </Text>
-      <Setting first icon="lock" name="Password" text="Change it any time" onPress={() => open('password')} />
+      {unconfirmed && (
+        <Setting
+          first
+          icon="mail"
+          name="Confirm your email"
+          text="So that you can get back in"
+          onPress={() => open('confirmEmail')}
+        />
+      )}
+      <Setting
+        first={!unconfirmed}
+        icon="lock"
+        name="Password"
+        text="Change it any time"
+        onPress={() => open('password')}
+      />
       <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onPress={() => open('setup')} />
       {assist?.settings && (
         <Setting icon="spark" name="Assistant" text="Chat, suggestions and privacy" onPress={assist.settings} />

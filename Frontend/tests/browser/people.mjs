@@ -1,7 +1,10 @@
 // Accounts: getting in, a forgotten password, and what each role can do with other people.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { createRequire } from 'node:module'
 import { desktop, owner, patience, phone, run } from './harness.mjs'
+
+const { createMessages } = createRequire(import.meta.url)('../../../Backend/src/services/messages.js')
 
 const password = 'Test-' + randomUUID()
 const admin = { name: 'Bela Shah', email: 'bela@example.test', role: 'Admin' }
@@ -21,6 +24,27 @@ async function elsewhere({ context, origin }) {
       await p.getByRole('button', { name: 'Sign in' }).click()
     },
     close: () => other.close(),
+  }
+}
+
+/** Sends real emails to the pretend inbox of `npm.cmd run db`. Gives the last one for an address, and deletes it there. */
+function pretendInbox({ config, store }) {
+  const inbox = 'http://127.0.0.1:8025/api/v1/'
+  const local = { SMTP_URL: 'smtp://127.0.0.1:1025', MAIL_FROM: 'MoneyManager <no-reply@money.test>' }
+  Object.assign(config, createMessages(local, { store }))
+  return async (address) => {
+    const find = async () =>
+      (await (await fetch(inbox + 'search?query=' + encodeURIComponent('to:' + address))).json()).messages
+    let found = []
+    for (let i = 0; i < 100 && !found.length; i++) {
+      found = await find()
+      if (!found.length) await new Promise((done) => setTimeout(done, 100))
+    }
+    assert.equal(found.length, 1, 'one email')
+    const { Text, HTML, Subject } = await (await fetch(inbox + 'message/' + found[0].ID)).json()
+    await fetch(inbox + 'messages', { method: 'DELETE', body: JSON.stringify({ IDs: [found[0].ID] }) })
+    assert.equal(HTML, '')
+    return { text: Text, subject: Subject }
   }
 }
 const lastCode = async ({ p, server }, before) => {
@@ -261,6 +285,58 @@ run({
       await click('Sign in')
       await p.locator('.app').waitFor()
       assert.equal(await p.evaluate(() => sessionStorage.getItem('moneymanager:email')), null)
+    },
+  },
+
+  'email-confirmed-and-used': {
+    hash: '#Profile',
+    async run({ p, click, fill, tap, see, gone, sheet, server, origin }) {
+      const { codes, deliver } = server.config
+      const readEmail = pretendInbox(server)
+      // Every journey uses the same inbox, so this person has an address of their own.
+      const email = 'asha-' + randomUUID() + '@example.test'
+      await server.store.users.collection.updateOne({ email: owner.email }, { $set: { email } })
+      try {
+        await p.reload()
+        await see('Email, not confirmed yet')
+        await click(/^Confirm your email/)
+        await fill('Current password', 'not-the-one')
+        await tap('Send the link')
+        await see('Check your current password.')
+        await fill('Current password', owner.password)
+        await tap('Send the link')
+        await sheet()
+          .getByText('The link is on its way to ' + email)
+          .waitFor()
+        const link = await readEmail(email)
+        assert.equal(link.subject, 'Confirm your email for MoneyManager')
+        await p.goto(/^http\S+$/m.exec(link.text)[0])
+        // The private part of the link does not stay in the address bar.
+        assert.equal(p.url(), origin + '/account/verify')
+        await click('Confirm email')
+        // Whoever was signed in still is.
+        await p.waitForURL('**/#Profile')
+        await see(email)
+        await gone('Email, not confirmed yet')
+        await click('Sign out')
+        await p.waitForURL('**/account/login')
+        await p.getByText('Forgot your password?').click()
+        await see('to the email address in your account')
+        await p.getByLabel('Email').fill(email)
+        await click('Send code')
+        await see('Look into the spam folder too')
+        const [, code] = /^ {4}(\d{6})$/m.exec((await readEmail(email)).text)
+        await p.getByLabel('Code').fill(code)
+        await see('Choose a new password')
+        await p.getByLabel('Password', { exact: true }).fill(password)
+        await click('Change password')
+        await p.waitForURL('**/account/login?changed')
+        await p.getByLabel('Password', { exact: true }).fill(password)
+        await click('Sign in')
+        await p.locator('.app').waitFor()
+      } finally {
+        Object.assign(server.config, { codes, deliver })
+      }
     },
   },
 

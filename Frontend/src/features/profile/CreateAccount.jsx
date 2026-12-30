@@ -42,7 +42,7 @@ export function CreateAccount({ back }) {
             onChange={(event) => change({ name: event.target.value })}
           />
         </Field>
-        <Field label="Email" hint="They sign in with it.">
+        <Field label="Email" hint="They sign in with it, and a code goes there if they forget their password.">
           <input
             type="email"
             value={draft.email}
@@ -51,7 +51,7 @@ export function CreateAccount({ back }) {
             onChange={(event) => change({ email: event.target.value })}
           />
         </Field>
-        <Field label="Mobile number" hint="For a code if they forget their password. You can add it later.">
+        <Field label="Mobile number" hint="You can leave it empty.">
           <input
             type="tel"
             value={draft.phone}

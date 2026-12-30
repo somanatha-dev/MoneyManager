@@ -185,7 +185,12 @@ export function EnterCode({ progress, go }: StepProps) {
     <Form gap={14}>
       <Field
         label="Code"
-        hint={`If ${email} has an account, the code is on its way to its ${by === 'email' ? 'email address' : 'mobile number'}. Nothing after a minute? Ask your admin for a new password.`}
+        hint={
+          `If ${email} has an account, the code is on its way to its ` +
+          (by === 'email'
+            ? 'email address. Nothing after a minute? Look into the spam folder too, or ask your admin for a new password.'
+            : 'mobile number. Nothing after a minute? Ask your admin for a new password.')
+        }
       >
         <Input
           label="Code"

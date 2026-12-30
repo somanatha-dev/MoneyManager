@@ -17,7 +17,7 @@ import { AskForCode, ChoosePassword, EnterCode, Login, ResetPassword, type Progr
 
 const steps = {
   login: ['Welcome back', 'Sign in to see where your money goes.', Login],
-  ask: ['Forgot your password?', 'We send a code to the mobile number in your account.', AskForCode],
+  ask: ['Forgot your password?', 'We send a code to the email address in your account, if you have confirmed it.', AskForCode],
   check: ['Enter the code', 'It has six digits and works for 10 minutes.', EnterCode],
   reset: ['Choose a new password', 'You will be signed out everywhere else.', ResetPassword],
   choose: [

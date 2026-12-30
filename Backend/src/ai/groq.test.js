@@ -73,8 +73,10 @@ test('the connection to Groq', async (t) => {
   const { store, close } = await startTest()
   t.after(close)
   let time = Date.parse('2026-12-27T10:00:00Z')
+  // Only the tests about a slow model say how long one may take. A computer that is busy for a moment must not count.
+  const patient = { second: 60000, last: 90000 }
   /** A fresh allowance and a fresh Groq that gives this answer. */
-  async function begin(answer, settings = {}, times) {
+  async function begin(answer, settings = {}, times = { answer: patient, small: patient }) {
     await store.aibudget.deleteMany({})
     const groq = fakeGroq({ any: typeof answer === 'function' ? answer : () => answer })
     const notes = []

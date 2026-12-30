@@ -49,10 +49,10 @@ export function EditMe() {
             change={(name) => change({ name })}
           />
         </Field>
-        <Field label="Email" hint="You can change your email on the website.">
+        <Field label="Email" hint="A code goes here if you forget your password. You can change it on the website.">
           <Input label="Email" value={draft.email} editable={false} change={() => {}} />
         </Field>
-        <Field label="Mobile number" hint="A code goes here if you forget your password.">
+        <Field label="Mobile number" hint="You can leave it empty.">
           <Input
             label="Mobile number"
             value={draft.phone}
