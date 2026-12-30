@@ -211,6 +211,7 @@
   letter-spacing: -0.01em;
   text-align: center;
   line-height: 1.2;
+  overflow-wrap: anywhere;
 }
 .top-categories .tile {
   width: 52px;

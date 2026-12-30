@@ -4,7 +4,7 @@ import { Button, TextButton } from '@/components/buttons'
 import { Checkbox } from '@/components/controls'
 import { AmountInput, DateField, DayField, Field, FieldRow, Form, isMonthDay, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
-import { datePart, fresh, label, parseAmount } from '@/domain/model.js'
+import { datePart, dayOf, fresh, label, parseAmount } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import { onThisPhone } from '@/state/store'
 
@@ -17,7 +17,10 @@ export function Start() {
   const [pay, setPay] = useState('')
   const [payday, setPayday] = useState('1')
   const [limit, setLimit] = useState('')
-  const [included, setIncluded] = useState(false)
+  // Whoever starts after payday mostly has this month's salary already. Until they say something else, that is assumed.
+  const [answer, setAnswer] = useState<boolean | null>(null)
+  const passed = !!pay && isMonthDay(payday) && dayOf(datePart(date), Number(payday)) <= date
+  const included = answer ?? passed
   const [message, setMessage] = useState('')
 
   function submit() {
@@ -30,7 +33,8 @@ export function Start() {
     const since = datePart(date)
     const db = fresh(date)
     db.opening = cash.startsWith('-') ? -opening : opening
-    if (included) db.included = since
+    // Without an amount there is no money that could have it.
+    if (included && cash) db.included = since
     if (salary) db.rates.push({ since, salary, payday: Number(payday) })
     if (budget) db.plans.push({ since, budget, fixed: 0 })
     start(db)
@@ -72,7 +76,7 @@ export function Start() {
         <Field label="Start tracking from">
           <DateField label="Start tracking from" value={date} max={today} change={setDate} />
         </Field>
-        <Checkbox on={included} change={setIncluded}>
+        <Checkbox on={included} change={setAnswer}>
           {`That money already has ${label(date, { month: 'long' })}’s salary`}
         </Checkbox>
       </Form>

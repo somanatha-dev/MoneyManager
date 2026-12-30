@@ -47,6 +47,20 @@ The browser never stores the ledger itself. It only remembers the theme, hidden 
 
 **Profile → Backup** saves or restores a file, and can erase everything to start again. **Undo** in the message afterwards takes either back. Entries that were kept in the browser before there were accounts can be brought in there too.
 
+## What somebody can spend a day
+
+`src/domain/allowance.js` works out the figure on Home, for the website, the phone app and the assistant. It is the smaller of two amounts, so it is right from any day and with any amount of money:
+
+| Amount | How it is worked out |
+| --- | --- |
+| **What the limit allows** | The limit for the month, without what was spent and what unpaid bills still need, shared over the days that are left. In the month somebody starts, the days before the start take their share with them |
+| **What there really is** | The cash, without unpaid bills, loans that are due and money for goals, shared over the days until payday |
+
+- When the money decides, Home says "Your money decides, not your limit", and **How it works** shows both sums.
+- Nobody has to say how much money they have. Without that, only the limit counts.
+- For seven days after payday, a salary that nobody has recorded counts as on its way. It can come any day, so what is left is shown as one amount "until your salary comes" and not shared over another month.
+- After 9 in the evening, or once the day is marked as checked, today does not count any more.
+
 ## The assistant
 
 It is in `src/features/assistant`. Open it with **Ask**. The server answers from the person's own entries. [Its guide](../Backend/AI-ASSISTANT.md) lists every place where it appears, what is sent to the AI, and the limits.

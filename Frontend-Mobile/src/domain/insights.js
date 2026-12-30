@@ -61,8 +61,8 @@ export function notices({ db, data, month, today, salaryDue, fmt }) {
       open: ['loan', { id: late.id }],
     },
     data.cash < Math.max(0, data.left ?? 0) && {
-      title: 'Cash is lower than what you can spend',
-      text: `You have ${fmt(data.cash)} in cash.`,
+      title: 'You have less than your limit',
+      text: `So your ${fmt(data.cash)} in cash decides what you can spend.`,
       open: ['cash'],
     },
     data.fixedUnpaid > 0 && {

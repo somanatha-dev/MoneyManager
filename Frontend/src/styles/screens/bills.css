@@ -164,6 +164,10 @@
   color: inherit;
 }
 .bill-card h2 {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
   font-size: 22px;
   letter-spacing: -0.022em;
   line-height: 1.2;
@@ -418,6 +422,7 @@
   }
   .weeks-line {
     position: relative;
+    container-type: inline-size;
     height: 132px;
     margin: 0 60px 0 20px;
     padding: 0;
@@ -450,8 +455,12 @@
   .weeks-line li small {
     display: block;
     margin-left: -10px;
+    /* Names on one line are at least five of the 35 days apart. */
+    max-width: calc(100cqw * 4.7 / 35);
+    overflow: hidden;
     font-size: 15px;
     line-height: 1.35;
+    text-overflow: ellipsis;
   }
   .weeks-line li small {
     color: var(--muted);

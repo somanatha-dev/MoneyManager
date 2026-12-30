@@ -128,9 +128,24 @@ export type Summary = Record<EntryType, number> & {
   left: number | null
   dailyLimit: number | null
 }
+/** What there really is until the next salary, without what bills, loans and goals already need. */
+export type MoneyLeft = {
+  cash: number
+  bills: number
+  loans: number
+  goals: number
+  free: number
+  until: string
+  left: number
+  /** This month's salary has not come yet, and can come any day. */
+  late: boolean
+  daily: number
+}
 export type Allowance = {
   budget: number
   spent: number
+  /** The part of the limit for the days before somebody started, in the month they did. */
+  before: number
   kept: number
   bills: BillItem[]
   pending: number
@@ -138,6 +153,11 @@ export type Allowance = {
   from: string
   last: string
   left: number
+  byLimit: number
+  /** Null when nobody has said how much money there is. */
+  money: MoneyLeft | null
+  /** The money decides, not the limit. */
+  isShort: boolean
   daily: number
   payday: string
   untilPayday: boolean

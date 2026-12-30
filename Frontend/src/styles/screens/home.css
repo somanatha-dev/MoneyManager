@@ -103,6 +103,7 @@
   font: 600 23px/1.2 var(--display);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.04em;
+  white-space: nowrap;
 }
 .home-money .between {
   margin: 6px 0 -12px;

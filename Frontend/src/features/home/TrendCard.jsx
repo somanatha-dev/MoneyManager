@@ -4,15 +4,14 @@ import { PaceChart } from '../../components/charts/PaceChart.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { everydaySeries } from '../../domain/chartData.js'
 import { topLeak } from '../../domain/insights.js'
-import { days, earlier, label, lastDay } from '../../domain/model.js'
+import { days, earlier, evenPace, firstDay, label, lastDay } from '../../domain/model.js'
 import { FlowSummary, NeedsSplit } from '../reports/sections.jsx'
 
-function paceStory({ data, month, today, fmt, hidden }) {
-  const count = days(month)
+function paceStory({ db, data, month, today, fmt, hidden }) {
   const day = Number(earlier(today, lastDay(month)).slice(-2))
   const limit = data.dailyLimit
   if (limit == null) return ['Your spending so far', 'Set a limit to compare it with an even pace.']
-  const gap = Math.round((limit * day) / count) - data.everyday
+  const gap = evenPace(db, month, day, limit) - data.everyday
   const rupees = Math.round(Math.abs(gap) / 100) * 100
   const side = gap < 0 ? 'over pace' : 'under pace'
   return [
@@ -22,7 +21,7 @@ function paceStory({ data, month, today, fmt, hidden }) {
 }
 
 function Pace() {
-  const { data, month, today, prefs } = useApp()
+  const { db, data, month, today, prefs } = useApp()
   const last = Number(earlier(today, lastDay(month)).slice(-2))
   if (prefs.hidden) return <p className="empty">The chart is hidden with your amounts.</p>
   return (
@@ -30,6 +29,7 @@ function Pace() {
       series={everydaySeries(data.rows, last)}
       limit={data.dailyLimit}
       count={days(month)}
+      first={firstDay(db, month)}
       name={'Everyday spending up to ' + label(earlier(today, lastDay(month)), { day: 'numeric', month: 'long' })}
     />
   )

@@ -22,7 +22,7 @@ const { oneOff } = require('../../../Frontend/src/domain/observe.js')
 const { words } = require('../../../Frontend/src/domain/suggest.js')
 const { allowance } = require('../../../Frontend/src/domain/allowance.js')
 const { spentByCategory, openLoans } = require('../../../Frontend/src/domain/insights.js')
-const { days, names, shift, summary, unreviewedDates } = require('../../../Frontend/src/domain/model.js')
+const { evenPace, names, shift, summary, unreviewedDates } = require('../../../Frontend/src/domain/model.js')
 const { unpaid } = require('../../../Frontend/src/domain/bills.js')
 const { goalPlan } = require('../../../Frontend/src/domain/forecast.js')
 
@@ -647,12 +647,16 @@ const noLimit = (scope) => ({
 function limit({ db, today, scope }) {
   const plan = allowance(db, today)
   if (!plan) return noLimit(scope)
-  const { budget, spent, kept: aside, free, daily, last, pending } = plan
+  const { budget, spent, before, kept: aside, free, daily, last, pending, money, isShort } = plan
+  const payday = plan.payday && 'payday on ' + p.label(plan.payday)
+  const until = money?.late ? 'your salary comes' : payday || p.label(last)
   return {
     text:
-      free >= 0
-        ? say`You have ${rupees(free)} left to spend until ${p.label(last)}. That is about ${rupees(daily)} a day.`
-        : say`You are ${rupees(-free)} past what your limit leaves for this month, once your bills are counted.`,
+      free < 0
+        ? say`You are ${rupees(-free)} past what your limit leaves for this month, once your bills are counted.`
+        : isShort
+          ? say`You have ${rupees(money.free)} until ${until}, without what is due before then. That is about ${rupees(daily)} a day. Your limit would allow more, but the money is not there.`
+          : say`You have ${rupees(free)} left to spend until ${p.label(last)}. That is about ${rupees(daily)} a day.`,
     metrics: [
       { name: 'Monthly limit', value: budget },
       {
@@ -661,7 +665,9 @@ function limit({ db, today, scope }) {
         filter: { from: p.datePart(today) + '-01', to: today, types: ['expense'] },
       },
       { name: 'Kept for bills', value: aside },
-      { name: 'Left to spend', value: free },
+      ...(before ? [{ name: 'The days before you started', value: before }] : []),
+      { name: isShort ? 'Left of the limit' : 'Left to spend', value: free },
+      ...(isShort ? [{ name: 'Money you have for it', value: money.free }] : []),
     ],
     source: pending
       ? say`${count(pending, 'bill')} without an amount ${pending === 1 ? 'is' : 'are'} not counted.`
@@ -676,7 +682,7 @@ function pace({ db, today, scope }) {
   const data = summary(db, month + '-01', today)
   if (data.dailyLimit == null) return noLimit(scope)
   const passed = Number(today.slice(8))
-  const even = p.round((data.dailyLimit * passed) / days(month))
+  const even = evenPace(db, month, passed, data.dailyLimit)
   const gap = data.everyday - even
   const filter = { from: month + '-01', to: today, types: ['expense'], fixed: false }
   const rows = pick(db, filter)

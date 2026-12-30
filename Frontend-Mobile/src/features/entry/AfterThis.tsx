@@ -4,7 +4,7 @@ import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-n
 import { Backdrop } from '@/components/Backdrop'
 import { Dial, DialCentre, DialFoot } from '@/components/charts/Dial'
 import { Text } from '@/components/Text'
-import { allowance, dayIsOver } from '@/domain/allowance.js'
+import { allowance, dayIsOver, untilText } from '@/domain/allowance.js'
 import { dailyTotals, planPerDay } from '@/domain/insights.js'
 import { datePart, days, label, lastDay, summary } from '@/domain/model.js'
 import { useApp } from '@/state/app'
@@ -83,7 +83,7 @@ function MonthAfter({ row, width }: { row: Row; width: number }) {
   const over = after.free < 0
   const text = over
     ? { figure: fmt(-after.free), below: 'over your limit' }
-    : { figure: fmt(after.daily), below: 'a day until ' + (before.untilPayday ? 'payday' : label(before.last)) }
+    : { figure: fmt(after.daily), below: untilText(after) }
   const dial = width - 28
   return (
     <View style={[styles.side, { width, backgroundColor: hero.solid }]}>

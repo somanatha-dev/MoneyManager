@@ -3,7 +3,7 @@
 import { templateFor } from './billCards.js'
 import { likelyMatches, rule, templates, unpaid, validDate } from './bills.js'
 import { openLoans } from './insights.js'
-import { capital, numberPattern, readAmounts, readDate, tidy, toNumber } from './language.js'
+import { capital, gist, numberPattern, readAmounts, readDate, tidy, toNumber } from './language.js'
 import { effective, parseAmount, shift, sum, toInput, uid } from './model.js'
 import { suggestCategory, words } from './suggest.js'
 
@@ -43,9 +43,6 @@ function kindOf(text) {
   return kind
 }
 
-const opening =
-  /^(?:invest(?:ed)? in|borrowed(?: money)? from|transferred to|moved to|put in|i|we|borrowed|invested|also|just|have|had|paid|spent|bought|purchased|received|got|gave|took|a|an|the|my|for|on|of|at|to|in|was|were|is|rs|worth)\s+/i
-const ending = /\s+(?:for|on|of|at|to|in|was|were|is|a|an|the|my|and|worth|costing|by|from)$/i
 /** What is left of a piece after its amount and date. */
 function noteOf(piece, remove) {
   let note = piece
@@ -53,16 +50,7 @@ function noteOf(piece, remove) {
     const at = note.toLowerCase().indexOf(part.toLowerCase())
     if (at >= 0) note = note.slice(0, at) + ' ' + note.slice(at + part.length)
   }
-  note = note
-    .replace(/[()"“”:]+/g, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
-  for (let old = ''; old !== note;) {
-    old = note
-    note = (note + ' ').replace(opening, '').trim()
-    note = (' ' + note).replace(ending, '').trim()
-  }
-  return capital(note.replace(/^[\s,.-]+|[\s,.-]+$/g, '')).slice(0, 100)
+  return capital(gist(note.replace(/[()"“”:]+/g, ' ')).replace(/^[\s,.-]+|[\s,.-]+$/g, '')).slice(0, 100)
 }
 
 /** The unpaid bill a payment is probably for, or nothing. The nearest date wins. */

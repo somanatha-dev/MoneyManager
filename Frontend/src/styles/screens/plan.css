@@ -133,6 +133,7 @@
   width: 0;
   display: flex;
   justify-content: center;
+  white-space: nowrap;
 }
 .limit-pin {
   position: absolute;

@@ -157,6 +157,21 @@ run({
       await line.press('Enter')
       await see('₹60')
       assert.equal(rows(await load(), 6000)[0].cat, 'car')
+      // A sentence gives a category the name of the thing, and is never the name itself.
+      await line.fill('I bought a top for rs 700')
+      await line.press('Enter')
+      await see('Top, ₹700')
+      const before = (await load()).cats.length
+      await line.fill('I bought some things too much for rs 900')
+      await line.press('Enter')
+      const sheet = p.locator('dialog[open]')
+      await sheet.locator('.top-categories button').first().click()
+      await sheet.getByRole('button', { name: 'Save', exact: true }).click()
+      await see('₹900')
+      const after = await load()
+      assert.equal(rows(after, 90000)[0].note, 'I bought some things too much for rs')
+      assert.equal(after.cats.length, before)
+      assert.equal(await line.inputValue(), '')
     },
   },
 

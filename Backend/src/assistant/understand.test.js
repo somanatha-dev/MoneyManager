@@ -381,3 +381,17 @@ test('sentences from the AI only stay when every figure is ours', () => {
   ])
     assert.equal(check(bad), undefined, bad)
 })
+
+test('a limit is not money somebody has', () => {
+  const db = migrateLedger({ ...sample(), rows: [], bills: [], start: '2026-12-30' })
+  db.rows = [{ ...sample().rows.find(({ type }) => type === 'expense'), date: '2026-12-30', amount: 5000 }]
+  Object.assign(db, { opening: 15000, included: '2026-12', goals: [], loans: [] })
+  db.rates = [{ since: '2026-12', salary: 3000000, payday: 1 }]
+  db.plans = [{ since: '2026-12', budget: 2000000, fixed: 0 }]
+  const { text } = chat(db, '2026-12-30')('How much can I spend a day?')
+  assert.match(text, /You have ₹100 until payday on .*1 Jan.*about ₹50 a day\./)
+  assert.match(text, /Your limit would allow more, but the money is not there\./)
+  // With enough money the limit decides, as always.
+  const rich = chat({ ...db, opening: 5000000 }, '2026-12-30')('How much can I spend a day?')
+  assert.match(rich.text, /left to spend until/)
+})

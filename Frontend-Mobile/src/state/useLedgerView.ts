@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { salaryIsDue } from '@/domain/allowance.js'
 import { unpaid } from '@/domain/bills.js'
 import { placeOf } from '@/domain/filters.js'
 import { datePart, dayOf, earlier, effective, lastDay, summary } from '@/domain/model.js'
@@ -29,7 +30,7 @@ export function useLedgerView(db: LedgerData, today: string) {
       data,
       payDate,
       items: unpaid(db, today),
-      salaryDue: Boolean(db.included !== month && rate.salary && !data.salary && payDate <= today),
+      salaryDue: salaryIsDue(db, month, today),
       filters,
       setFilters,
       reportFrom,

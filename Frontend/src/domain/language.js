@@ -389,4 +389,18 @@ export function readFilter(db, text, today) {
   }
 }
 
+const opening =
+  /^(?:invest(?:ed)? in|borrowed(?: money)? from|transferred to|moved to|put in|i|we|borrowed|invested|also|just|have|had|paid|spent|bought|purchased|received|got|gave|took|a|an|the|my|for|on|of|at|to|in|was|were|is|rs|worth)\s+/i
+const ending = /\s+(?:for|on|of|at|to|in|was|were|is|a|an|the|my|and|worth|costing|by|from|rs)$/i
+/** The words that say what it was. "I bought a top for rs" is about a top. */
+export function gist(text) {
+  let words = text.replace(/\s+/g, ' ').trim()
+  for (let old = ''; old !== words;) {
+    old = words
+    words = (words + ' ').replace(opening, '').trim()
+    words = (' ' + words).replace(ending, '').trim()
+  }
+  return words
+}
+
 export { title as capital }

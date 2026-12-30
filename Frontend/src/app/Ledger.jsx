@@ -12,6 +12,7 @@ import { flushSync } from 'react-dom'
 import { chatView, useAssist } from '../features/assistant/useAssist.jsx'
 import { useAssistant } from '../features/assistant/useAssistant.js'
 import { withPassword } from '../domain/account.js'
+import { salaryIsDue } from '../domain/allowance.js'
 import { apply } from '../domain/apply.js'
 import { unpaid } from '../domain/bills.js'
 import { startCommand } from '../domain/commands.js'
@@ -86,7 +87,7 @@ export function Ledger() {
   const items = useMemo(() => unpaid(db, today), [db, today])
   const rate = useMemo(() => effective(db.rates, month), [db, month])
   const payDate = dayOf(month, rate.payday || 1)
-  const salaryDue = Boolean(db.included !== month && rate.salary && !data.salary && payDate <= today)
+  const salaryDue = salaryIsDue(db, month, today)
   const current = stack.at(-1)
   const [toast, setToast] = useToast(!!current)
 

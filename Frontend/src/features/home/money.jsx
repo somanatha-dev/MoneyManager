@@ -34,7 +34,7 @@ function CategoryStrip() {
                   <Icon name="plus" size={11} weight={3.4} />
                 </i>
               </span>
-              {cat.name}
+              <span className="strip-name">{cat.name}</span>
             </button>
           )
         })}
@@ -54,7 +54,7 @@ export function MoneyCard({ share, current }) {
     ? [
         ['Spent', data.expense, '--f-spent'],
         [keptLabel(share.bills), share.kept, '--f-inv'],
-        ['Free', Math.max(0, share.free), '--f-left'],
+        ['Free', share.isShort ? share.money.free : Math.max(0, share.free), '--f-left'],
       ]
     : limit != null
       ? [
@@ -86,9 +86,11 @@ export function MoneyCard({ share, current }) {
         <span className="sub">
           {prefs.hidden
             ? 'Amounts are hidden'
-            : limit != null
-              ? `${Math.round(ratio(data.expense, limit))}% of ${fmt(limit)} used`
-              : 'No spending limit yet'}
+            : share?.isShort
+              ? 'Your money decides, not your limit'
+              : limit != null
+                ? `${Math.round(ratio(data.expense, limit))}% of ${fmt(limit)} used`
+                : 'No spending limit yet'}
         </span>
         <button type="button" className="text-button" onClick={() => open(limit == null ? 'budget' : 'budgetDetail')}>
           {limit == null ? 'Set a limit' : current ? 'How it works' : 'Details'}

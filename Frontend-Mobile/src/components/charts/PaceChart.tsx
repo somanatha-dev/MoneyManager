@@ -15,11 +15,13 @@ type PaceProps = {
   series: number[]
   limit: number | null
   count: number
+  /** The day somebody started in this month, if that was not the first. */
+  first?: number
   name: string
 }
 
 /** Running everyday spending against the same limit spread evenly over the month. */
-export function PaceChart({ series, limit, count, name }: PaceProps) {
+export function PaceChart({ series, limit, count, first = 1, name }: PaceProps) {
   const c = useColors()
   const id = useId().replace(/[^a-z0-9]/gi, '')
   const [width, setWidth] = useState(0)
@@ -39,7 +41,8 @@ export function PaceChart({ series, limit, count, name }: PaceProps) {
   if (points.length === 1) points.unshift([0, height])
   const line = 'M' + points.map((p) => p.map((n) => n.toFixed(1)).join(' ')).join('L')
   const [endX, endY] = points.at(-1) || [0, height]
-  const even = limit ? y((limit * days.length) / count) : null
+  const pace = (day: number) => y(((limit || 0) * Math.max(0, day - first + 1)) / count)
+  const even = limit ? pace(days.length) : null
   const area = `${line}L${endX.toFixed(1)} ${height}L${points[0]?.[0] || 0} ${height}Z`
   const fill = split(c.paceArea)
   const dots = split(c.paceDots)
@@ -89,10 +92,10 @@ export function PaceChart({ series, limit, count, name }: PaceProps) {
             <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
               {limit ? (
                 <Line
-                  x1={0}
-                  y1={y(limit / count)}
+                  x1={share(first) * width}
+                  y1={pace(first)}
                   x2={width}
-                  y2={y(limit)}
+                  y2={pace(count)}
                   stroke={c.muted}
                   strokeWidth={1.5}
                   strokeDasharray="1 6"

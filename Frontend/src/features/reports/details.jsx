@@ -32,6 +32,13 @@ function useRange(modal) {
   return { from: modal.from || month + '-01', to: modal.to || earlier(today, lastDay(month)) }
 }
 
+const Shared = ({ from, to, left }) => (
+  <Pair
+    name={left === 1 ? 'For ' + label(to) : `Shared over ${label(from)} to ${label(to)}`}
+    value={left === 1 ? '1 day' : left + ' days'}
+  />
+)
+
 // The sum behind "₹X a day", one line for each step.
 export function AllowanceDetail() {
   const { db, data, month, today, time, fmt, open, close } = useApp()
@@ -54,6 +61,9 @@ export function AllowanceDetail() {
     <div className="form">
       <div>
         <Pair name={`Your ${monthTitle} limit`} value={fmt(data.budget)} onClick={() => open('budget')} />
+        {share?.before > 0 && (
+          <Pair name={`The days before you started on ${label(db.start)}`} value={minus(share.before)} />
+        )}
         <Pair name="Everyday spending" value={minus(data.everyday)} onClick={list('Everyday spending', false)} />
         <Pair name="Paid bills" value={minus(data.fixed)} onClick={list('Paid bills', true)} />
         {share?.kept > 0 && (
@@ -64,17 +74,23 @@ export function AllowanceDetail() {
           name={free < 0 ? 'Over your limit' : share ? 'Free to spend' : 'Left at the end'}
           value={fmt(Math.abs(free))}
         />
-        {share && (
-          <Pair
-            name={
-              share.left === 1
-                ? 'For ' + label(share.last)
-                : `Shared over ${Number(share.from.slice(-2))} to ${label(share.last)}`
-            }
-            value={share.left === 1 ? '1 day' : share.left + ' days'}
-          />
-        )}
+        {share && <Shared from={share.from} to={share.last} left={share.left} />}
       </div>
+      {share?.isShort && (
+        <div>
+          <p>You have less than that, so your money decides:</p>
+          <Pair name="Cash you have" value={fmt(share.money.cash)} onClick={() => open('cash')} />
+          {share.money.bills > 0 && <Pair name="Bills until then" value={minus(share.money.bills)} />}
+          {share.money.loans > 0 && <Pair name="Loans to pay back" value={minus(share.money.loans)} />}
+          {share.money.goals > 0 && <Pair name="Put aside for goals" value={minus(share.money.goals)} />}
+          <Pair
+            total
+            name={share.money.late ? 'Yours until your salary comes' : share.payday ? 'Yours until payday' : 'Yours'}
+            value={fmt(share.money.free)}
+          />
+          <Shared from={share.from} to={share.money.until} left={share.money.left} />
+        </div>
+      )}
       {share && (
         <div className="each-day">
           Each day

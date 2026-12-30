@@ -95,7 +95,7 @@ function MoneyFigures({ share, current }: { share: Allowance | null; current: bo
     ? [
         ['Spent', data.expense, flow.spent],
         [keptLabel(share.bills), share.kept, flow.invested],
-        ['Free', Math.max(0, share.free), flow.left],
+        ['Free', share.isShort ? share.money!.free : Math.max(0, share.free), flow.left],
       ]
     : limit != null
       ? [
@@ -114,9 +114,11 @@ function MoneyFigures({ share, current }: { share: Allowance | null; current: bo
         <Text kind="sub" style={styles.fill}>
           {prefs.hidden
             ? 'Amounts are hidden'
-            : limit != null
-              ? `${Math.round(ratio(data.expense, limit))}% of ${fmt(limit)} used`
-              : 'No spending limit yet'}
+            : share?.isShort
+              ? 'Your money decides, not your limit'
+              : limit != null
+                ? `${Math.round(ratio(data.expense, limit))}% of ${fmt(limit)} used`
+                : 'No spending limit yet'}
         </Text>
         <TextButton after="right" onPress={() => open(limit == null ? 'budget' : 'budgetDetail')}>
           {limit == null ? 'Set a limit' : current ? 'How it works' : 'Details'}

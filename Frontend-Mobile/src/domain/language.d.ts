@@ -7,6 +7,7 @@ type Amount = { value: number; raw: string; index: number; marked: boolean }
 
 export const tidy: (text: string) => string
 export const capital: (text: string) => string
+export function gist(text: string): string
 export const numberPattern: string
 export const toNumber: (word: string) => number
 export function readAmounts(text: string): Amount[]
