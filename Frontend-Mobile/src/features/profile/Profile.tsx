@@ -261,6 +261,14 @@ function Account() {
         onPress={() => open('password')}
       />
       <Setting icon="laptop" name="Your devices" text="Where you are signed in" onPress={() => open('devices')} />
+      {isSuper(accounts.me) && (
+        <Setting
+          icon="key"
+          name="Recovery codes"
+          text="To get in when no email comes"
+          onPress={() => open('recoveryCodes')}
+        />
+      )}
       <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onPress={() => open('setup')} />
       {assist?.settings && (
         <Setting icon="spark" name="Assistant" text="Chat, suggestions and privacy" onPress={assist.settings} />

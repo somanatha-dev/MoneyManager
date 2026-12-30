@@ -10,16 +10,18 @@ const { bodies: people } = require('../services/people')
 const { bodies: reports } = require('../services/reports')
 const { bodies: assistant } = require('../controllers/assistant')
 const { bodies: accounts } = require('./accounts')
-const { answers, plain, schemas } = require('./answers')
+const { answers, others, plain, schemas } = require('./answers')
 
-const token = z.string().length(43)
 /** What each request may say, by method and path. */
 const bodies = {
   'post /auth/sessions': accounts.login,
-  'post /auth/email/confirm': strict({ token }),
+  'post /auth/sessions/code': accounts.signInCode,
+  'post /auth/sessions/code/again': accounts.codeAgain,
+  'post /auth/confirm': accounts.confirm,
+  'post /auth/email/confirm': accounts.verified,
   'post /auth/recovery': accounts.recovery,
   'post /auth/recovery/check': accounts.code,
-  'post /auth/recovery/complete': strict({ token, password }),
+  'post /auth/recovery/complete': accounts.recovered,
   'post /me/email-verifications': accounts.address,
   'put /me/first-password': accounts.firstPassword,
   'put /me/password': accounts.newPassword,
@@ -55,6 +57,9 @@ const queries = {
 }
 const statuses = {
   'post /auth/sessions': 201,
+  'post /auth/sessions/code': 201,
+  'post /auth/sessions/code/again': 202,
+  'post /me/recovery-codes': 201,
   'post /auth/recovery': 202,
   'post /admin/people': 201,
   'post /reports': 202,
@@ -64,7 +69,7 @@ const statuses = {
 const isFree = (method, path) =>
   path.startsWith('/health/') ||
   ['/app', '/auth/csrf'].includes(path) ||
-  (method === 'post' && path.startsWith('/auth/'))
+  (method === 'post' && path.startsWith('/auth/') && path !== '/auth/confirm')
 /** What changes a ledger needs its revision and a key. The rest of the assistant does not. */
 const isSave = (method, path) =>
   method !== 'get' &&
@@ -92,6 +97,7 @@ function listRequests() {
         body: bodies[name],
         answer: answers[name] ?? (save ? schemas.News : undefined),
         plain: plain[name],
+        others: others[name] ?? {},
         status: statuses[name] ?? 200,
       }
     })
@@ -113,11 +119,13 @@ function checkAnswer(method, path, status, body) {
   const [address] = path.split('?')
   const request = patterns.find((x) => x.method === method.toLowerCase() && x.pattern.test(address))
   const good = status < 400
-  const { success, error } = (good && request ? expectedOf(request) : refused).safeParse(body)
+  const other = request?.others[status]
+  const expected = other ? { answer: other } : request
+  const { success, error } = (good && request ? expectedOf(expected) : refused).safeParse(body)
   const problem =
     good && !request
       ? 'is not in the list of requests'
-      : good && status !== request.status
+      : good && !other && status !== request.status
         ? `answers with ${status} instead of ${request.status}`
         : !success && 'answers with something else than promised: ' + z.prettifyError(error)
   if (problem) throw Error(`${method.toUpperCase()} ${address} ${problem}`)
@@ -167,6 +175,12 @@ function describe() {
           description: save ? 'What changed, the new revision, and a mark to catch up from' : 'Success',
           content: content(expectedOf(request)),
         },
+        ...Object.fromEntries(
+          Object.entries(request.others).map(([status, answer]) => [
+            status,
+            { description: 'One more step is needed', content: content(expectedOf({ answer })) },
+          ])
+        ),
         default: {
           description: 'Structured error with code, message and request ID',
           content: content(refused),

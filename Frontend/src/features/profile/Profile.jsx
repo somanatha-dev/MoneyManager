@@ -192,6 +192,14 @@ function Account() {
       )}
       <Setting icon="lock" name="Password" text="Change it any time" onClick={() => open('password')} />
       <Setting icon="laptop" name="Your devices" text="Where you are signed in" onClick={() => open('devices')} />
+      {isSuper(accounts.me) && (
+        <Setting
+          icon="key"
+          name="Recovery codes"
+          text="To get in when no email comes"
+          onClick={() => open('recoveryCodes')}
+        />
+      )}
       <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onClick={() => open('setup')} />
       <Setting
         icon="spark"

@@ -100,6 +100,34 @@ They are for codes when somebody forgot their password, and for links that confi
 
 **It is watched.** Brevo deletes a key that was not used for 90 days. So the server asks Brevo once a day whether it would still send, without sending anything, and GitHub looks at the answer each day. An email from GitHub about **Live server** that says "can send emails" means: look into the log of the server.
 
+### Codes at sign-in
+
+With them, somebody who knows a password still cannot sign in on a new device: a code goes to the email address of the account. The setting `LOGIN_CODES` of the host says for whom.
+
+**Switch it on step by step.** If something is wrong with the emails, only the people of that step are affected.
+
+| Step | `LOGIN_CODES` | Who needs a code | Go on when |
+| --- | --- | --- | --- |
+| 0 | `off`, or empty | Nobody | Everybody has version 2 of the phone app. **People** shows "Has version 1 of the app" for those who do not, once `APP_LATEST` is set |
+| 1 | `super` | You | You have tried it for a week, also on another phone |
+| 2 | `admins` | You and all admins | A week without trouble |
+| 3 | `everyone` | All | |
+
+**Before step 1:**
+
+1. Open **Profile → Recovery codes** on the website, make ten, print the file and delete it. Put the paper where the key for the backups is.
+2. Look whether **Profile** still says "Email, not confirmed yet". Then confirm it first, so that you know that emails arrive.
+
+**To change a step:** Render → the service → **Environment** → `LOGIN_CODES` → **Save, rebuild, and deploy**. The log then says "Codes at sign-in: super". A word that it does not know counts as `off`.
+
+**If somebody cannot get in:**
+
+- **No email:** look into the spam folder. Under **People**, look whether the address is right.
+- **Emails do not work at all:** you get in with a code from paper. For everybody else, set `LOGIN_CODES` to `off`. It takes effect within a few minutes.
+- **You have no paper either:** `npm.cmd run superadmin` gives you a new password and prints ten new codes, see [Commands for the real server](#commands-for-the-real-server).
+
+**What this cannot do:** whoever can read somebody's inbox can also ask for a new password. So everybody should protect their mailbox with a second step.
+
 ## 2. Check it
 
 1. `https://your-address/api/v1/health/ready` must say `{"ready":true}`. Give this address to the host as its health check.
@@ -239,7 +267,7 @@ $env:NODE_ENV = 'production'
 $env:MONGODB_URI = Read-Host 'Address of the database'
 ```
 
-- **You are locked out:** `npm.cmd run superadmin name@example.com 9876543210 "Your name"` gives the super admin a new password.
+- **You are locked out:** `npm.cmd run superadmin name@example.com 9876543210 "Your name"` gives the super admin a new password, and prints ten recovery codes for the case that no email comes.
 - **AI has to stop at once:** `npm.cmd run ai -- off`, and later `on`.
 
 Close the window afterwards. It forgets both, so nothing that you try out later can reach the real records.

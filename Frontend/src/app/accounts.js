@@ -2,6 +2,7 @@
 import { withPassword } from '../domain/account.js'
 import { peopleOf } from '../domain/accounts.js'
 import { devicesOf } from '../domain/devices.js'
+import { recoveryCodesOf } from '../domain/recoveryCodes.js'
 import { account, reports, signOut } from './session.js'
 
 /** `confirm` asks for the password again, and `warn` shows a problem. Everything else throws what went wrong. */
@@ -10,6 +11,7 @@ export function accountsOf({ me, people }, { confirm, warn }) {
     ...peopleOf(account, confirm),
     devices: devicesOf(account),
     reports,
+    recoveryCodes: recoveryCodesOf(account, confirm),
     me,
     people,
     signOut: () => signOut().catch(warn),
@@ -29,7 +31,7 @@ export function accountsOf({ me, people }, { confirm, warn }) {
     confirmEmail: (currentPassword) =>
       account.call('/me/email-verifications', { method: 'POST', body: { email: me.email, currentPassword } }),
     /** Proves that it is still the same person. */
-    confirm: (password) => account.signIn(me.email, password),
+    confirm: account.confirm,
     /** This signs out every device, and leads to the sign-in page. */
     async password(password, currentPassword) {
       await account.call('/me/password', { method: 'PUT', body: { password, currentPassword } })

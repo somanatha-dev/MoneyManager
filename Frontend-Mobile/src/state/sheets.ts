@@ -79,6 +79,8 @@ export type SheetOptions = {
   personPassword: { id: string }
   priority: Dates & { level: number }
   privacy: object
+  /** Codes on paper, for the super admin. */
+  recoveryCodes: object
   reminder: object
   /** One mistake in somebody's app, and the list of all of them. */
   report: { id: string }

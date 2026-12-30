@@ -33,6 +33,8 @@ export function mobile(text) {
   const digits = String(text ?? '').replace(/[\s()-]/g, '').replace(/^(?:\+?91|0)(?=\d{10}$)/, '')
   return /^[6-9]\d{9}$/.test(digits) ? digits : ''
 }
+/** "r•••@example.com", for a page where somebody has only typed the password so far. */
+export const hiddenEmail = (email) => email.replace(/^(.)[^@]*/, '$1•••')
 export const showMobile = (phone) => mobile(phone).replace(/^(\d{5})(\d{5})$/, '+91 $1 $2') || phone || ''
 
 /** What is wrong with the details of a person, or nothing. `password` is only there when it was typed. */
@@ -64,7 +66,19 @@ export const personStatus = (person) =>
       ? 'Has not signed in yet'
       : person.temporary
         ? 'Has to choose a password'
-        : person.email
+        : person.oldApp
+          ? 'Has version 1 of the app'
+          : person.email
+
+/** What an admin should know before codes at sign-in are switched on for everybody, or nothing. */
+export const personHint = (person) =>
+  person.invited || !person.on
+    ? ''
+    : person.oldApp
+      ? 'Still has version 1 of the app. It cannot ask for a code, so the new version is needed before the next sign-in.'
+      : person.verified === false
+        ? `${person.email} is not confirmed yet. ${firstName(person.name)} does that in Profile.`
+        : ''
 
 /** What an admin did to an account, by the name the server keeps it under. */
 export const historyWords = {

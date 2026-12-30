@@ -13,6 +13,21 @@ const pages = {
       fields: ['email', 'password'],
       action: ['Sign in', 'Signing in'],
     },
+    // Only on a device that has not proven itself yet, see ../services/signin.js.
+    {
+      does: 'enter',
+      title: 'Enter the code',
+      text: 'This browser is new here. A code by email shows that it is you.',
+      fields: ['code', 'remember'],
+      action: ['Continue', 'Checking'],
+    },
+    {
+      does: 'spare',
+      title: 'Use a recovery code',
+      text: 'It is on the paper that you printed. Each one works once.',
+      fields: ['spare', 'rememberToo'],
+      action: ['Continue', 'Checking'],
+    },
   ],
   forgot: [
     {
@@ -80,6 +95,13 @@ const fields = {
     attributes:
       'class="code" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]{6}" maxlength="6" placeholder="000000" aria-describedby="sent"',
   },
+  spare: {
+    label: 'Recovery code',
+    name: 'code',
+    attributes:
+      'autocomplete="off" autocapitalize="characters" spellcheck="false" maxlength="40" placeholder="ABCD-EFGH-JKLM-NPQR"',
+  },
+  remember: { label: 'Remember this browser for 30 days', check: 'Not on a computer that others use too.' },
   password: secret('Password', 'current-password', 'placeholder="Your password"'),
   newPassword: { ...secret('Password', 'new-password', 'aria-describedby="rule"'), name: 'password' },
   currentPassword: secret('Current password', 'current-password'),
@@ -87,8 +109,11 @@ const fields = {
 
 const icon = (name, state) =>
   `<svg class="${state}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[name]}"/></svg>`
+fields.rememberToo = { ...fields.remember, name: 'remember' }
 const fieldHtml = (key) => {
-  const { label, name = key, attributes, hidden } = fields[key]
+  const { label, name = key, attributes, hidden, check } = fields[key]
+  if (check)
+    return `<label class="tick"><input type="checkbox" name="${name}" checked aria-describedby="${key}-why"><span>${label}<small id="${key}-why">${check}</small></span></label>`
   return `<div class="field"><label for="${key}">${label}</label>
 <input id="${key}" name="${name}" ${attributes} required>
 ${hidden ? `<button type="button" class="show" aria-label="Show password" aria-pressed="false">${icon('eye', 'closed')}${icon('eyeOff', 'open')}</button>` : ''}</div>
@@ -96,8 +121,12 @@ ${key === 'newPassword' ? '<p class="hint" id="rule">Use at least eight characte
 ${key === 'code' ? '<p class="hint" id="sent"></p>' : ''}`
 }
 const more = {
-  login: '<a href="/account/forgot">Forgot your password?</a><p>New here? Ask your admin for an account.</p>',
-  forgot: `<button type="button" class="again" hidden></button>
+  login: `<a href="/account/forgot" data-for="login">Forgot your password?</a>
+<p data-for="login">New here? Ask your admin for an account.</p>
+<button type="button" class="again" data-for="enter" hidden></button>
+<button type="button" class="spare" data-for="enter" hidden>Use a recovery code</button>
+<a href="/account/login" data-for="enter spare" hidden>Back to sign in</a>`,
+  forgot: `<button type="button" class="again" data-for="check" hidden></button>
 <a href="/account/login">Back to sign in</a>`,
   choose: '<a href="/account/login">Use another account</a>',
   verify: '<a href="/account/login">Back to sign in</a>',

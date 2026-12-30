@@ -249,6 +249,7 @@ const sheets = {
   password: ['Profile', /^Password/],
   devices: ['Profile', /^Your devices/],
   privacy: ['Profile', /^Your privacy/],
+  recoveryCodes: ['Profile', /^Recovery codes/],
   reports: ['Profile', 'Open', '.profile-reports'],
   categories: ['Profile', /^Categories/],
   backup: ['Profile', /^Backup/],

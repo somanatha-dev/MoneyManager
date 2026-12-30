@@ -385,6 +385,105 @@ run({
     },
   },
 
+  // A right password on a new device leads to a code. A known one goes straight in.
+  'code-at-sign-in': {
+    as: null,
+    start: '/account/login',
+    async run(page) {
+      const { p, click, see, server, closed, tap, sheet, errors } = page
+      const { config, messages } = server
+      const codeFor = () => messages.findLast(({ to, where }) => to === owner.email && where).code
+      const signIn = async (tab) => {
+        await tab.getByLabel('Email').fill(owner.email)
+        await tab.getByLabel('Password', { exact: true }).fill(owner.password)
+        await tab.getByRole('button', { name: 'Sign in' }).click()
+      }
+      const { signInCode } = config
+      const said = console.error
+      config.needsCode = () => true
+      try {
+        await signIn(p)
+        await see('Enter the code')
+        await see('a•••@example.test')
+        assert.equal(await p.getByText('Forgot your password?').isVisible(), false)
+        assert.equal(await p.getByRole('button', { name: 'Use a recovery code' }).isVisible(), false)
+        assert.ok(await p.getByRole('button', { name: /Send a new code in/ }).isDisabled())
+        const field = p.getByLabel('Code', { exact: true })
+        const right = codeFor()
+        await field.fill(String((Number(right) + 1) % 1000000).padStart(6, '0'))
+        // It waits for the button, so that nobody is remembered before they could say no.
+        await p.waitForTimeout(300)
+        assert.equal(await p.getByRole('button', { name: 'Continue' }).filter({ visible: true }).isEnabled(), true)
+        await click('Continue')
+        await see('wrong or too old')
+        await field.fill(right)
+        await click('Continue')
+        await p.locator('.app').waitFor()
+
+        // Codes for paper, while everything works.
+        await click('Your profile').catch(() => p.goto('/#Profile'))
+        await click(/^Recovery codes/)
+        await sheet().getByText('You have none yet.').waitFor()
+        await tap('Make ten codes')
+        await sheet().locator('.paper-codes li').last().waitFor()
+        const paper = await sheet().locator('.paper-codes li').allTextContents()
+        assert.equal(paper.length, 10)
+        const file = await sheet().getByRole('link', { name: 'Save as a file' }).getAttribute('href')
+        assert.ok(decodeURIComponent(file).includes(' 1  ' + paper[0]))
+        await tap('I have them on paper')
+        await closed()
+        await click('Sign out')
+        await p.waitForURL('**/account/login')
+
+        // This browser was ticked, so it is a known one.
+        const count = messages.length
+        await signIn(p)
+        await p.locator('.app').waitFor()
+        assert.equal(messages.length, count)
+
+        // Somewhere else, while no email can be sent.
+        config.signInCode = async () => {
+          throw Error('down')
+        }
+        console.error = () => {}
+        const other = await elsewhere(page)
+        await signIn(other.p)
+        await other.p.getByText('The email could not be sent just now.').waitFor()
+        await other.p
+          .getByLabel(/Remember this browser/)
+          .filter({ visible: true })
+          .uncheck()
+        await other.p.getByRole('button', { name: 'Use a recovery code' }).click()
+        await other.p.getByLabel('Recovery code').fill(paper[3].toLowerCase())
+        await other.p
+          .getByLabel(/Remember this browser/)
+          .filter({ visible: true })
+          .uncheck()
+        await other.p.getByRole('button', { name: 'Continue' }).click()
+        await other.p.locator('.app').waitFor()
+        // Not remembered, so it is asked again. Each code opens the account once.
+        await other.p.context().clearCookies({ name: 'mm_sid' })
+        await other.p.goto(page.origin + '/account/login')
+        await signIn(other.p)
+        await other.p.getByRole('button', { name: 'Use a recovery code' }).click()
+        await other.p.getByLabel('Recovery code').fill(paper[3])
+        await other.p.getByRole('button', { name: 'Continue' }).click()
+        await other.p.getByText('wrong or too old').waitFor()
+        // Ten minutes later the password is asked for once more.
+        await server.store.tokens.deleteMany({})
+        await other.p.getByLabel('Recovery code').fill(paper[4])
+        await other.p.getByRole('button', { name: 'Continue' }).click()
+        await other.p.getByText('That took too long. Sign in again.').waitFor()
+        await other.p.getByText('Forgot your password?').waitFor()
+        await other.close()
+        errors.length = 0
+      } finally {
+        console.error = said
+        Object.assign(config, { needsCode: undefined, signInCode })
+      }
+    },
+  },
+
   'forgot-password': {
     as: null,
     start: '/account/login',

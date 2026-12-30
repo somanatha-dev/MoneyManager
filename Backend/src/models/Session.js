@@ -13,6 +13,8 @@ const schema = define({
   /** The last use, to the hour, and the version of the phone app at that time. */
   seen: Date,
   app: text(40),
+  /** When the password was typed again, before something important. */
+  confirmed: Date,
 })
 // Signing a person out everywhere.
 schema.index({ user: 1 })

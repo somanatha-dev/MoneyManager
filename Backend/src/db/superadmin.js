@@ -7,6 +7,7 @@ const { address: database, isLocal } = require('./address')
 const { problem } = require('./problem')
 const { asking } = require('./asking')
 const { makeSuperAdmin } = require('../services/identity')
+const { makeRecoveryCodes } = require('../services/signin')
 
 const usage = 'npm.cmd run superadmin name@example.com 9876543210 "Your name"'
 const stop = (message) => {
@@ -62,9 +63,15 @@ async function main([address = '', number = '', ...rest]) {
     console.log(isLocal(uri) ? 'On this computer, for trying things out.' : 'IN THE REAL DATABASE.')
     const keep = await choose(s, email, ask)
     const password = await askPassword(ask)
-    const { isNew } = await makeSuperAdmin(s, { email, phone, name, password, keep })
+    const { id, isNew } = await makeSuperAdmin(s, { email, phone, name, password, keep })
     console.log(isNew ? '\nThe super admin account is ready.' : '\nThis account is the super admin now.')
     console.log(`Sign in with ${email} and the password you just chose.`)
+    // This command is for the day when nothing else works, so it must not end at a code that nobody can send.
+    const codes = await makeRecoveryCodes(s, id)
+    console.log(
+      '\nIf it asks for a code and no email comes, use one of these. Each works once. Write them down now:\n'
+    )
+    for (const code of codes) console.log('  ' + code)
   } finally {
     close()
     await s.db.close()

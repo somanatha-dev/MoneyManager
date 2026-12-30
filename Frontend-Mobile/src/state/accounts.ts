@@ -1,6 +1,7 @@
-import { withPassword, type AccountState } from '@/domain/account.js'
+import { withPassword, type AccountState, type CodeStep } from '@/domain/account.js'
 import { peopleOf, type PeopleActions } from '@/domain/accounts.js'
 import { devicesOf, type DeviceActions } from '@/domain/devices.js'
+import { recoveryCodesOf, type RecoveryCodes } from '@/domain/recoveryCodes.js'
 import type { Reports } from '@/domain/reports.js'
 import type { Me, Person } from '@/types'
 import { account } from './account'
@@ -14,7 +15,11 @@ export type Accounts = PeopleActions & {
   people: Person[]
   /** Nobody is signed in, or they still have to choose a password of their own. */
   signedOut: boolean
-  signIn: (email: string, password: string) => Promise<void>
+  /** Gives back something when this phone still needs a code. */
+  signIn: (email: string, password: string) => Promise<CodeStep | undefined>
+  enterCode: (ticket: string, code: string) => Promise<void>
+  /** Proves that it is still the same person. */
+  confirm: (password: string) => Promise<unknown>
   choosePassword: (password: string) => Promise<void>
   edit: (me: Me) => Promise<void>
   changePassword: (password: string, current: string) => Promise<void>
@@ -23,6 +28,8 @@ export type Accounts = PeopleActions & {
   devices: DeviceActions
   /** What broke for others. Only the super admin may read it. */
   reports: Reports
+  /** Codes on paper, for the super admin only. */
+  recoveryCodes: RecoveryCodes
 }
 
 const nobody: Me = { id: '', name: '', email: '', phone: '', role: 'Member' }
@@ -33,20 +40,27 @@ export function accountsOf({ me, people }: AccountState, confirm: () => Promise<
     ...peopleOf(account, confirm),
     devices: devicesOf(account),
     reports,
+    recoveryCodes: recoveryCodesOf(account, confirm),
     me: me ?? nobody,
     people,
     signedOut: !me || !!me.temporary,
     async signIn(email, password) {
       try {
-        await account.signIn(email, password)
+        const step = await account.signIn(email, password)
         // Whoever has just typed that password does not have to unlock the app as well.
-        lock.open()
+        if (!step) lock.open()
+        return step
       } catch (error) {
         // The server no longer lets this version in. Then the page that says where to get the new one is due.
         if ((error as { code?: string }).code === 'UPDATE_APP') void releases.ask(true)
         throw error
       }
     },
+    async enterCode(ticket, code) {
+      await account.enterCode(ticket, code)
+      lock.open()
+    },
+    confirm: account.confirm,
     choosePassword: account.choosePassword,
     async edit({ name, phone }) {
       const headers = { 'If-Match': `"${me!.revision}"` }

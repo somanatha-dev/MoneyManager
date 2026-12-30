@@ -1,23 +1,37 @@
-import { useEffect, useRef, useState, type ComponentProps, type ComponentRef } from 'react'
+import { useEffect, useRef, useState, type ComponentProps, type ComponentRef, type ReactNode } from 'react'
 import { StyleSheet, View, type TextInput } from 'react-native'
 import { Button, TextButton } from '@/components/buttons'
 import { Note } from '@/components/cards'
 import { Field, Form, Input, Message } from '@/components/fields'
 import { Text } from '@/components/Text'
+import type { CodeStep } from '@/domain/account.js'
 import { validEmail } from '@/domain/people.js'
 import { ApiError, request } from '@/lib/api'
 import { feel } from '@/lib/haptics'
 import { useTask } from '@/lib/useTask'
+import { account } from '@/state/account'
 import { useApp } from '@/state/app'
 import { onThisPhone } from '@/state/store'
 import { useColors } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
 import { PasswordInput } from './PasswordInput'
 
-/** The ways through signing in: an email and a password, or a code and a new password. */
-export type Step = 'login' | 'ask' | 'check' | 'reset' | 'choose'
+/**
+ * The ways through signing in: an email and a password, on a new phone also a code, or for a forgotten password a code and
+ * a new one.
+ */
+export type Step = 'login' | 'prove' | 'spare' | 'ask' | 'check' | 'reset' | 'choose'
 /** Kept from one step to the next. */
-export type Progress = { email: string; by?: 'mobile' | 'email'; again?: number; token?: string }
+export type Progress = {
+  email: string
+  by?: 'mobile' | 'email'
+  again?: number
+  token?: string
+  /** The password was right, and this phone still needs a code. */
+  proof?: CodeStep
+  /** Why the last step had to be done again. */
+  told?: string
+}
 type StepProps = { progress: Progress; go: (step: Step, change?: Partial<Progress>) => void }
 
 /** Nobody is signed in yet, so this does not go through the account. */
@@ -28,6 +42,9 @@ async function askForCode(email: string) {
   const { data } = await recover('', { email })
   return { by: data.by, again: Date.now() + data.wait * 1000 } as Partial<Progress>
 }
+
+/** What the page with the code needs to know. */
+const proving = (proof: CodeStep) => ({ proof, again: Date.now() + proof.wait * 1000, told: '' })
 
 type EmailProps = Omit<ComponentProps<typeof Input>, 'label'>
 const EmailField = (props: EmailProps) => (
@@ -51,6 +68,7 @@ export function Login({ progress, go }: StepProps) {
   const [password, setPassword] = useState('')
   const [missing, setMissing] = useState('')
   const { busy, message, setMessage, run } = useTask()
+  const [told, setTold] = useState(progress.told)
   const second = useRef<ComponentRef<typeof TextInput>>(null)
 
   function fail(field: string, text: string) {
@@ -61,7 +79,11 @@ export function Login({ progress, go }: StepProps) {
   function submit() {
     if (!validEmail(email)) return fail('email', 'Enter your full email address.')
     if (!password) return fail('password', 'Enter your password.')
-    run(() => accounts.signIn(email.trim(), password))
+    setTold('')
+    run(async () => {
+      const proof = await accounts.signIn(email.trim(), password)
+      if (proof) go('prove', { email: email.trim(), ...proving(proof) })
+    })
   }
   const typed = (set: (text: string) => void) => (text: string) => {
     set(text)
@@ -92,7 +114,7 @@ export function Login({ progress, go }: StepProps) {
           onSubmitEditing={submit}
         />
       </Field>
-      <Message>{message}</Message>
+      <Message>{message || told}</Message>
       <Button tone="primary" size="large" disabled={busy} onPress={submit}>
         {busy ? 'Signing in' : 'Sign in'}
       </Button>
@@ -163,18 +185,27 @@ function useSecondsUntil(time: number) {
   return seconds
 }
 
-export function EnterCode({ progress, go }: StepProps) {
-  const { email, by, again = 0 } = progress
+type CodeFormProps = {
+  hint: string
+  /** When the next code can be asked for. */
+  again: number
+  check: (code: string) => Promise<unknown>
+  sendAgain: () => Promise<unknown>
+  /** What is wrong before anybody has typed anything. */
+  problem?: string
+  children: ReactNode
+}
+/** Six digits from an email or a text message, and a way to get new ones. */
+function CodeForm({ hint, again, check, sendAgain, problem, children }: CodeFormProps) {
   const [code, setCode] = useState('')
   const { busy, message, setMessage, run } = useTask()
   const wait = useSecondsUntil(again)
   const { muted } = useColors()
-  function check(digits: string) {
+  function submit(digits: string) {
     if (digits.length !== 6) return setMessage('The code has six digits.')
     run(async () => {
       try {
-        const { data } = await recover('/check', { email, code: digits })
-        go('reset', { token: data.token })
+        await check(digits)
       } catch (error) {
         if (error instanceof ApiError && error.code === 'CODE') setCode('')
         throw error
@@ -183,15 +214,7 @@ export function EnterCode({ progress, go }: StepProps) {
   }
   return (
     <Form gap={14}>
-      <Field
-        label="Code"
-        hint={
-          `If ${email} has an account, the code is on its way to its ` +
-          (by === 'email'
-            ? 'email address. Nothing after a minute? Look into the spam folder too, or ask your admin for a new password.'
-            : 'mobile number. Nothing after a minute? Ask your admin for a new password.')
-        }
-      >
+      <Field label="Code" hint={hint}>
         <Input
           label="Code"
           autoFocus
@@ -209,12 +232,12 @@ export function EnterCode({ progress, go }: StepProps) {
             setCode(digits)
             setMessage('')
             // The last digit is as good as pressing the button.
-            if (digits.length === 6) check(digits)
+            if (digits.length === 6) submit(digits)
           }}
         />
       </Field>
-      <Message>{message}</Message>
-      <Button tone="primary" size="large" disabled={busy} onPress={() => check(code)}>
+      <Message>{message || problem}</Message>
+      <Button tone="primary" size="large" disabled={busy} onPress={() => submit(code)}>
         {busy ? 'Checking' : 'Continue'}
       </Button>
       <View>
@@ -222,12 +245,117 @@ export function EnterCode({ progress, go }: StepProps) {
           style={styles.centred}
           disabled={wait > 0 || busy}
           color={wait > 0 ? muted : undefined}
-          onPress={() => run(async () => go('check', await askForCode(email)))}
+          onPress={() => run(sendAgain)}
         >
           {wait > 0 ? `Send a new code in ${wait} s` : 'Send a new code'}
         </TextButton>
-        <Back go={go} />
+        {children}
       </View>
+    </Form>
+  )
+}
+
+export function EnterCode({ progress, go }: StepProps) {
+  const { email, by, again = 0 } = progress
+  return (
+    <CodeForm
+      hint={
+        `If ${email} has an account, the code is on its way to its ` +
+        (by === 'email'
+          ? 'email address. Nothing after a minute? Look into the spam folder too, or ask your admin for a new password.'
+          : 'mobile number. Nothing after a minute? Ask your admin for a new password.')
+      }
+      again={again}
+      check={async (code) => {
+        const { data } = await recover('/check', { email, code })
+        go('reset', { token: data.token })
+      }}
+      sendAgain={async () => go('check', await askForCode(email))}
+    >
+      <Back go={go} />
+    </CodeForm>
+  )
+}
+
+const problems = {
+  mail: 'The email could not be sent just now. Try again in a few minutes.',
+  limit: 'There were too many codes today. Use the last one, or ask for a new password with “Forgot your password?”.',
+}
+/** After ten minutes the password is needed once more. */
+async function orStartOver(go: StepProps['go'], task: () => Promise<unknown>) {
+  try {
+    await task()
+  } catch (error) {
+    if (!(error instanceof ApiError) || error.code !== 'TICKET') throw error
+    go('login', { told: error.message })
+  }
+}
+
+/** The password was right, and this phone has not proven itself yet. */
+export function ProveIt({ progress, go }: StepProps) {
+  const { accounts } = useApp()
+  const { proof, again = 0 } = progress
+  const { ticket, to, problem, spare } = proof!
+  return (
+    <CodeForm
+      hint={
+        problem
+          ? ''
+          : `It is on its way to ${to} and works for 10 minutes. Nothing after a minute? Look into the spam folder too. If that is not your address, ask your admin.`
+      }
+      problem={problem && problems[problem]}
+      again={again}
+      check={(code) => orStartOver(go, () => accounts.enterCode(ticket, code))}
+      sendAgain={() =>
+        orStartOver(go, async () => {
+          const { problem: next, ...sent } = await account.sendCodeAgain(ticket)
+          go('prove', proving({ ...proof!, ...sent, problem: next }))
+        })
+      }
+    >
+      {spare && (
+        <TextButton style={styles.centred} onPress={() => go('spare')}>
+          Use a recovery code
+        </TextButton>
+      )}
+      <Back go={go} />
+    </CodeForm>
+  )
+}
+
+export function SpareCode({ progress: { proof }, go }: StepProps) {
+  const { accounts } = useApp()
+  const [code, setCode] = useState('')
+  const { busy, message, setMessage, run } = useTask()
+  function submit() {
+    if (!code.trim()) return setMessage('Enter the code.')
+    run(() => orStartOver(go, () => accounts.enterCode(proof!.ticket, code)))
+  }
+  return (
+    <Form gap={14}>
+      <Field label="Recovery code">
+        <Input
+          label="Recovery code"
+          autoFocus
+          value={code}
+          placeholder="ABCD-EFGH-JKLM-NPQR"
+          autoCapitalize="characters"
+          autoCorrect={false}
+          autoComplete="off"
+          maxLength={40}
+          returnKeyType="go"
+          onSubmitEditing={submit}
+          change={(text) => {
+            setCode(text)
+            setMessage('')
+          }}
+        />
+      </Field>
+      <Message>{message}</Message>
+      <Button tone="primary" size="large" disabled={busy} onPress={submit}>
+        {busy ? 'Checking' : 'Continue'}
+      </Button>
+      <Back go={go} />
     </Form>
   )
 }
@@ -274,9 +402,10 @@ export function ResetPassword({ progress: { email, token }, go }: StepProps) {
       <NewPassword
         action="Change password"
         save={async (password) => {
-          await recover('/complete', { token, password })
+          await account.resetPassword(token!, password)
           // The new password is right here, so nobody has to type it again.
-          await accounts.signIn(email, password).catch(() => go('login'))
+          const proof = await accounts.signIn(email, password).catch(() => go('login'))
+          if (proof) go('prove', proving(proof))
         }}
       />
       <Back go={go} />

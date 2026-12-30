@@ -7,6 +7,13 @@ const days = 86400000
 /** Longer than any session can last. */
 const keptFor = 200 * days
 const isKey = (value) => /^[\w-]{43}$/.test(value ?? '')
+/**
+ * For how long a device needs no code after it has entered one. Browsers sign people out after half an hour, so they are
+ * trusted longer than that. A phone stays signed in, and signing out ends its trust.
+ */
+const trustedFor = { web: 30 * days, native: 180 * days }
+/** After a new password, so that the same person does not need two codes in a row. */
+const justNow = 900000
 
 const browsers = [
   ['Edge', /\bEdg(?:e|A|iOS)?\//],
@@ -31,19 +38,28 @@ function browserOf(agent = '') {
   return browser && system ? `${browser} on ${system}` : browser || (system ? 'A browser on ' + system : '')
 }
 
+const keyOf = (req, said) => (req.native ? said?.key : cookie(req, 'mm_device'))
+/** Whether somebody has entered a code on this device before, and it still counts. */
+async function isTrusted(s, req, user, said) {
+  const key = keyOf(req, said)
+  const here = { user, trustedUntil: { $gt: new Date() } }
+  return isKey(key) && !!(await s.devices.exists({ ...here, secret: digest(key) }))
+}
+
 /**
  * Finds the device again that somebody signs in with, or makes a new one. A phone says its name and the `key` it was
  * given the last time, a browser has it in a cookie. The key is a new one each time, so one that somebody else has
- * planted or copied is worth nothing after the next sign-in.
+ * planted or copied is worth nothing after the next sign-in. `trust` is for how long it needs no code from now on.
  */
-async function remember(s, req, user, said) {
+async function remember(s, req, user, said, trust) {
   const channel = req.native ? 'native' : 'web'
-  const old = req.native ? said?.key : cookie(req, 'mm_device')
+  const old = keyOf(req, said)
   const now = new Date()
   const about = {
     channel,
     name: (req.native ? said?.name : browserOf(req.get('user-agent'))) ?? '',
     expires: new Date(now.getTime() + keptFor),
+    ...(trust ? { trustedUntil: new Date(now.getTime() + trust) } : {}),
   }
   // Version 1 would not keep a key.
   const key = !req.native || said ? token() : ''
@@ -80,7 +96,10 @@ async function complete(s, session) {
   return s.sessions.findById(_id).lean()
 }
 
-/** Every device that is signed in now. The one that asks comes first, then the one that was used last. */
+/**
+ * Every device that is signed in now, or could sign in without a code. The one that asks comes first, then the one that was
+ * used last.
+ */
 async function list(s, req) {
   const { me } = req
   const found = (await s.sessions.find(open(me)).lean()).filter((x) => mostOf(x) > Date.now())
@@ -89,12 +108,22 @@ async function list(s, req) {
     const whole = session.device ? session : await complete(s, session)
     if (whole) sessions.push(whole)
   }
-  const devices = await s.devices.find({ _id: { $in: sessions.map((x) => x.device) }, user: me._id }).lean()
+  // Longer than for the moment after a new password. That one is not worth a line.
+  const isKnown = { trustedUntil: { $gt: new Date(Date.now() + justNow) } }
+  const devices = await s.devices
+    .find({ user: me._id, $or: [{ _id: { $in: sessions.map((x) => x.device) } }, isKnown] })
+    .lean()
   const at = (date) => clock(date.getTime()).slice(0, 16)
   const here = req.session._id.toString('hex')
   return devices
-    .map(({ _id, name, channel, first }) => {
+    .map(({ _id, name, channel, first, expires, trustedUntil }) => {
       const own = sessions.filter((x) => _id.equals(x.device))
+      if (!own.length) {
+        const last = expires.getTime() - keptFor
+        const known = at(trustedUntil).slice(0, 10)
+        const times = { first: at(first), seen: at(new Date(last)) }
+        return { order: last, id: String(_id), name, channel, ...times, current: false, knownUntil: known }
+      }
       const seen = (x) => (x.seen ?? x.created).getTime()
       const last = own.reduce((a, b) => (seen(b) > seen(a) ? b : a))
       return {
@@ -124,4 +153,30 @@ const signOutOthers = (s, { me, session: here }) =>
     await s.devices.deleteMany({ user: me._id, _id: { $ne: here.device ?? null } }, { session })
   })
 
-module.exports = { browserOf, keptFor, list, remember, signOut, signOutOthers }
+/** Whoever signs out on a phone may give it away. A browser signs people out by itself, so there it means nothing. */
+async function leave(s, { session: { _id, user, device }, native }) {
+  await s.sessions.deleteOne({ _id })
+  if (native && device && !(await s.sessions.exists({ user, device })))
+    await s.devices.updateOne({ _id: device, user }, { $unset: { trustedUntil: 1 } })
+}
+/** The password was changed on this device by somebody who knew the old one. Signing in again there needs no code. */
+const trustJustNow = (s, session, device) =>
+  s.devices.updateOne(
+    { _id: device },
+    { $max: { trustedUntil: new Date(Date.now() + justNow) } },
+    { session }
+  )
+
+module.exports = {
+  browserOf,
+  isTrusted,
+  justNow,
+  keptFor,
+  leave,
+  list,
+  remember,
+  signOut,
+  signOutOthers,
+  trustedFor,
+  trustJustNow,
+}

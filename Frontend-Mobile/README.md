@@ -82,6 +82,8 @@ The key of the session is in the phone's encrypted storage. The password is neve
 
 `src/domain/account.js` does all of this, for the website too. `src/lib/api.ts` is the only file that talks to the backend. Screens only use `useApp()`.
 
+**A new phone may need a code** from an email after the password, see [Codes at sign-in](../Backend/README.md#codes-at-sign-in). `signInForms.tsx` has the steps, and `src/lib/device.ts` the key that makes this phone a known one.
+
 **When something breaks,** a report is written to the phone first and sent as soon as possible, at the latest the next time the app is open, because an app that closes cannot send anything. `src/state/reporter.ts` listens for mistakes, and `src/shell/Crash.tsx` is the page that asks what happened. What a report may say is in `src/domain/report.js`, see [Error reports](../Backend/README.md#error-reports).
 
 These stay on the phone and are never sent:

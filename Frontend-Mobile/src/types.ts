@@ -218,6 +218,10 @@ export type Person = {
   /** Has never signed in. */
   invited?: boolean
   temporary?: boolean
+  /** Its owner has confirmed the email. */
+  verified?: boolean
+  /** Still has a phone with version 1, although there is a newer one. */
+  oldApp?: boolean
   /** The account is deleted, and everything in it is erased on this day. */
   erasedOn?: string
   revision?: number

@@ -47,14 +47,29 @@ function everyone(found, status, code) {
     assert.deepEqual([name, answer.status, answer.code], [name, status, code])
 }
 
-test('who may ask what', async (t) => {
-  const { config, owner, store, close } = await startTest({ questionsPerMinute: 1000 })
+// Once as it was, and once with a code by email for everybody. Nothing may open that was closed before.
+for (const withCodes of [false, true])
+  test('who may ask what' + (withCodes ? ', with codes at sign-in' : ''), async (t) =>
+    whoMayAsk(t, withCodes)
+  )
+
+async function whoMayAsk(t, withCodes) {
+  const { config, owner, store, messages, close } = await startTest({ questionsPerMinute: 1000 })
   t.after(close)
   const ask = caller(config)
   const signIn = async ({ email, password }, headers = native()) => {
-    const given = await ask(named('post /auth/sessions'), headers, {}, { email, password })
-    assert.equal(given.status, 201)
-    return given
+    const device = headers['X-Client'] ? { device: { name: 'Phone' } } : {}
+    const given = await ask(named('post /auth/sessions'), headers, {}, { email, password, ...device })
+    if (!config.needsCode) {
+      assert.equal(given.status, 201)
+      return given
+    }
+    assert.deepEqual([given.status, given.headers.getSetCookie()], [202, []])
+    const { ticket } = given.answer.data
+    const code = messages.findLast(({ to }) => to === email).code
+    const done = await ask(named('post /auth/sessions/code'), headers, {}, { ticket, code, ...device })
+    assert.equal(done.status, 201)
+    return done
   }
   const boss = createClient(config)
   await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
@@ -65,6 +80,7 @@ test('who may ask what', async (t) => {
     const { id } = await join(boss, client, details)
     people[name] = { ...details, id, client, token: (await signIn(details)).answer.data.token }
   }
+  if (withCodes) config.needsCode = () => true
   /** A browser that is signed in, with everything it would send by itself. */
   async function browser(person) {
     const cookies = {}
@@ -346,7 +362,7 @@ test('who may ask what', async (t) => {
     })
     assert.deepEqual([preflight.status, preflight.headers.get('access-control-allow-origin')], [403, null])
   })
-})
+}
 
 const bill = {
   ...{ name: 'Rent', template: 0, start: '2026-12-29', interval: 1, variable: false, amount: 950000 },

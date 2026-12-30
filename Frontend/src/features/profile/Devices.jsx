@@ -3,7 +3,7 @@ import { useApp } from '../../app/context.js'
 import { useTask } from '../../app/hooks.js'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
-import { aboutDevice, deviceIcon, deviceName } from '../../domain/devices.js'
+import { aboutDevice, deviceIcon, deviceName, endedText, endQuestion, endWords } from '../../domain/devices.js'
 import { Sure } from './Sure.jsx'
 
 const words = ['Yes, sign out', 'Signing out']
@@ -37,7 +37,7 @@ export function Devices() {
       }
       setList((now) => now.filter(({ id }) => id !== device.id))
       ask('')
-      setToast({ message: deviceName(device) + ' is signed out.' })
+      setToast({ message: endedText(device) })
     })
   const signOutOthers = () =>
     run(async () => {
@@ -70,17 +70,18 @@ export function Devices() {
                   <button
                     type="button"
                     className="btn small"
-                    aria-label={'Sign out ' + deviceName(device)}
+                    aria-label={endWords(device)[0] + ' ' + deviceName(device)}
                     onClick={() => ask(device.id)}
                   >
-                    Sign out
+                    {endWords(device)[0]}
                   </button>
                 )}
               </div>
               {asked === device.id && (
                 <Sure
-                  text={`Sign out ${deviceName(device)}? It needs your password to come back.`}
-                  {...{ words, busy, no: () => ask(''), yes: () => signOut(device) }}
+                  text={endQuestion(device)}
+                  words={endWords(device).slice(1)}
+                  {...{ busy, no: () => ask(''), yes: () => signOut(device) }}
                 />
               )}
             </div>

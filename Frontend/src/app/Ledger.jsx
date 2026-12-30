@@ -44,7 +44,7 @@ const protectedDialogs = ['salary', 'budget', 'opening', 'setup', 'payment', 'ed
 const needsNothing = [
   ...['begin', 'backup', 'confirm', 'confirmEmail', 'custom', 'devices', 'me', 'password', 'reveal'],
   ...['invite', 'person', 'personDetails', 'personPassword', 'removePerson', 'history'],
-  ...['privacy', 'reports', 'report'],
+  ...['privacy', 'recoveryCodes', 'reports', 'report'],
 ]
 const notSaved = 'Could not save. What you typed is still here. This browser’s storage is full or switched off.'
 /** The chat has an address of its own, with the id of the chat that is open: #Ask/65f0… */

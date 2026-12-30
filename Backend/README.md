@@ -58,7 +58,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
-| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `reports.js` what broke and for whom, `watch.js` the email about it, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
 | `src/routes`, `src/controllers` | The addresses of the API, and the sign-in pages. `answers.js` and `contract.js` say exactly what each request accepts and answers                                                                                              |
@@ -73,8 +73,10 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `users`         | A person who can sign in                                                                      | Email, unique. The one super admin. Deleted accounts                                                        |
 | `sessions`      | One signed-in browser or phone. Only a hash of its key is stored                              | Person. Deleted by itself when it ends                                                                      |
 | `devices` | One phone or browser somebody signed in with: its model or "Chrome on Windows", and a hash of its key. Never an internet address or a place | Person and key. Deleted by itself after 200 days without signing in |
-| `tokens`        | One proof that works once: a right code, or a link to check an address. Only a hash is stored | Person and purpose, unique. Deleted by itself when it ends                                                  |
+| `tokens` | One proof that works once: a right code, a right password that still needs one, or a link to check an address. Only a hash is stored | Person and purpose, unique. Deleted by itself when it ends |
 | `codes`         | The last code someone was sent, scrambled, and how often they asked and guessed               | Person. Deleted by itself after a day                                                                       |
+| `signincodes` | The same for signing in on a new device, so that both can be on their way at once | Person. Deleted by itself after a day |
+| `recoverycodes` | One of the ten codes on paper of the super admin, as a hash. Deleted when it is used | Person |
 | `ledgers`       | One person's settings, plans, salary and counters                                             | Person, only one active. End date, for the clean-up                                                         |
 | `entries`       | One entry                                                                                     | Id. Last change. Moment. Lenders, loan, salary month and bill date, only for the few entries that have them |
 | `categories`    | One category                                                                                  | Id. Name, unique                                                                                            |
@@ -153,6 +155,21 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 - **A password from an admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored.
 - **A deleted account is closed at once** and can be restored for 30 days. Then the clean-up of the server erases it with everything in it. The super admin can also erase it earlier.
 - **What this cannot prevent:** an admin who gives someone a new password could sign in with it first, choose another one and see that person's entries. The person would notice, because their own password stops working, and the change is listed under **Changes** for a year. So only make people admins whom you trust.
+
+### Codes at sign-in
+
+With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY.md](../DEPLOY.md#codes-at-sign-in) says how to switch it on, step by step.
+
+1. `POST /auth/sessions` answers `202` with a `ticket` instead of `201`, and a code goes to the email address. The ticket works for ten minutes, for one person and once.
+2. `POST /auth/sessions/code` takes the ticket and the code, and signs in. `/auth/sessions/code/again` sends a new one.
+
+- **A device that has entered a code is known.** A browser for 30 days, if somebody left "Remember this browser" ticked. A phone until it signs out. The key from **Your devices** proves which one it is, see `trustedUntil` in `devices`.
+- **That ends** with a new password on another device, a new address, "sign out everywhere", when the access is switched off, and when somebody signs that device out or forgets it under **Your devices**.
+- **A code** works for ten minutes and five guesses. There is one a minute and ten a day. A right one also confirms the address, so an admin who gives out a password can no longer sign in with it first.
+- **When no email can be sent,** the page says so and still takes a code from paper. The super admin makes ten under **Profile → Recovery codes**, and `npm.cmd run superadmin` prints new ones.
+- **Confirming a password** before something important is `POST /auth/confirm`. It is no new sign-in and needs no code.
+- **Version 1 of the phone app** has no place for a code. Whoever needs one gets `UPDATE_APP` when signing in with it. Phones that are signed in carry on.
+- **A mistake in the setting** means "off", never that nobody gets in. The log of the server says so at the start.
 
 ### Error reports
 

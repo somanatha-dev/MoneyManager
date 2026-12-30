@@ -41,9 +41,11 @@ async function eraseAccount(s, id) {
   if (!u || !gone(u)) return
   await s.ledgers.updateMany({ owner: id }, { $set: { state: 'deleting', expires: new Date(0) } })
   await clean(s)
-  for (const name of ['sessions', 'devices', 'tokens', 'reports']) await s[name].deleteMany({ user: id })
+  for (const name of ['sessions', 'devices', 'tokens', 'reports', 'recoverycodes'])
+    await s[name].deleteMany({ user: id })
   await s.operations.deleteMany({ owner: id })
   await s.codes.deleteOne({ _id: id })
+  await s.signincodes.deleteOne({ _id: id })
   await s.users.deleteOne({ _id: id })
 }
 async function eraseAccounts(s) {

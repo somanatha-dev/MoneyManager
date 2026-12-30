@@ -10,6 +10,7 @@ import { Loan } from '../features/plan/Loan.jsx'
 import { PlanForm } from '../features/plan/PlanForm.jsx'
 import { CreateAccount } from '../features/profile/CreateAccount.jsx'
 import { Devices } from '../features/profile/Devices.jsx'
+import { RecoveryCodes } from '../features/profile/RecoveryCodes.jsx'
 import { ErrorReport, ErrorReports } from '../features/profile/ErrorReports.jsx'
 import { History } from '../features/profile/History.jsx'
 import { ConfirmEmail, ConfirmMe, EditMe, PasswordForm } from '../features/profile/me.jsx'
@@ -88,6 +89,7 @@ const contents = {
   personPassword: ['New password', PersonPassword],
   priority: [(app, modal) => levels[modal.level], PriorityDetail, true],
   privacy: ['Your privacy', Privacy],
+  recoveryCodes: ['Recovery codes', RecoveryCodes],
   reminder: ['Nightly review', Reminder],
   removePerson: [removeTitle, RemovePerson],
   report: ['What broke', ErrorReport],

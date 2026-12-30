@@ -1,6 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
-import { aboutDevice, deviceIcon, deviceName } from '../src/domain/devices.js'
+import { aboutDevice, deviceIcon, deviceName, endQuestion, endWords } from '../src/domain/devices.js'
 import { allowance, dayIsOver, nextPayday, salaryIsDue, untilText } from '../src/domain/allowance.js'
 import { billCards, billIcon, payments, templateFor } from '../src/domain/billCards.js'
 import { amend, recordBill, retire, rule, unpaid } from '../src/domain/bills.js'
@@ -362,6 +362,10 @@ test('a device is described without sounding more exact than it is', () => {
   const web = { name: 'Chrome on Windows', channel: 'web', seen: today + 'T09:10', current: true }
   assert.equal(aboutDevice(web, today), 'This browser, in use now')
   assert.equal(aboutDevice({ ...web, current: false }, today), 'Last used today around 9 am')
+  const known = { ...web, current: false, knownUntil: '2027-01-26' }
+  assert.equal(aboutDevice(known, today), 'Signed out. Needs no code until 26 Jan')
+  assert.equal(endWords(known)[0] + ', ' + endWords(web)[0], 'Forget, Sign out')
+  assert.match(endQuestion(known), /^Forget Chrome on Windows\? It needs a code/)
   assert.deepEqual([deviceName(web), deviceName({ ...web, name: '' })], ['Chrome on Windows', 'A browser'])
   assert.equal(deviceName({ ...phone, name: '' }), 'A phone')
   assert.deepEqual([web, phone, { ...web, name: 'Chrome on Android' }].map(deviceIcon), ['laptop', 'phone', 'phone'])

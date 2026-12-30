@@ -116,6 +116,18 @@ test('one that is already gone counts as signed out, and all others go at once',
   saysNot('Sign out all others')
 })
 
+test('a browser that is only remembered can be forgotten', async () => {
+  list = [pixel, { ...laptop, knownUntil: '2027-01-26' }]
+  await signIn()
+  await tap(/^Your devices/)
+  says('Signed out. Needs no code until 26 Jan')
+  await tap('Forget Chrome on Windows')
+  says('Forget Chrome on Windows? It needs a code by email the next time.')
+  await tap('Yes, forget it')
+  expect(deleted()).toEqual(['/auth/devices/d2'])
+  saysNot('Chrome on Windows')
+})
+
 test('all others at once', async () => {
   await signIn()
   await tap(/^Your devices/)

@@ -5,7 +5,7 @@ import { Note, RowItem, Tile } from '@/components/cards'
 import { Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
-import { aboutDevice, deviceIcon, deviceName, type Device } from '@/domain/devices.js'
+import { aboutDevice, deviceIcon, deviceName, endedText, endQuestion, endWords, type Device } from '@/domain/devices.js'
 import type { ApiError } from '@/lib/api'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
@@ -42,7 +42,7 @@ export function Devices() {
       }
       setList((now) => now!.filter(({ id }) => id !== device.id))
       ask('')
-      setToast({ message: deviceName(device) + ' is signed out.' })
+      setToast({ message: endedText(device) })
     })
   const signOutOthers = () =>
     run(async () => {
@@ -72,16 +72,20 @@ export function Devices() {
                   end={
                     !device.current &&
                     asked !== device.id && (
-                      <Button size="small" label={'Sign out ' + deviceName(device)} onPress={() => ask(device.id)}>
-                        Sign out
+                      <Button
+                        size="small"
+                        label={endWords(device)[0] + ' ' + deviceName(device)}
+                        onPress={() => ask(device.id)}
+                      >
+                        {endWords(device)[0]}
                       </Button>
                     )
                   }
                 />
                 {asked === device.id && (
                   <Sure
-                    text={`Sign out ${deviceName(device)}? It needs your password to come back.`}
-                    words={words}
+                    text={endQuestion(device)}
+                    words={[endWords(device)[1], endWords(device)[2]]}
                     busy={busy}
                     no={() => ask('')}
                     yes={() => signOut(device)}

@@ -282,11 +282,13 @@ test('the accounts themselves', async (t) => {
     assert.ok(all.some(({ action, name }) => action === 'erase' && name === 'A deleted account'))
   })
 
-  const forgot = async (email) => {
+  /** Where a code is `expected` it may take a while on a busy computer. Otherwise a second without one is enough. */
+  const forgot = async (email, expected = true) => {
     const sent = messages.length
     const { data } = await client()('auth/recovery', { email }, { status: 202 })
     assert.deepEqual(data, { by: 'mobile', wait: 60 })
-    for (let i = 0; i < 40 && messages.length === sent; i++) await new Promise((done) => setTimeout(done, 25))
+    for (let i = 0; i < (expected ? 600 : 40) && messages.length === sent; i++)
+      await new Promise((done) => setTimeout(done, 25))
     return messages.length > sent ? messages.at(-1) : null
   }
   const check = (code, status, email = at('Mira')) =>
@@ -296,8 +298,8 @@ test('the accounts themselves', async (t) => {
   await t.test(
     'a forgotten password: the code goes to the number in the account and works once',
     async () => {
-      assert.equal(await forgot(at('Mira')), null, 'there is no number yet')
-      assert.equal(await forgot('nobody@example.test'), null)
+      assert.equal(await forgot(at('Mira'), false), null, 'there is no number yet')
+      assert.equal(await forgot('nobody@example.test', false), null)
       await act('Anil', 'Mira', 'PATCH', '', { phone: '+91 98765-43210' })
       const { to, code } = await forgot(at('Mira'))
       assert.equal(to, '9876543210')
@@ -319,7 +321,7 @@ test('the accounts themselves', async (t) => {
   )
 
   await t.test('codes are few, short-lived and cannot be guessed', async () => {
-    assert.equal(await forgot(at('Mira')), null, 'only one a minute')
+    assert.equal(await forgot(at('Mira'), false), null, 'only one a minute')
     /** As if the last code had been sent a minute earlier. */
     const rest = async () => {
       const { sent } = await store.codes.findById(ids.Mira).lean()
@@ -337,7 +339,7 @@ test('the accounts themselves', async (t) => {
     await check(second.code, 422)
     for (const more of [true, true, false]) {
       await rest()
-      assert.equal(!!(await forgot(at('Mira'))), more, 'five a day')
+      assert.equal(!!(await forgot(at('Mira'), more)), more, 'five a day')
     }
   })
 
@@ -352,7 +354,7 @@ test('the accounts themselves', async (t) => {
     const { token } = (await check(await start())).data
     await act('boss', 'Mira', 'DELETE', '')
     await client()('auth/recovery/complete', { token, password }, { status: 422 })
-    assert.equal(await forgot(at('Mira')), null)
+    assert.equal(await forgot(at('Mira'), false), null)
     await act('boss', 'Mira', 'POST', '/restore', {})
     assert.equal((await read('Mira')).phone, '9876543211')
   })

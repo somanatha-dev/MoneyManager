@@ -16,7 +16,7 @@ export function ConfirmMe({ done }: { done: (sure: boolean) => void }) {
   const submit = () =>
     run(async () => {
       if (!password) throw new Error('Enter your password.')
-      await accounts.signIn(accounts.me.email, password)
+      await accounts.confirm(password)
       done(true)
       close()
     })

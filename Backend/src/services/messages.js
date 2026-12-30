@@ -13,6 +13,16 @@ It works for 10 minutes. Type it only into MoneyManager. We never ask for it by 
 
 If you did not ask for a code, you can ignore this email. Your password stays as it is.
 `
+/** `where` is "Chrome on Windows" or "a phone", never words from outside. */
+const signInEmail = (code, where) => `Your MoneyManager code is
+
+    ${code}
+
+It works for 10 minutes. Type it only where you are signing in now. We never ask for it by phone or message.
+
+Somebody has just entered your password on ${where}. If that was not you, do not give this code to anybody, and choose a
+new password with "Forgot your password?" on the sign-in page.
+`
 const linkEmail = (
   link
 ) => `This confirms that MoneyManager may use this address. Open the link within 20 minutes:
@@ -71,6 +81,11 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
     email &&
     ((to, link) =>
       email({ kind: 'link', to, subject: 'Confirm your email for MoneyManager', text: linkEmail(link) }))
+  /** For signing in on a new device, see services/signin.js. */
+  const signInCode =
+    email &&
+    ((to, code, where) =>
+      email({ kind: 'code', to, subject: 'Your code to sign in', text: signInEmail(code, where) }))
   /** For the super admin only, see services/watch.js. */
   const notify =
     email &&
@@ -97,6 +112,13 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
       how: 'shown in this window, only for trying it out',
       send: async (to, code) => print(`Code for the number ending in ${showMobile(to).slice(-4)}: ${code}`),
     }
-  return { deliver, notify, codes, check, warning: [mailWarning, smsWarning].filter(Boolean).join(' ') }
+  return {
+    deliver,
+    notify,
+    signInCode,
+    codes,
+    check,
+    warning: [mailWarning, smsWarning].filter(Boolean).join(' '),
+  }
 }
 module.exports = { createMessages }

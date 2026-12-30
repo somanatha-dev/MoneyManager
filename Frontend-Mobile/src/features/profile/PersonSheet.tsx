@@ -1,12 +1,12 @@
 import { StyleSheet, View } from 'react-native'
 import { Button, IconButton, TextButton } from '@/components/buttons'
-import { Avatar, Empty, RowItem, Tile } from '@/components/cards'
+import { Avatar, Empty, Note, RowItem, Tile } from '@/components/cards'
 import { Segments, Switch } from '@/components/controls'
 import { Form, Message } from '@/components/fields'
 import { Sheet, useSlot } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { label } from '@/domain/model.js'
-import { can, firstName, initials, personStatus, roleNotes, rolesFor, showMobile } from '@/domain/people.js'
+import { can, firstName, initials, personHint, personStatus, roleNotes, rolesFor, showMobile } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
 import { useColors } from '@/theme/ThemeProvider'
@@ -73,8 +73,10 @@ function Controls({ person }: { person: Person }) {
   const { busy, message, run } = useTask()
   const { id } = person
   const name = firstName(person.name)
+  const hint = personHint(person)
   return (
     <Form>
+      {!!hint && <Note icon="info">{hint}</Note>}
       <View>
         <RowItem
           first

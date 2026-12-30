@@ -22,6 +22,8 @@ export const firstName: (name: string) => string
 export const validEmail: (email: string) => boolean
 /** Ten digits, or nothing if it is not an Indian mobile number. */
 export const mobile: (text: string) => string
+/** "r•••@example.com" */
+export const hiddenEmail: (email: string) => string
 export const showMobile: (phone: string) => string
 export function personProblem(
   details: Pick<Person, 'name' | 'email' | 'phone'>,
@@ -30,5 +32,7 @@ export function personProblem(
 ): string
 export const givenText: (person: Person, password: string) => string
 export const personStatus: (person: Person) => string
+/** What an admin should know before codes at sign-in are for everybody, or nothing. */
+export const personHint: (person: Person) => string
 export const historyWords: Record<string, string>
 export const historyIcons: Record<string, string>

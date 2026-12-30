@@ -34,10 +34,13 @@ const Person = strict({
   on: z.boolean(),
   invited: z.boolean(),
   temporary: z.boolean(),
+  verified: z.boolean(),
   role,
   tint: z.string(),
   revision,
   erasedOn: day.optional(),
+  /** Still has a phone with version 1. Only said once there is a newer one. */
+  oldApp: z.literal(true).optional(),
 })
 const Preferences = accounts.preferences
 
@@ -149,6 +152,19 @@ const schemas = {
   }),
 }
 
+/** Where a code went. With `problem` it did not: too many today, or the email could not be sent. */
+const codeSent = {
+  to: z.string(),
+  wait: z.int().min(0),
+  problem: z.enum(['limit', 'mail']).optional(),
+}
+/** Some requests have a second good answer, by its status. */
+const others = {
+  'post /auth/sessions': {
+    /** The password is right, and this device still needs a code. `spare` says whether there are codes on paper. */
+    202: strict({ step: z.literal('code'), ticket: secret, ...codeSent, spare: z.boolean() }),
+  },
+}
 /** The `data` of each answer. Everything that changes a ledger answers with `News`. */
 const answers = {
   'get /app': strict({
@@ -159,6 +175,11 @@ const answers = {
   }),
   'get /auth/csrf': strict({ csrf: secret }),
   'post /auth/sessions': strict({ me: Me, token: secret.optional(), device: secret.optional() }),
+  'post /auth/sessions/code': strict({ me: Me, token: secret.optional(), device: secret.optional() }),
+  'post /auth/sessions/code/again': strict(codeSent),
+  'post /auth/confirm': done,
+  'get /me/recovery-codes': strict({ left: z.int().min(0) }),
+  'post /me/recovery-codes': strict({ codes: z.array(z.string().length(19)).length(10) }),
   'get /auth/session': strict({ me: Me }),
   'delete /auth/session': done,
   'delete /auth/sessions': done,
@@ -169,6 +190,8 @@ const answers = {
         /** The version of the phone app. Version 1 does not say it. */
         app: z.string().optional(),
         ...{ first: localTime, seen: localTime, current: z.boolean() },
+        /** Not signed in, but it needs no code until this day. */
+        knownUntil: day.optional(),
       })
     ),
   }),
@@ -176,7 +199,7 @@ const answers = {
   'delete /auth/devices/:id': done,
   'post /auth/recovery': strict({ by: z.enum(['mobile', 'email']), wait: z.int() }),
   'post /auth/recovery/check': strict({ token: secret }),
-  'post /auth/recovery/complete': done,
+  'post /auth/recovery/complete': strict({ ok: z.literal(true), device: secret.optional() }),
   'post /auth/email/confirm': done,
   'get /me': Me,
   'patch /me': Me,
@@ -274,4 +297,4 @@ const plain = {
   'get /backups/export': strict({ app: z.literal('MoneyManager'), saved: day, ledger: Ledger }),
 }
 
-module.exports = { answers, plain, schemas }
+module.exports = { answers, others, plain, schemas }

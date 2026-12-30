@@ -194,7 +194,8 @@ function policies(store, config) {
     next()
   }
   /** Some things need a password that was typed a moment ago, and not just a browser that was left open. */
-  const isRecent = (req) => Date.now() - req.session.created.getTime() < 15 * minute
+  const isRecent = ({ session: { created, confirmed } }) =>
+    Date.now() - Math.max(created, confirmed ?? 0) < 15 * minute
   return { opts, guard, csrf, authenticated, admin, chosen, isRecent }
 }
 module.exports = {
