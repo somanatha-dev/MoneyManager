@@ -1,40 +1,16 @@
 // Makes the super admin, or gives them a new password when they are locked out. It asks for the password, so that it is
 // never part of a command, a file or a log.
 const path = require('node:path')
-const readline = require('node:readline')
-const { Writable } = require('node:stream')
 const { mobile, showMobile, validEmail } = require('../../../Frontend/src/domain/people.js')
 const { connect } = require('./index')
 const { address: database, isLocal } = require('./address')
 const { problem } = require('./problem')
+const { asking } = require('./asking')
 const { makeSuperAdmin } = require('../services/identity')
 
 const usage = 'npm.cmd run superadmin name@example.com 9876543210 "Your name"'
 const stop = (message) => {
   throw problem(message)
-}
-/** Questions, one after another. What is typed for a hidden one does not show. */
-function asking() {
-  let hidden = false
-  const output = new Writable({
-    write(chunk, encoding, done) {
-      if (!hidden) process.stdout.write(chunk)
-      done()
-    },
-  })
-  const lines = readline.createInterface({ input: process.stdin, output, terminal: !!process.stdin.isTTY })
-  lines.on('SIGINT', () => lines.close())
-  const typed = lines[Symbol.asyncIterator]()
-  async function ask(question, secret = false) {
-    lines.setPrompt(question)
-    lines.prompt()
-    hidden = secret
-    const { value, done } = await typed.next()
-    if (hidden || !process.stdin.isTTY) process.stdout.write('\n')
-    hidden = false
-    return done ? stop('Nothing was changed.') : value
-  }
-  return { ask, close: () => lines.close() }
 }
 async function askPassword(ask) {
   for (;;) {

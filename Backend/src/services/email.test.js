@@ -50,6 +50,19 @@ test('Brevo gets one plain email, and the key only where it belongs', async () =
   })
 })
 
+test('a space or a new line that was pasted along does no harm', async () => {
+  const asked = []
+  const transport = async (url, options) => {
+    asked.push(options)
+    return said(201, {})
+  }
+  const pasted = Object.fromEntries(Object.entries(host).map(([name, value]) => [name, ` ${value}\n`]))
+  const { send, warning } = createMailer(pasted, { transport })
+  assert.equal(warning, '')
+  await send(mail)
+  assert.equal(asked[0].headers['api-key'], key)
+})
+
 test('a bad moment is tried once more, and a refusal never', async () => {
   for (const moment of [lost('TimeoutError'), lost('TypeError'), said(503, null), said(500, { code: 'x' })]) {
     const { asked, send } = pretend(moment, said(201, {}))
@@ -197,6 +210,25 @@ test('emails and the accounts they belong to', async (t) => {
       config.codes = codes
     }
     assert.deepEqual(lines, ['Code not sent. Brevo: 401 unauthorized'])
+  })
+
+  await t.test('a link that cannot be sent says so, and the log says why', async () => {
+    const { deliver } = config
+    const lines = []
+    const { error } = console
+    console.error = (...line) => lines.push(line.join(' '))
+    config.deliver = () => Promise.reject(Error('Brevo: 400 account_under_validation'))
+    try {
+      await phone('auth/sessions', { email: 'new@example.test', password: owner.password }, { status: 201 })
+      const body = { email: 'new@example.test', currentPassword: owner.password }
+      const answer = await phone('me/email-verifications', body, { status: 503 })
+      assert.equal(answer.error.code, 'MAIL_FAILED')
+      assert.equal(await store.tokens.countDocuments({ purpose: 'verify' }), 0)
+    } finally {
+      console.error = error
+      config.deliver = deliver
+    }
+    assert.deepEqual(lines, ['Link not sent. Brevo: 400 account_under_validation'])
   })
 
   await t.test('a day has room for a certain number of emails, and codes come first', async () => {

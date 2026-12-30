@@ -39,6 +39,11 @@ const bodies = {
     })
     .partial(),
 }
+/** For the log of the server. A message from the database can hold its address. */
+const notSent =
+  (what) =>
+  ({ name, message }) =>
+    console.error(what + ' not sent.', name.startsWith('Mongo') ? name : message)
 const slow = (options) => limiter({ windowMs: 15 * 60000, limit: 25, standardHeaders: true, ...options })
 
 function routes(r, s, config, p) {
@@ -89,10 +94,7 @@ function routes(r, s, config, p) {
       503,
       'CODES_OFF'
     )
-    sendCode(s, config.codes, input.email).catch(({ name, message }) =>
-      // A message from the database can hold its address.
-      console.error('Code not sent.', name.startsWith('Mongo') ? name : message)
-    )
+    sendCode(s, config.codes, input.email).catch(notSent('Code'))
     send(req, { by: config.codes.by, wait: limits.wait / 1000 }, {}, 202)
   })
   r.post('/auth/recovery/check', enroll, async (req) => {
@@ -194,7 +196,8 @@ function routes(r, s, config, p) {
     const raw = await s.transaction((session) => issue(s, session, req.me._id, 'verify', body.email))
     try {
       await config.deliver(body.email, config.origin + '/account/verify#' + raw)
-    } catch {
+    } catch (error) {
+      notSent('Link')(error)
       await s.tokens.deleteOne({ _id: digest(raw) })
       fail(503, 'MAIL_FAILED', 'Could not send email. Try again.')
     }

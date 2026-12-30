@@ -14,6 +14,15 @@ function sender(text = '') {
   return email ? { name: name || 'MoneyManager', email } : null
 }
 
+/** Settings are pasted into a page of the host, and often a space or a new line comes with them. */
+const tidied = (env) =>
+  Object.fromEntries(
+    ['EMAIL_PROVIDER', 'EMAIL_API_KEY', 'MAIL_FROM', 'SMTP_URL', 'NODE_ENV'].map((name) => [
+      name,
+      env[name]?.trim(),
+    ])
+  )
+
 /** Why no email can be sent with these settings, or nothing. */
 function problemWith({ EMAIL_PROVIDER: provider, EMAIL_API_KEY: key, SMTP_URL, MAIL_FROM, NODE_ENV }) {
   if (!provider && !SMTP_URL) return key ? 'EMAIL_API_KEY is set, but EMAIL_PROVIDER is empty.' : ''
@@ -103,7 +112,8 @@ function brevo({ EMAIL_API_KEY: key, MAIL_FROM }, transport) {
  * What the settings allow. `send` is missing if there is no way to send emails, and `warning` says what is wrong with
  * settings that are not finished. They never keep the server from starting.
  */
-function createMailer(env, { transport = fetch, smtp, store, now = Date.now } = {}) {
+function createMailer(settings, { transport = fetch, smtp, store, now = Date.now } = {}) {
+  const env = tidied(settings)
   const warning = problemWith(env)
   if (warning || !(env.EMAIL_PROVIDER || env.SMTP_URL)) return { warning }
   const { MAIL_FROM: from, SMTP_URL } = env
