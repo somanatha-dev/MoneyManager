@@ -45,7 +45,11 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
     throw error
   })
   async function close() {
-    await new Promise((resolve) => server.close(resolve))
+    await new Promise((resolve) => {
+      server.close(resolve)
+      // A browser that a failed check has left open would keep this waiting for ever.
+      server.closeAllConnections()
+    })
     if (store.db.name !== 'money_test' || !/^test_[0-9a-f]{32}_$/.test(prefix))
       throw Error('Unexpected database')
     for (const m of Object.values(store.db.models)) {

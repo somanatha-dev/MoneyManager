@@ -1,5 +1,15 @@
 const { z } = require('zod')
-const { token, check, fail, conflict, digest, revision, send, lifetimes } = require('../middlewares/access')
+const {
+  appOf,
+  token,
+  check,
+  fail,
+  conflict,
+  digest,
+  revision,
+  send,
+  lifetimes,
+} = require('../middlewares/access')
 const { byPerson, limiter } = require('../middlewares/limits')
 const {
   active,
@@ -17,14 +27,21 @@ const {
   profile,
   verify,
 } = require('../services/identity')
+const { text } = require('../services/validation')
 const { isSuper } = require('../../../Frontend/src/domain/people.js')
+const devices = require('../services/devices')
 const people = require('../services/people')
 const { checkCode, limits, sendCode } = require('../services/recovery')
 const { newEnough, nothing } = require('../services/release')
 
 /** What each request may say. */
 const bodies = {
-  login: z.strictObject({ email, password }),
+  login: z.strictObject({
+    email,
+    password,
+    /** Phones say which one they are. The key is the one they were given the last time. */
+    device: z.strictObject({ name: text().trim().max(40), key: z.string().length(43).optional() }).optional(),
+  }),
   recovery: z.strictObject({ email }),
   code: z.strictObject({ email, code: z.string().regex(/^\d{6}$/) }),
   firstPassword: z.strictObject({ password }),
@@ -78,16 +95,25 @@ function routes(r, s, config, p) {
     const raw = token()
     const channel = req.native ? 'native' : 'web'
     const { idle, most } = lifetimes[channel]
+    const { device, key } = await devices.remember(s, req, u._id, input.device)
+    const app = req.native && appOf(req)
     await s.sessions.create({
       _id: digest(raw),
       user: u._id,
       epoch: u.epoch,
       created: new Date(),
       expires: new Date(Date.now() + idle),
+      seen: new Date(),
       channel,
+      device,
+      ...(app ? { app } : {}),
     })
-    if (!req.native) req.res.cookie('mm_sid', raw, { ...p.opts, maxAge: most })
-    send(req, { me: profile(u), ...(req.native ? { token: raw } : {}) }, {}, 201)
+    if (!req.native) {
+      req.res.cookie('mm_sid', raw, { ...p.opts, maxAge: most })
+      req.res.cookie('mm_device', key, { ...p.opts, maxAge: devices.keptFor })
+    }
+    const forPhone = req.native ? { token: raw, ...(key ? { device: key } : {}) } : {}
+    send(req, { me: profile(u), ...forPhone }, {}, 201)
   })
   // The answer is the same with and without an account, and does not wait to find out which it is.
   r.post('/auth/recovery', slow({ limit: () => config.codesPerAddress ?? 10 }), (req) => {
@@ -145,9 +171,8 @@ function routes(r, s, config, p) {
         )
         .lean()
       if (!u) conflict()
-      const here = req.session._id
-      await endAccess(s, session, _id, here)
-      await s.sessions.updateOne({ _id: here }, { $set: { epoch: u.epoch } }, { session })
+      await endAccess(s, session, _id, req.session)
+      await s.sessions.updateOne({ _id: req.session._id }, { $set: { epoch: u.epoch } }, { session })
       await audit(s, session, _id, _id, 'first')
       return u
     })
@@ -171,6 +196,15 @@ function routes(r, s, config, p) {
     send(req, { ok: true })
   }
   r.delete('/auth/sessions', (req) => revoke(req))
+  r.get('/auth/devices', async (req) => send(req, { devices: await devices.list(s, req) }))
+  r.delete('/auth/devices', async (req) => {
+    await devices.signOutOthers(s, req)
+    send(req, { ok: true })
+  })
+  r.delete('/auth/devices/:id', async (req) => {
+    await devices.signOut(s, req)
+    send(req, { ok: true })
+  })
   r.put('/me/password', sensitive, async (req) => {
     const body = bodies.newPassword.parse(req.body)
     await verify(s, req.me, body.currentPassword)

@@ -9,6 +9,7 @@ import { Entry } from '../features/entry/Entry.jsx'
 import { Loan } from '../features/plan/Loan.jsx'
 import { PlanForm } from '../features/plan/PlanForm.jsx'
 import { CreateAccount } from '../features/profile/CreateAccount.jsx'
+import { Devices } from '../features/profile/Devices.jsx'
 import { History } from '../features/profile/History.jsx'
 import { ConfirmEmail, ConfirmMe, EditMe, PasswordForm } from '../features/profile/me.jsx'
 import { PersonDetails, PersonPassword, RemovePerson } from '../features/profile/personForms.jsx'
@@ -73,6 +74,7 @@ const contents = {
   custom: ['Your Home page', HomeLayout],
   dayList: ['Every day', DayList, true],
   debt: ['What you owe', DebtDetail],
+  devices: ['Your devices', Devices],
   history: ['Changes', History],
   list: [(app, modal) => modal.title || 'Entries', EntryList, true],
   loan: [loanTitle, Loan],

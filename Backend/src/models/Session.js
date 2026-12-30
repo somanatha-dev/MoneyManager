@@ -1,4 +1,4 @@
-const { define, int, link, expireAt } = require('./fields')
+const { define, int, link, text, expireAt } = require('./fields')
 
 /** One signed-in browser or phone. The secret itself is never stored, only its SHA-256. */
 const schema = define({
@@ -8,6 +8,11 @@ const schema = define({
   channel: { type: String, enum: ['web', 'native'], required: true },
   created: { type: Date, required: true },
   expires: { type: Date, required: true },
+  /** Which phone or browser it is. Sessions from before version 2 get one when somebody looks at the list. */
+  device: link({ required: false }),
+  /** The last use, to the hour, and the version of the phone app at that time. */
+  seen: Date,
+  app: text(40),
 })
 // Signing a person out everywhere.
 schema.index({ user: 1 })

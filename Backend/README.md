@@ -58,7 +58,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
-| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `recovery.js` codes for forgotten passwords, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
 | `src/routes`, `src/controllers` | The addresses of the API, and the sign-in pages. `answers.js` and `contract.js` say exactly what each request accepts and answers                                                                                              |
@@ -72,6 +72,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | --------------- | --------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------- |
 | `users`         | A person who can sign in                                                                      | Email, unique. The one super admin. Deleted accounts                                                        |
 | `sessions`      | One signed-in browser or phone. Only a hash of its key is stored                              | Person. Deleted by itself when it ends                                                                      |
+| `devices` | One phone or browser somebody signed in with: its model or "Chrome on Windows", and a hash of its key. Never an internet address or a place | Person and key. Deleted by itself after 200 days without signing in |
 | `tokens`        | One proof that works once: a right code, or a link to check an address. Only a hash is stored | Person and purpose, unique. Deleted by itself when it ends                                                  |
 | `codes`         | The last code someone was sent, scrambled, and how often they asked and guessed               | Person. Deleted by itself after a day                                                                       |
 | `ledgers`       | One person's settings, plans, salary and counters                                             | Person, only one active. End date, for the clean-up                                                         |
@@ -124,7 +125,7 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 
 ## Signing in
 
-- **Website:** a cookie that scripts cannot read, plus a token against forged requests. It ends after 30 minutes without use, or after seven days.
+- **Website:** a cookie that scripts cannot read, plus a token against forged requests. It ends after 30 minutes without use, or after seven days. A second cookie, `mm_device`, only tells the server which browser it is, so that **Your devices** lists it once. It opens nothing, and it changes with each sign-in.
 - **Phone app:** a key in the phone's encrypted storage. It ends after 30 days without use, or after 180 days.
 - Turning off access, deleting an account and every new password end every session of that person at once.
 - Signing in is the only way in. There is no sign-up, and no link that opens an account.

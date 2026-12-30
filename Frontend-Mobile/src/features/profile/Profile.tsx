@@ -257,6 +257,7 @@ function Account() {
         text="Change it any time"
         onPress={() => open('password')}
       />
+      <Setting icon="laptop" name="Your devices" text="Where you are signed in" onPress={() => open('devices')} />
       <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onPress={() => open('setup')} />
       {assist?.settings && (
         <Setting icon="spark" name="Assistant" text="Chat, suggestions and privacy" onPress={assist.settings} />

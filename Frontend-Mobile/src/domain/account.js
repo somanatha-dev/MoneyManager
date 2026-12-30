@@ -42,9 +42,11 @@ function isTouched([path], { ledger, changes }) {
  *
  * `request` asks the server. It answers with `{ data, meta }`, or throws an error with `status` and `code`. `secret`
  * holds the key of whoever is signed in, for an app that has no cookies. `disk` keeps a copy of the ledger, so that the
- * next start does not have to wait for it, and `queue` keeps what was not sent yet.
+ * next start does not have to wait for it, and `queue` keeps what was not sent yet. `device` is how a phone says which one
+ * it is: `about()` gives its name and the key it was given last, and `keep(key)` remembers the next one. A browser has a
+ * cookie for that.
  */
-export function createAccount({ request, secret = nowhere, disk = nowhere, queue = disk }) {
+export function createAccount({ request, secret = nowhere, disk = nowhere, queue = disk, device }) {
   let state = signedOut
   let held = nothing
   let token = secret.read()
@@ -260,7 +262,9 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
   // ---- Coming and going
 
   async function signIn(email, password) {
-    const { data } = await request('/auth/sessions', { method: 'POST', body: { email, password } })
+    const body = { email, password, ...(device ? { device: device.about() } : {}) }
+    const { data } = await request('/auth/sessions', { method: 'POST', body })
+    if (data.device) device?.keep(data.device)
     const old = token
     token = data.token
     secret.write(token)

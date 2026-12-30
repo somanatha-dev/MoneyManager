@@ -472,34 +472,24 @@ What turned out different from the first plan:
 
 **Goal:** see where you are signed in, and sign out one lost phone. F9 also needs this list.
 
-**Design**
+**How it was built** (`Backend/src/services/devices.js`, `models/Device.js`, `Frontend/src/domain/devices.js` with its copy, a sheet `Devices` in both apps)
 
-- New collection `devices`:
+- **Profile → Signing in → Your devices:** the one in your hands first, then the others with their last use, each with **Sign out** and one more question. With several others there is **Sign out all others**. Below stands what to do about a device that nobody knows.
+- `GET /auth/devices`, `DELETE /auth/devices/:id`, and `DELETE /auth/devices` for all but this one. What belongs to somebody else answers 404.
+- A device that was signed out notices with its next request, and a phone then clears its copy of the entries.
+- **No internet address and no place** is stored or shown. A browser is only called by words from a list, such as "Chrome on Windows". A phone says its model, never the name that somebody gave it.
 
-  | Field | Meaning |
-  | --- | --- |
-  | `_id` | The public id, used in addresses |
-  | `user` | Whose device |
-  | `secret` | SHA-256 of the trust key of F9. Empty until then |
-  | `channel` | `web` or `native` |
-  | `name` | "Pixel 8" or "Chrome on Windows". Never the full browser text |
-  | `app` | Version, from F7 |
-  | `first`, `seen` | First and last use. `seen` is written once an hour at most |
-  | `trusted` | Until when a code is not needed |
-  | `expires` | Deleted by itself after 200 days without use |
+**What the first plan did not have:**
 
-- `sessions` gets an optional `device`. Sessions from before v2 have none and are listed as "Signed in before version 2".
-- Requests: `GET /auth/devices`, and `DELETE /auth/devices/:id`, which ends its sessions and its trust in one transaction. "Sign out everywhere" exists already and also clears trust.
-- **No internet address and no place** is stored or shown. It is personal, often wrong, and not needed.
-- **Profile → Signing in → Your devices:** a row for each, "This device" first, with "Sign out". A confirmation, since it cannot be undone.
+- **The list shows only what is signed in now.** A browser is signed out after 30 minutes without use, so a list of everything from the last 200 days would have been full of dead entries.
+- **Each device gets a key,** or every sign-in would have been a new device. A browser keeps it in the cookie `mm_device`, a phone in its encrypted storage. The server only has a hash. The key changes with each sign-in, so a copied or planted one soon leads to nothing. **F9 uses the same key for "remember this device":** it only has to add `trusted` to the device.
+- **The last use and the version of the app are on the session,** not on the device. So a request still needs one trip to the database, and one small write an hour.
+- **Whoever was signed in before gets into the list as well,** the first time somebody opens it. "Signed in before version 2" was not needed.
+- `endAccess` also deletes the devices: with a new password, "sign out everywhere", a new address, and when an admin switches the access off.
 
-**Files:** `models/Device.js`, `models/index.js`, `models/Session.js`, `middlewares/access.js` (one more `$lookup`, still one trip), `routes/accounts.js`, `answers.js`, `Frontend/src/domain/accounts.js` with its copy, a new sheet `Devices` in both apps, and the table in the backend README.
+**For version 1** nothing changes. It gets the same answer as before, and is listed as "A phone, Version 1".
 
-**What can go wrong:** old code after going back must still read the sessions, so the new field stays optional. The id in the address must never be the session's own hash.
-
-**Tests:** `security.test.js` picks up the new requests by itself. Add: the device of somebody else gives 404, signing out one leaves the others alone, and a signed-out phone clears its copy of the ledger.
-
-**Done when** signing out your phone from the website locks it at its next request.
+**Done when** signing out your phone from the website locks it at its next request. Tried in Chrome with two browsers, and in the tests of the phone.
 
 ---
 
@@ -594,6 +584,7 @@ email + password ──► right? ──► known device? ──yes──► sig
 - `POST /auth/sessions/code/again` sends a new code, once a minute, five a day for each purpose.
 - Codes: reuse `Code.js` with a `purpose` (`recover` or `signin`). Today `_id` is the person, so there is one code for each person. Use a new collection `signincodes` or a combined key. **Both must be able to exist at once.**
 - The first right code also confirms the address (`verified: true`). That closes a gap that the README describes today: an admin who gives someone a password can no longer sign in with it first, because the code goes to the person.
+- **The key of the device is there already,** see F6: cookie `mm_device`, or `device.key` from a phone. No second cookie `mm_trust` is needed. Trust is a date `trusted` on the device.
 - **Trust ends** with a new password, "sign out everywhere", a changed email, switched-off access, and signing out that device (F6).
 - **Confirming a password** in the middle of something must not need a code. New request `POST /auth/confirm` with the password. It sets `confirmed` on the session, and `isRecent` looks at that. `withPassword` in both apps uses it. For a while `account.signIn` stays the way for v1 apps.
 - After "Forgot password", the device that entered the right code is trusted at once. Otherwise people would need two emails in a row.
@@ -836,7 +827,7 @@ Things you did not ask for. In order of how much they help.
 **Phase 3: everyday safety**
 - [x] F5 App lock built, with a password of its own and the finger
 - [ ] F5 Used on a real phone with Expo Go: finger, wrong finger, password, sharing a backup
-- [ ] F6 Your devices
+- [x] F6 Your devices, on the website and in the phone app
 - [ ] F8 Reports, with A4 (privacy page) and A5 (database size)
 
 **Phase 4: sign-in codes**

@@ -213,6 +213,8 @@ test('storage', async (t) => {
       'accounts to erase': store.users.find({ removed: { $lt: new Date() } }),
       'what happened to someone': store.audit.find({ target: user }).sort({ at: -1 }),
       'sign out everywhere': store.sessions.find({ user }),
+      'a device that comes back': store.devices.find({ user, secret: Buffer.alloc(32) }),
+      'all devices': store.devices.find({ user }),
     }
     for (const [name, query] of Object.entries(reads)) {
       const { queryPlanner, executionStats: stats } = await query.lean().explain('executionStats')

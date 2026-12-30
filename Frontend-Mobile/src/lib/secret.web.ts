@@ -6,4 +6,5 @@ const safe = (name: string) => ({
 })
 
 export const secret = safe('moneymanager.session')
+export const deviceSafe = safe('moneymanager.device')
 export const lockSafe = safe('moneymanager.lock')

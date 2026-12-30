@@ -17,6 +17,7 @@ import { PlanForm } from '@/features/plan/PlanForm'
 import { ConfirmEmail } from '@/features/profile/ConfirmEmail'
 import { ConfirmMe } from '@/features/profile/ConfirmMe'
 import { CreateAccount } from '@/features/profile/CreateAccount'
+import { Devices } from '@/features/profile/Devices'
 import { EditMe } from '@/features/profile/EditMe'
 import { History } from '@/features/profile/History'
 import { PasswordForm } from '@/features/profile/PasswordForm'
@@ -55,6 +56,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   date: (options) => <DateSheet {...options} />,
   dayList: (options) => <DayList {...options} />,
   debt: () => <DebtDetail />,
+  devices: () => <Devices />,
   editBill: (sheet) => <BillSheet sheet={sheet} />,
   entry: (options) => <Entry {...options} />,
   filters: () => <Filters />,

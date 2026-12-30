@@ -68,7 +68,10 @@ function cookie(req, name) {
     .find((x) => x.startsWith(name + '='))
     ?.slice(name.length + 1)
 }
+/** The version of the phone app that asks, "2.0.0 (12)". Version 1 does not say it. */
+const appOf = (req) => /^(?:android|ios) (\S{1,20} \(\w{1,9}\))/.exec(req.get('x-app') ?? '')?.[1]
 const minute = 60000,
+  hour = 60 * minute,
   dayLong = 86400000
 /**
  * How long a session lasts without use, and at most. A browser may be shared. A phone has its own lock and
@@ -166,9 +169,16 @@ function policies(store, config) {
     // A browser asks for news by itself, so that alone does not keep it signed in.
     const byItself = req.path === '/ledger/changes' || (req.path === '/bootstrap' && req.query.since)
     const { idle } = lifetimes[channel]
-    const left = session.expires.getTime() - Date.now()
-    if (left < idle / 2 && (req.native || !byItself))
-      await store.sessions.updateOne({ _id: session._id }, { $set: { expires: new Date(Date.now() + idle) } })
+    const now = Date.now()
+    const isOld = session.expires.getTime() - now < idle / 2
+    const app = req.native ? appOf(req) : undefined
+    // For the list of devices, once an hour is enough.
+    const isNews = now - (session.seen ?? session.created).getTime() > hour || (app && app !== session.app)
+    if ((isOld || isNews) && (req.native || !byItself)) {
+      const news = { seen: new Date(now), ...(app ? { app } : {}) }
+      if (isOld) news.expires = new Date(now + idle)
+      await store.sessions.updateOne({ _id: session._id }, { $set: news })
+    }
     Object.assign(req, { me, session, ledger })
     next()
   }
@@ -186,6 +196,8 @@ function policies(store, config) {
   return { opts, guard, csrf, authenticated, admin, chosen, isRecent }
 }
 module.exports = {
+  appOf,
+  cookie,
   randomUUID,
   token,
   digest,
