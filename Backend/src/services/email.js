@@ -3,7 +3,8 @@
 // hidden picture that reports who has opened it, and it leads links through an address of its own.
 const { randomUUID } = require('node:crypto')
 
-const day = 86400000
+const hour = 3600000
+const day = 24 * hour
 /** Brevo sends 300 a day for free. The rest is left alone, because its day may begin at another time than ours. */
 const limits = { perDay: 250, keptForCodes: 50 }
 
@@ -85,9 +86,11 @@ const cleaned = (text, key) =>
 /** https://developers.brevo.com/reference/sendtransacemail */
 function brevo({ EMAIL_API_KEY: key, MAIL_FROM }, transport) {
   const from = sender(MAIL_FROM)
-  return async ({ to, subject, text }) => {
+  return async ({ to = from.email, subject, text, pretend }) => {
     // The same for both attempts. So if only the answer got lost, nobody gets the email twice.
     const headers = { idempotencyKey: randomUUID() }
+    // Brevo then checks the key, the sender and the address it is asked from, and sends nothing.
+    if (pretend) headers['X-Sib-Sandbox'] = 'drop'
     const body = JSON.stringify({ sender: from, to: [{ email: to }], subject, textContent: text, headers })
     for (let attempt = 1; ; attempt++) {
       const response = await transport('https://api.brevo.com/v3/smtp/email', {
@@ -131,6 +134,33 @@ function createMailer(settings, { transport = fetch, smtp, store, now = Date.now
       if (!(await take(kind))) throw Error('The free emails of today are used up.')
       await post(email)
     },
+    /** Finds out whether an email could be sent, without sending one. The pretend inbox needs no such question. */
+    check:
+      env.EMAIL_PROVIDER === 'brevo' &&
+      (() => post({ subject: 'Check', text: 'Nobody gets this.', pretend: true })),
   }
 }
-module.exports = { createMailer, limits }
+
+/**
+ * Asks Brevo once a day whether it would still send. Nobody may have forgotten a password for months, and Brevo deletes
+ * a key that was not used for 90 days. While something is wrong it asks every hour. The answer is part of
+ * `/health/live`, which GitHub looks at each day, see ops/live.js.
+ */
+function watch(check, { log = console.error, wait = setTimeout } = {}) {
+  let state = 'checking'
+  let timer
+  async function look() {
+    const problem = await check().then(
+      () => '',
+      ({ message }) => message
+    )
+    // Once is enough. It would fill the log otherwise.
+    if (problem && state !== 'failing') log('No email can be sent. ' + problem)
+    state = problem ? 'failing' : 'ok'
+    timer = wait(look, problem ? hour : day)
+    timer.unref?.()
+  }
+  look()
+  return { state: () => state, stop: () => clearTimeout(timer) }
+}
+module.exports = { createMailer, limits, watch }

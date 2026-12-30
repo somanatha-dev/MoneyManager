@@ -23,6 +23,7 @@ It asks for a password, which does not show while you type. If there are admin a
 | Command                     | What it does                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
 | `npm.cmd run superadmin`    | Makes the super admin, or gives them a new password. See above                                                    |
+| `npm.cmd run email`         | Sends one real email through Brevo and shows its answer. Only for setting it up, see [Emails](#emails)            |
 | `npm.cmd run db`            | Starts the database and the pretend inbox in Docker. `db:stop` stops them and keeps what is in them               |
 | `npm.cmd test`              | Tests the API, the database and the rules for [backups](../ops/README.md), on temporary collections in Docker     |
 | `npm.cmd run e2e:dev`       | Uses the connected website in Chrome, from sign-in to sign-out                                                    |
@@ -176,6 +177,7 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 - **At most 250 in 24 hours,** of the 300 that are free. 50 of them are kept for codes, so that nothing else can lock anybody out. The numbers are in `emailbudget`.
 - **One more try** after a bad moment, and never after a refusal. Both tries have the same key, so nobody gets an email twice.
 - What goes wrong is in the log of the server, without the key and without any address.
+- **Once a day** the server asks Brevo whether it would still send, without sending anything. `/health/live` has the answer as `email`, and `node ops/live.js` reads it. That also keeps the key in use, because Brevo deletes one after 90 days without.
 
 ## Tests
 

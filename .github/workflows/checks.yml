@@ -147,8 +147,34 @@ jobs:
       - if: matrix.part != 'types'
         run: npx jest --selectProjects ${{ matrix.part }}
 
-  # The same container that Render builds, with the settings of a real server. If it does not start here, it would not
-  # start there either.
+  # Built and started like on Render, with the settings of a real server. If it does not start here, it would not start
+  # there either.
+  render:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    env:
+      NODE_ENV: production
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false }
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: ${{ env.NODE }}
+          cache: npm
+          cache-dependency-path: '*/package-lock.json'
+      - run: docker compose up --detach --wait db
+      # The Build Command in the settings of the service on Render. Change it in both places.
+      - run: npm --prefix Frontend ci --include=dev && npm --prefix Frontend run build && npm --prefix Backend ci --omit=dev
+      - name: Start it and ask it
+        env:
+          MONGODB_URI: mongodb://127.0.0.1:27180/money_render?directConnection=true
+          PUBLIC_APP_URL: https://money.test
+          PORT: 4080
+        run: |
+          RENDER_GIT_COMMIT="$GITHUB_SHA" node Backend/server.js > server.log 2>&1 &
+          WAIT_MINUTES=1 node ops/live.js http://127.0.0.1:4080 "$GITHUB_SHA" || { cat server.log; exit 1; }
+
+  # The other way to run it, for a host that takes a container. See DEPLOY.md.
   container:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
@@ -157,7 +183,7 @@ jobs:
         with: { persist-credentials: false }
       - run: docker compose up --detach --wait db
       - run: docker build --tag moneymanager .
-      - name: Start it like Render does
+      - name: Start it and ask it
         run: |
           docker run --detach --name server --network moneymanager_default --publish 127.0.0.1:4080:4080 \
             --env MONGODB_URI='mongodb://db:27017/money_container?directConnection=true' \
@@ -172,7 +198,7 @@ jobs:
   all-good:
     name: all good
     if: always()
-    needs: [server, website, browser, phone, container]
+    needs: [server, website, browser, phone, render, container]
     runs-on: ubuntu-24.04
     timeout-minutes: 2
     steps:

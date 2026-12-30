@@ -128,6 +128,7 @@ Read the folder guides for details: [Backend/README.md](Backend/README.md), [Fro
 | **The laptop used the live database** | `Backend/.env` points at Atlas, so local tests wrote real records | F2 is the first thing to do |
 | **`npm audit fix --force`** in `Frontend-Mobile` | Installs a much older Expo | Never run it |
 | **Phone tests are slow** | Four minutes for each platform, longer when the computer is busy | Run iPhone and Android side by side with `--selectProjects` and `--maxWorkers=4`, in the background, and nothing else with them |
+| **Render does not use the container** | It builds with its own command, so a check of `Dockerfile` says nothing about it | The job `render` in `checks.yml` does what Render does |
 | **What fades in has no text yet** | In Chrome a test can read an empty name when the server answers before the page is drawn. On GitHub it failed once in four runs | Wait for what is visible, never for the server. To find such a test, slow the page down with `Emulation.setCPUThrottlingRate`, 6 is enough |
 | **A busy computer breaks browser tests** | Chrome steps wait 8 seconds at most. On battery, during a Lenovo Vantage scan or with more than two files at once they fail without a reason | Plug the laptop in, look at the processor first, and run at most two files side by side |
 | **`mongorestore` can do nothing and say nothing** | With the name of a database in its address, it only takes what came from a database of that name. Otherwise it restores nothing and reports success | `withoutDatabase` in `ops/tools.js`, and always count what arrived |
@@ -282,12 +283,13 @@ What turned out different from the first plan:
 | `website` | Lint, tests, build, keep `dist` for the next job |
 | `browser` | The built website in Chrome, in three parts side by side |
 | `phone` | Types and lint, and the tests for `ios` and `android`, side by side |
-| `container` | Builds the container that Render builds, starts it with the settings of a real server and asks it `ops/live.js` |
+| `render` | Builds and starts the server like Render does, with the settings of a real one, and asks it `ops/live.js` |
+| `container` | The same with the container, for another host one day |
 | `all good` | Needs all others. The one check that the rule for `main` asks for |
 
 What turned out different from the first plan:
 
-- **`after-deploy.yml` would have stopped every deploy.** Render waits until every check of a commit is finished and green. A check that waits for Render on the same commit waits forever, then fails, and then Render never deploys. Its questions are now asked **before** the deploy, to the same container, and once a day to the real server.
+- **`after-deploy.yml` would have stopped every deploy.** Render waits until every check of a commit is finished and green. A check that waits for Render on the same commit waits forever, then fails, and then Render never deploys. Its questions are now asked **before** the deploy, to a server that was built the same way, and once a day to the real one.
 - **`ops/live.js`** asks them. After a merge, `node ops/live.js` says whether the new version has arrived. For that, `/health/live` now has the `version`, which is the commit that Render built.
 - **The audit of packages does not run in `main`.** A hole that somebody finds today must not keep an urgent repair from being deployed.
 - **Expo's packages are not offered by Dependabot,** because only `npx expo install --fix` knows which versions fit together. **Its security updates are switched off:** for Expo they failed each time, and one red check of any kind keeps Render from deploying. The alerts stay on.
@@ -364,11 +366,11 @@ What turned out different from the first plan:
 
 **What Brevo's guides say, and what they do not**
 
-- It can **block unknown internet addresses**, and the one of Render changes. That has to be switched off in Brevo, or emails work one day and fail the next.
-- A new account may have to wait until Brevo has looked at it. Then the log says `account_under_validation` or that sending is not activated.
-- Its guides contradict each other about whether text without HTML is allowed. The first real email will show it. If Brevo refuses with `missing_parameter`, `services/email.js` has to send `htmlContent` too.
+- It **blocks unknown internet addresses** as soon as there is a key, although the page said "Deactivated" before. The one of Render changes, so it has to be switched off.
+- A new account could send at once. Its guides contradict each other about whether text without HTML is allowed: it is.
+- **A key that is not used for 90 days is deleted.** Hopefully nobody forgets a password for longer than that. So the server asks Brevo once a day whether it would still send, and the daily look at the live server fails when it would not.
 
-**What is still to be done, by you:** the steps in [DEPLOY.md](DEPLOY.md#emails), then everyone confirms their own address. Phones with version 1 cannot do that, so they use the website once. They also still say that codes go to the mobile number, until they get the v2 app.
+**What is still to be done, by you:** everyone else confirms their own address. Phones with version 1 cannot do that, so they use the website once. They also still say that codes go to the mobile number, until they get the v2 app.
 
 **Done when** you signed out, forgot your password on purpose, and were back in with a code from your inbox.
 
@@ -805,9 +807,10 @@ Things you did not ask for. In order of how much they help.
 - [x] F4 Render waits for the checks. It did not deploy when one of them failed
 
 **Phase 2: foundation**
-- [ ] F3 Brevo with `mail.falconaut.in`, the other application still works
+- [x] F3 Brevo with `mail.falconaut.in`, the other application still works
 - [x] F3 built, and tried from the first email to the new password with the pretend inbox
-- [ ] F3 "Forgot password" works with real emails, addresses confirmed
+- [x] F3 "Forgot password" works with real emails, tried by the super admin
+- [ ] F3 Everybody else has confirmed their address
 - [ ] A8 `money.falconaut.in`, the old address still works for version 1
 - [ ] F7 The app says its version, `/app` answers
 - [ ] F10 Updates without an APK, with all three protections
