@@ -4,7 +4,7 @@ import { join } from 'node:path'
 
 // Which server the app talks to: this computer while it is being made, and only the real one when it is finished.
 
-const real = 'https://moneymanager-yt2i.onrender.com'
+const real = 'https://money.falconaut.in'
 const root = join(__dirname, '..')
 const { build } = JSON.parse(readFileSync(join(root, 'eas.json'), 'utf8'))
 

@@ -82,6 +82,13 @@ function createApp(s, config) {
   require('./controllers/ledger')(api, s, p)
   require('./controllers/assistant')(api, s, config)
   api.use(() => fail(404, 'NOT_FOUND', 'Unknown API route.'))
+  // After a move, whoever opens a page at the old address is led to the new one. That may never happen to `/api/v1`:
+  // phones with an older version only know the old address, and a page that is still open there has to be able to save.
+  app.get(/^\/(?:index\.html|account\/[a-z]+)?$/, (req, res, next) => {
+    const { oldOrigin, origin } = config
+    const isOld = oldOrigin && oldOrigin !== origin && req.host === new URL(oldOrigin).host
+    return isOld ? res.redirect(origin + req.originalUrl) : next()
+  })
   require('./controllers/accountPages')(app)
   const dist = config.website ?? path.resolve(__dirname, '../../Frontend/dist')
   const readPage = () => {

@@ -732,12 +732,15 @@ Things you did not ask for. In order of how much they help.
 
 ### A8 in detail
 
-1. Render → Settings → Custom Domains: add `money.falconaut.in`. At GoDaddy, add **one** entry: CNAME `money` → `moneymanager-yt2i.onrender.com`. Render makes the https certificate by itself. Two own addresses are free.
-2. **Keep the old address switched on** in Render. Version 1 on phones only knows that one. Phones send no `Origin`, so they keep working.
-3. The website is different: the server accepts changes only from `PUBLIC_APP_URL`. So when that becomes the new address, the old one has to lead browsers to the new one. A redirect in `app.js` for pages only, never for `/api/v1`. Test it, because without it people on the old address could look but not save.
-4. Change the address in `Frontend-Mobile/eas.json`, `app.config.js`, `tests/server.test.ts`, Expo's environments (F10), the wake-up service (F11) and `DEPLOY.md`.
-5. Everyone signs in to the website once more, because cookies belong to an address. Do this before F9, so that nobody needs a code for it.
-6. `mail` and `money` must stay two names. A name with a CNAME cannot have the other entries that email needs.
+[DEPLOY.md](DEPLOY.md#an-address-of-your-own) has the steps, in the order that matters.
+
+- `money.falconaut.in` is a CNAME to Render, which makes the https certificate by itself. Two own addresses are free.
+- **The old address stays switched on.** Version 1 on phones only knows that one. `node ops/live.js` asks both, every day.
+- **Pages at the old address lead to the new one,** never requests to `/api/v1`. For now, not for good (302), so that it can be taken back.
+- **A second setting, `OLD_APP_URL`,** which the first plan did not have. The server only accepts changes from its own address. Somebody who has a page open during the move would get a 403 for the next save, and the apps throw away what is refused. A test in Chrome showed exactly that. Now such a page may save until it is loaded again.
+- The new address is in `Frontend-Mobile/eas.json`, `app.config.js` and `tests/server.test.ts`, so the first v2 APK has it. Expo's environments (F10) need it too.
+- Everyone signs in to the website once more, because cookies belong to an address. That is before F9, so nobody needs a code for it.
+- `mail` and `money` must stay two names. A name with a CNAME cannot have the other entries that email needs.
 
 **What I would not do:** a second server for testing (the free hours do not allow it, Docker does the job), a PIN of our own (the phone's is safer), and AI that sees single entries.
 
@@ -811,7 +814,8 @@ Things you did not ask for. In order of how much they help.
 - [x] F3 built, and tried from the first email to the new password with the pretend inbox
 - [x] F3 "Forgot password" works with real emails, tried by the super admin
 - [ ] F3 Everybody else has confirmed their address
-- [ ] A8 `money.falconaut.in`, the old address still works for version 1
+- [x] A8 built: old pages lead to the new address, and an open page can still save
+- [ ] A8 `money.falconaut.in` switched on, the old address still works for version 1
 - [ ] F7 The app says its version, `/app` answers
 - [ ] F10 Updates without an APK, with all three protections
 - [ ] First v2 APK with all native packages, installed over v1

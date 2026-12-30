@@ -340,6 +340,45 @@ run({
     },
   },
 
+  // Both names lead to this computer, but to a browser they are two different websites.
+  'website-moved': {
+    size: desktop,
+    async run({ p, click, load, server, origin }) {
+      const { config } = server
+      const here = origin.replace('127.0.0.1', 'localhost')
+      await p.route(here + '/**', (route) => route.continue())
+      const add = async (text) => {
+        const line = p.getByLabel('Add an expense on one line')
+        await line.fill(text)
+        await line.press('Enter')
+      }
+      const rows = async () => (await load()).rows.length
+      const before = await rows()
+      Object.assign(config, { origin: here, oldOrigin: origin })
+      try {
+        // This page was open during the move. What is typed now must not get lost.
+        await add('45 tea')
+        assert.equal(await rows(), before + 1)
+        await p.reload()
+        await p.waitForURL(here + '/account/login')
+        await p.getByLabel('Email').fill(owner.email)
+        await p.getByLabel('Password', { exact: true }).fill(owner.password)
+        await click('Sign in')
+        await p.locator('.app').waitFor()
+        await add('55 juice')
+        const saved = () => server.store.entries.countDocuments({ amount: { $in: [4500n, 5500n] } })
+        for (let i = 0; i < 100 && (await saved()) < 2; i++) await p.waitForTimeout(50)
+        assert.equal(await saved(), 2)
+        // Old bookmarks and links keep working, with everything behind the #.
+        await p.goto(origin + '/#Plan')
+        await p.locator('.app[data-page="Plan"]').waitFor()
+        assert.equal(p.url(), here + '/#Plan')
+      } finally {
+        Object.assign(config, { origin, oldOrigin: undefined })
+      }
+    },
+  },
+
   'codes-not-set-up': {
     as: null,
     start: '/account/forgot',

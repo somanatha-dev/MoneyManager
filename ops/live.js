@@ -12,6 +12,8 @@ const root = path.join(__dirname, '..')
 /** A new version is built and started within a few minutes. A server that was asleep needs about one. */
 const minutes = Number(process.env.WAIT_MINUTES || 0)
 
+/** Phones with version 1 only know this one. It has to answer them for as long as anybody still has that version. */
+const first = 'https://moneymanager-yt2i.onrender.com'
 /** The phone app has the address built in, so that is the one that has to work. */
 const realServer = () =>
   JSON.parse(readFileSync(path.join(root, 'Frontend-Mobile/eas.json'), 'utf8')).build.base.env
@@ -58,6 +60,15 @@ async function main([address = realServer(), commit = newest()]) {
       return codes.every((code) => code === 401) || 'it says ' + codes.join(', ')
     },
   }
+  if (isReal && address !== first)
+    questions['answers old phones too, and leads old bookmarks here'] = async () => {
+      const old = (where) => fetch(first + where, { redirect: 'manual', signal: AbortSignal.timeout(90000) })
+      const [api, page] = await Promise.all([old('/api/v1/me'), old('/')])
+      const leads = page.headers.get('location') === address + '/'
+      return (
+        (api.status === 401 && leads) || `it says ${api.status} to phones, and ${page.status} for the page`
+      )
+    }
   console.log(address)
   const end = Date.now() + minutes * 60000
   for (const [name, question] of Object.entries(questions))

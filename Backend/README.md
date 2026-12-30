@@ -44,6 +44,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `TEST_MONGODB_URI`                 | Only if the tests should use another database than the one in Docker. It has to be on this computer and be called `money_test`                                           |
 | `PORT`                             | Where the server listens. The default is 4080                                                                                                                            |
 | `PUBLIC_APP_URL`                   | The address people open. Links in emails start with it, and browsers may only write from it. Leave it empty while developing                                             |
+| `OLD_APP_URL` | Only on a host, after the website moved. Its pages lead to the new address, and a page that is still open there may save. [An address of your own](../DEPLOY.md#an-address-of-your-own) |
 | `NODE_ENV`, `TRUST_PROXY`, `HOST`  | Only on a host. `production`, how many proxies stand in front (one if empty), and where to listen (everywhere if empty). [Putting it online](../DEPLOY.md) explains them |
 | `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `MAIL_FROM` | Emails on a host: `brevo`, its key, and who they come from. See [Emails](#emails) |
 | `SMTP_URL`                         | Emails here: the pretend inbox in Docker. Also for a host that lets a mail server through |
