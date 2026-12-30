@@ -15,6 +15,8 @@ async function goesTo(hostUri: string | undefined, address: string | undefined) 
   else process.env.EXPO_PUBLIC_API_URL = address
   jest.resetModules()
   jest.doMock('expo-constants', () => ({ __esModule: true, default: { expoConfig: { hostUri } } }))
+  // This loads Expo, which brings a `fetch` of its own. In the app that happens before anything else.
+  require('@/lib/version')
   const fetch = jest.fn(async (_: string) => ({ ok: true, status: 200, json: async () => ({ data: {} }) }))
   globalThis.fetch = fetch as any
   try {

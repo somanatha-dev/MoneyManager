@@ -172,11 +172,13 @@ test('emails and the accounts they belong to', async (t) => {
   await phone('auth/sessions', { email, password }, { status: 201 })
   const verified = async () => (await phone('me')).data.verified
   const start = () => store.codes.deleteMany({})
-  const forgot = async (address = email) => {
+  /** The email that arrives. A busy computer needs its time, but whether none comes is clear after half a second. */
+  const forgot = async (address = email, comes = true) => {
     const before = inbox.length
     const { data } = await createClient(config)('auth/recovery', { email: address }, { status: 202 })
     assert.deepEqual(data, { by: 'email', wait: 60 })
-    for (let i = 0; i < 20 && inbox.length === before; i++) await new Promise((done) => setTimeout(done, 25))
+    for (let i = 0; i < (comes ? 400 : 20) && inbox.length === before; i++)
+      await new Promise((done) => setTimeout(done, 25))
     return inbox[before]
   }
   const link = async (address = email, currentPassword = password) => {
@@ -186,8 +188,8 @@ test('emails and the accounts they belong to', async (t) => {
 
   await t.test('an address that nobody confirmed gets no code, and the answer does not say so', async () => {
     assert.equal(await verified(), false)
-    assert.equal(await forgot(), undefined)
-    assert.equal(await forgot('nobody@example.test'), undefined)
+    assert.equal(await forgot(email, false), undefined)
+    assert.equal(await forgot('nobody@example.test', false), undefined)
     assert.equal(await store.codes.countDocuments(), 0)
   })
 
@@ -227,7 +229,7 @@ test('emails and the accounts they belong to', async (t) => {
     await phone('auth/sessions', { email: 'new@example.test', password: owner.password }, { status: 201 })
     assert.equal(await verified(), true)
     await start()
-    assert.equal(await forgot(), undefined, 'the old address is out')
+    assert.equal(await forgot(email, false), undefined, 'the old address is out')
     assert.equal((await forgot('new@example.test')).to, 'new@example.test')
   })
 
@@ -239,7 +241,7 @@ test('emails and the accounts they belong to', async (t) => {
     config.codes = { ...codes, send: () => Promise.reject(Error('Brevo: 401 unauthorized')) }
     try {
       await start()
-      assert.equal(await forgot('new@example.test'), undefined)
+      assert.equal(await forgot('new@example.test', false), undefined)
     } finally {
       console.error = error
       config.codes = codes

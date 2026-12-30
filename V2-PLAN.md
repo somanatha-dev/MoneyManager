@@ -380,26 +380,24 @@ What turned out different from the first plan:
 
 **Goal:** the server knows how old an app is, and people hear when they need a new one, without ever losing a change.
 
-**Design**
+**How it was built.** [DEPLOY.md](DEPLOY.md#a-new-version-of-the-app) has the settings and the steps.
 
-- Every request of the phone app says what it is: `X-App: android 2.0.0 (12) update-abc123`. From `expo-application` and `expo-updates`. Set it in one place, `Frontend-Mobile/src/lib/api.ts`. **No header means version 1.**
-- New open request `GET /app`:
-  ```json
-  { "latest": { "version": "2.1.0", "build": 15 }, "minimum": { "build": 12 },
-    "url": "https://…", "notes": "Faster reports and an app lock." }
-  ```
-  The values come from settings on Render: `APP_LATEST`, `APP_MINIMUM_BUILD`, `APP_URL`, `APP_NOTES`. No new deploy is needed to change them.
-- The app asks at the start and once a day:
-  - **newer one there:** a small card on Home, can be put away for a week,
-  - **below the minimum:** a full page "This version is too old" with a button to the download. **Only after waiting changes were sent.** Without a connection it lets people carry on.
+- Every request of the phone app says what it is: `X-App: android 2.0.0 (12)`, from `Frontend-Mobile/src/lib/version.ts`. **No header means version 1.** F10 adds the id of the update behind it.
+- **`GET /app`** is open to everyone and gives `latest`, `minimum`, `url` and `notes` from `APP_LATEST`, `APP_MINIMUM_BUILD`, `APP_URL` and `APP_NOTES`. They are read in `Backend/src/services/release.js`. Saving them on Render starts the server again.
+- The app asks at the start and once a day, and again when a question did not get through (`src/state/release.ts`):
+  - **newer one there:** a card on Home, which can be put away for a week,
+  - **below the minimum:** the page "This version is too old" with a button to the download.
+- **The rule that protects changes:** the server never answers a **save** with "too old". v1 would throw the change away. It only refuses **signing in**, with `400 UPDATE_APP` and words that v1 shows as they are.
 
-**The rule that protects changes:** the server never answers a **save** with "too old". v1 would throw the change away. It may only refuse **signing in**, because nothing waits there. The answer is `400 UPDATE_APP` with words that v1 shows as they are: "Install the new version of MoneyManager to sign in."
+**What the first plan did not have:**
 
-**Files:** `routes/accounts.js` or a new `controllers/release.js`, `answers.js`, `api.ts`, new `src/lib/release.ts`, new `src/shell/UpdateNeeded.tsx`, a card on Home. The website needs nothing, because it is always new.
+- **A wrong setting could have locked everybody out,** for example a minimum above the newest build. Such a setting does not count now, on the server and once more on the phone, and the log says why.
+- **The page waits for more than unsent changes.** It also waits until open sheets are closed, or somebody would lose the entry they are typing.
+- **An app that is too old must not use up attempts.** It is refused before attempts are counted. Otherwise an old phone that tries again and again would lock its owner out of the website too.
+- **Expo Go reports its own build number.** Without a check, every phone that tries the app out would have been "newer" or "too old" by chance. `EXPO_PUBLIC_PRETEND_BUILD` makes it possible to try it on purpose.
+- Only Android builds are compared. An iPhone app (v4) counts its builds by itself and needs settings of its own.
 
-**Tests:** a v1 request without the header still saves; too old with waiting changes sends them first; no connection does not lock anyone out; a broken answer of `/app` is ignored.
-
-**Done when** raising `APP_MINIMUM_BUILD` on Render shows the page on a test phone, and lowering it takes it away.
+**Done when** raising `APP_MINIMUM_BUILD` on Render shows the page on a test phone, and lowering it takes it away. That needs the first v2 APK. Until then it is tried in tests, and drawn with the real server code on the laptop.
 
 ---
 
@@ -824,7 +822,8 @@ Things you did not ask for. In order of how much they help.
 - [x] A8 built: old pages lead to the new address, and an open page can still save
 - [x] A8 `money.falconaut.in` switched on, the old address still works for version 1
 - [x] Two mistakes of version 1 corrected before going on: the daily amount after a start, and long names. See part 8
-- [ ] F7 The app says its version, `/app` answers
+- [x] F7 built: the app says its version, `/app` answers, the card and the page work with pretend builds
+- [ ] F7 The page comes and goes on a real phone with the first v2 APK
 - [ ] F10 Updates without an APK, with all three protections
 - [ ] First v2 APK with all native packages, installed over v1
 

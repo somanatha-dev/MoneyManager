@@ -60,7 +60,7 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
  * An app in a test. It follows every answer the way the real ones do, and checks that nothing is missed and that the
  * answer is exactly what openapi.json promises.
  */
-function createClient(config) {
+function createClient(config, { app } = {}) {
   let auth,
     mark,
     rev = 0
@@ -71,6 +71,7 @@ function createClient(config) {
       method,
       headers: {
         'X-Client': 'native',
+        ...(app ? { 'X-App': app } : {}),
         'If-Match': '"' + version + '"',
         'Idempotency-Key': key,
         'Content-Type': 'application/json',

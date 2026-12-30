@@ -85,11 +85,23 @@ These stay on the phone and are never sent:
 - **A ledger that was started on the phone before there were accounts.** **Profile → Backup** can bring it into the account.
 - **Theme, hidden amounts, and whether this phone sends a notification** for the nightly review. The phone sends it by itself. The time of the review belongs to the account.
 
+## New versions
+
+The app says in every request which version and build it is, and asks the server once a day whether there is a newer one. Then a card on Home offers it. If this build is too old, a page takes the place of the app, but only after everything that waited was sent, and not without a connection. [A new version of the app](../DEPLOY.md#a-new-version-of-the-app) has the settings. The code is in `src/lib/version.ts`, `src/state/release.ts` and `src/shell/UpdateNeeded.tsx`.
+
+Expo Go has a build number of its own, so there the app never asks. To see it while developing, tell the backend about a new version in `Backend/.env` and pretend to have an old one:
+
+~~~powershell
+$env:EXPO_PUBLIC_PRETEND_BUILD = '1'
+npm.cmd start
+~~~
+
 ## Addresses
 
 | Setting | Purpose |
 | --- | --- |
 | `BACKEND_URL` | While developing: where the backend is, seen from this computer. The default is `http://127.0.0.1:4080` |
+| `EXPO_PUBLIC_PRETEND_BUILD` | Only while developing: the build this app pretends to be, see above. A finished app ignores it |
 | `EXPO_PUBLIC_API_URL` | For a finished app only: the `https` address of the backend, in `eas.json`. It becomes part of the app, so never put a secret in a setting whose name starts with `EXPO_PUBLIC_` |
 
 An app that was loaded from this computer, with `start` or with `fast`, always uses the backend on this computer, whatever is set. If that is not running, the app says that it is not connected. That backend uses the database in Docker on this computer, never the real records, so you need an account there too. [Its guide](../Backend/README.md#run-it) says how to make one.

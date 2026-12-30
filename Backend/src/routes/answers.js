@@ -121,6 +121,12 @@ const schemas = {
 
 /** The `data` of each answer. Everything that changes a ledger answers with `News`. */
 const answers = {
+  'get /app': strict({
+    latest: strict({ version: z.string(), build: z.int().min(1) }).nullable(),
+    minimum: strict({ build: z.int().min(0) }),
+    url: z.string(),
+    notes: z.string(),
+  }),
   'get /auth/csrf': strict({ csrf: secret }),
   'post /auth/sessions': strict({ me: Me, token: secret.optional() }),
   'get /auth/session': strict({ me: Me }),

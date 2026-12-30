@@ -34,10 +34,10 @@ export function Shell({ app, stack, toast, children, cover }: ShellProps) {
             >
               {children}
             </View>
-            {accounts.signedOut ? (
-              <SignIn />
-            ) : cover ? (
+            {cover ? (
               cover
+            ) : accounts.signedOut ? (
+              <SignIn />
             ) : (
               <>
                 <ToastHost />

@@ -28,6 +28,7 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 | `TRUST_PROXY` | How many proxies stand in front of the server. Leave it empty for one, which is usual. See the check below |
 | `PORT` | Most hosts set this themselves. Otherwise 4080 |
 | `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `MAIL_FROM` | For codes and links by email, see [Emails](#emails). Without them, "Forgot password" says that it is not set up |
+| `APP_LATEST`, `APP_MINIMUM_BUILD`, `APP_URL`, `APP_NOTES` | Only once there is a newer phone app. See [A new version of the app](#a-new-version-of-the-app) |
 | `GROQ_API_KEY`, `AI_PRIMARY_MODEL`, `AI_BACKGROUND_MODEL`, `AI_KEY_REPLACED`, `AI_FREE_PLAN_CONFIRMED` | The same as on your computer, if AI should work |
 
 **The database.** Put it in the same region as the server, or as close as it gets. Opening the app takes three trips between the two, and a save takes four, so a distant database makes everything feel slow. In Atlas:
@@ -131,6 +132,26 @@ It gives a link to an `.apk` file that you can install on your own phone and sen
 - An account for the reviewer, because nobody can sign up in the app. Make a new member for it, never your own.
 - Android asks for no more than internet, whether there is a connection, vibration and notifications. Backup of the app's data to Google is off, because it holds money records.
 
+### A new version of the app
+
+Phones do not get a new app by themselves. These four settings on the host tell people about it:
+
+| Setting | Example | What it does |
+| --- | --- | --- |
+| `APP_LATEST` | `2.1.0 (15)` | The newest version, and its build in brackets. Both are on the page of the build at expo.dev |
+| `APP_URL` | `https://drive.google.com/file/d/…` | Where people get it. It has to start with `https://` |
+| `APP_NOTES` | `Faster reports and an app lock.` | One sentence about what is new. It can stay empty |
+| `APP_MINIMUM_BUILD` | `12` | The oldest build that may still be used. Leave it empty as long as old ones do no harm |
+
+1. Put the `.apk` where everyone can download it, and open the link in a private window to see that it needs no sign-in. In Google Drive that is **Share → Anyone with the link**.
+2. Set `APP_LATEST`, `APP_URL` and `APP_NOTES` in the settings of the host, and save. The server starts again with them.
+3. Phones ask once a day. Whoever has an older build sees a card on Home, and can put it away for a week.
+4. **Only if an old version must go,** set `APP_MINIMUM_BUILD`. Older ones then show "This version is too old" with a button to the download. That happens only after everything that waited on the phone was sent, never while somebody is typing, and never without a connection. Lower the number, and the page goes away.
+
+- **A mistake in these settings locks nobody out.** Without a good address, or with a minimum above the newest build, the setting does not count. The log of the server then says what is wrong, in the line that starts with "The phone app:".
+- **Version 1 knows nothing of this.** It never shows the card or the page. With a minimum it can still save, but nobody can sign in with it again. It then says "Install the new version of MoneyManager to sign in." So send the link to everyone with version 1 yourself.
+- **Install the new one over the old one.** Whoever deletes the old app first loses what was not sent yet.
+
 ## From a change to the real server
 
 GitHub tests every change by itself, and Render only takes what passed. The files are in `.github`.
@@ -182,6 +203,6 @@ Close the window afterwards. It forgets both, so nothing that you try out later 
 
 ## Later
 
-- **A new version of the server:** the website is new at once. Phones keep the version they have, so do not remove or rename what the API gives them. Afterwards run `ops\Install-Backup.ps1` once more, because backups are checked with the code of the server.
+- **A new version of the server:** the website is new at once. Phones keep the version they have, see [A new version of the app](#a-new-version-of-the-app), so do not remove or rename what the API gives them. Afterwards run `ops\Install-Backup.ps1` once more, because backups are checked with the code of the server.
 - **Going back:** start the previous version again. Make a backup before a large change, see [ops](ops/README.md#every-day).
 - **AI stays free,** because Groq's free limits are shared by everyone. When they are used up, the assistant says so and works again by itself. `AI_ENABLED=off` in the settings of the host switches it off.

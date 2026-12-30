@@ -1,6 +1,7 @@
 import Constants from 'expo-constants'
 import { Platform } from 'react-native'
 import { clock } from '@/domain/model.js'
+import { appHeader } from './version'
 
 /** The computer the app was loaded from while it is being made. A finished app was not loaded from one. */
 const computer = Constants.expoConfig?.hostUri
@@ -59,6 +60,7 @@ export async function request<T = any>(path: string, options: Options = {}): Pro
       credentials: 'omit',
       headers: {
         'X-Client': 'native',
+        'X-App': appHeader,
         ...(body ? { 'Content-Type': 'application/json' } : {}),
         ...(token ? { Authorization: 'Bearer ' + token } : {}),
         ...headers,
