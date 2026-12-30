@@ -4,7 +4,7 @@ const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const { startTest, createClient } = require('../db/testStore')
-const { createMailer, limits } = require('./email')
+const { createMailer, limits, watch } = require('./email')
 const { createMessages } = require('./messages')
 
 // Made up, and put together here so that nothing that searches the code for secrets takes it for a real one.
@@ -50,6 +50,19 @@ test('Brevo gets one plain email, and the key only where it belongs', async () =
   })
 })
 
+test('a space or a new line that was pasted along does no harm', async () => {
+  const asked = []
+  const transport = async (url, options) => {
+    asked.push(options)
+    return said(201, {})
+  }
+  const pasted = Object.fromEntries(Object.entries(host).map(([name, value]) => [name, ` ${value}\n`]))
+  const { send, warning } = createMailer(pasted, { transport })
+  assert.equal(warning, '')
+  await send(mail)
+  assert.equal(asked[0].headers['api-key'], key)
+})
+
 test('a bad moment is tried once more, and a refusal never', async () => {
   for (const moment of [lost('TimeoutError'), lost('TypeError'), said(503, null), said(500, { code: 'x' })]) {
     const { asked, send } = pretend(moment, said(201, {}))
@@ -74,6 +87,41 @@ test('a bad moment is tried once more, and a refusal never', async () => {
     await assert.rejects(send(mail), new RegExp(`^Error: Brevo: ${status} ${code} No\\.$`))
     assert.equal(asked.length, 1)
   }
+})
+
+test('once a day Brevo is asked whether it would still send, and nobody gets anything', async () => {
+  const refused = said(401, { code: 'unauthorized', message: 'Key not found' })
+  const { asked, check } = pretend(said(201, {}), refused, refused, said(201, {}))
+  const lines = []
+  const waits = []
+  const step = () => new Promise((done) => setTimeout(done, 5))
+  const { state, stop } = watch(check, {
+    log: (line) => lines.push(line),
+    wait: (next, time) => {
+      waits.push({ next, time })
+      return {}
+    },
+  })
+  assert.equal(state(), 'checking')
+  await step()
+  assert.equal(state(), 'ok')
+  const [{ body }] = asked
+  assert.equal(body.headers['X-Sib-Sandbox'], 'drop')
+  assert.deepEqual(body.to, [{ email: 'no-reply@mail.example.test' }])
+  const seen = []
+  for (let i = 0; i < 3; i++) {
+    waits.at(-1).next()
+    await step()
+    seen.push(state())
+  }
+  assert.deepEqual(seen, ['failing', 'failing', 'ok'])
+  assert.deepEqual(
+    waits.map(({ time }) => time / 3600000),
+    [24, 1, 1, 24]
+  )
+  assert.deepEqual(lines, ['No email can be sent. Brevo: 401 unauthorized Key not found'], 'said once')
+  stop()
+  assert.equal(createMailer({ SMTP_URL: 'smtp://x', MAIL_FROM: 'a@b.test' }, { smtp: {} }).check, false)
 })
 
 test('what goes wrong is told without the key or an address', async () => {
@@ -197,6 +245,25 @@ test('emails and the accounts they belong to', async (t) => {
       config.codes = codes
     }
     assert.deepEqual(lines, ['Code not sent. Brevo: 401 unauthorized'])
+  })
+
+  await t.test('a link that cannot be sent says so, and the log says why', async () => {
+    const { deliver } = config
+    const lines = []
+    const { error } = console
+    console.error = (...line) => lines.push(line.join(' '))
+    config.deliver = () => Promise.reject(Error('Brevo: 400 account_under_validation'))
+    try {
+      await phone('auth/sessions', { email: 'new@example.test', password: owner.password }, { status: 201 })
+      const body = { email: 'new@example.test', currentPassword: owner.password }
+      const answer = await phone('me/email-verifications', body, { status: 503 })
+      assert.equal(answer.error.code, 'MAIL_FAILED')
+      assert.equal(await store.tokens.countDocuments({ purpose: 'verify' }), 0)
+    } finally {
+      console.error = error
+      config.deliver = deliver
+    }
+    assert.deepEqual(lines, ['Link not sent. Brevo: 400 account_under_validation'])
   })
 
   await t.test('a day has room for a certain number of emails, and codes come first', async () => {

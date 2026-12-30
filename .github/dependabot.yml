@@ -1,5 +1,10 @@
 # Offers new versions of packages, once a week and together. A version has to be a week old, because bad ones are mostly
-# found within days. Holes in packages are offered at once.
+# found within days.
+#
+# The packages of the phone app are not here. Expo says which versions fit together, so they are changed with
+# "npx expo install --fix". "Dependabot security updates" has to stay switched off on GitHub for the same reason: for
+# them it finds no version that fits, fails, and Render deploys nothing while any check of a commit is red. The alerts
+# stay on, and they come by email.
 version: 2
 updates:
   - package-ecosystem: npm
@@ -14,11 +19,6 @@ updates:
     cooldown: { default-days: 7 }
     groups:
       small: { update-types: [minor, patch] }
-  # Expo says which versions fit together, so these are changed with "npx expo install --fix". Only holes are offered.
-  - package-ecosystem: npm
-    directory: /Frontend-Mobile
-    schedule: { interval: weekly }
-    open-pull-requests-limit: 0
   - package-ecosystem: github-actions
     directory: /
     schedule: { interval: weekly }

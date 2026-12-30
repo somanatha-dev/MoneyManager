@@ -52,7 +52,7 @@ function smsProblem({ SMS_PROVIDER: provider, FAST2SMS_API_KEY: key, NODE_ENV })
  */
 function createMessages(env, { transport = fetch, smtp, store, print = console.log } = {}) {
   const { FAST2SMS_API_KEY: key } = env
-  const { send: email, warning: mailWarning } = createMailer(env, { transport, smtp, store })
+  const { send: email, check, warning: mailWarning } = createMailer(env, { transport, smtp, store })
   const smsWarning = email ? '' : smsProblem(env)
   const provider = smsWarning ? '' : env.SMS_PROVIDER
   const deliver =
@@ -80,6 +80,6 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
       how: 'shown in this window, only for trying it out',
       send: async (to, code) => print(`Code for the number ending in ${showMobile(to).slice(-4)}: ${code}`),
     }
-  return { deliver, codes, warning: [mailWarning, smsWarning].filter(Boolean).join(' ') }
+  return { deliver, codes, check, warning: [mailWarning, smsWarning].filter(Boolean).join(' ') }
 }
 module.exports = { createMessages }

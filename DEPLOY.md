@@ -6,6 +6,8 @@ Three steps, in this order: the server, then a check, then the phone app. The we
 
 Choose a host that keeps a program running all the time, such as Render, Railway, Fly.io or a small server of your own. Hosts that only start code for each request, such as Vercel or Netlify, do not fit. **Run exactly one copy.** The limits on sign-in attempts and on AI are counted inside the program.
 
+**On Render** it runs without the container, with the build command below and `NODE_VERSION` 22. GitHub builds and starts it the same way before every deploy, in the job `render` of `checks.yml`, so change the command in both places.
+
 **With the container.** Point the host at this repository. `Dockerfile` builds the website and the server together.
 
 **Without it.** Use Node 22.17 or newer and these commands, from the main folder:
@@ -40,7 +42,7 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 They are for codes when somebody forgot their password, and for links that confirm an address. Free hosts block the usual ports for email, so they go through [Brevo](https://www.brevo.com) over https: 300 a day for free, without a payment method.
 
 1. **Make a Brevo account** and fill in what it asks for. It may take a day or two until Brevo has looked at a new account and lets it send.
-2. **Add the domain.** In Brevo, open **Senders, Domains & Dedicated IPs → Domains → Add a domain** and type `mail.falconaut.in`, never `falconaut.in` alone. Choose to add the entries **yourself**. If it offers to sign in at GoDaddy for you, decline, because that could change other entries.
+2. **Add the domain.** In Brevo, open **Senders, domains, IPs → Domains → Add a domain** and type `mail.falconaut.in`, never `falconaut.in` alone. Leave the branded subdomain empty. Then choose **Individual DNS records** and **Manual**, not what is recommended: the other ways let Brevo change entries at GoDaddy.
 3. **Take a picture of the DNS page at GoDaddy** as it is now. Another live application uses this domain.
 4. **Add the entries that Brevo shows,** and only add. Never change or delete one that is there, and never change the nameservers. GoDaddy puts `.falconaut.in` behind every name by itself, so leave that part out:
 
@@ -55,8 +57,7 @@ They are for codes when somebody forgot their password, and for links that confi
 
 5. **Press Authenticate** in Brevo until everything has a green check. That can take from a few minutes to a day. Before that, every email would end up in spam.
 6. **Add the sender** `MoneyManager` with `no-reply@mail.falconaut.in`.
-7. **Let the server in.** The address of a free host changes. In Brevo, open your name at the top right → **Security → Authorized IPs**, and switch off **Block unknown IP addresses** for API keys. Otherwise emails work one day and fail the next.
-8. **Make an API key** under **SMTP & API → API keys**, and put it straight into the settings of the host, together with the other two:
+7. **Make an API key** under **SMTP & API → API keys**, not an SMTP key. Without expiry, **Restricted**, with **Transactional email** on **All** and everything else on **None**. Put it straight into the settings of the host, together with the other two:
 
    | Setting | Value |
    | --- | --- |
@@ -64,8 +65,11 @@ They are for codes when somebody forgot their password, and for links that confi
    | `EMAIL_API_KEY` | The key |
    | `MAIL_FROM` | `MoneyManager <no-reply@mail.falconaut.in>` |
 
-9. **Try it:** the log of the server says "Codes for forgotten passwords: by email". Then, in the app, open **Profile → Confirm your email**, and look into the spam folder too. If nothing arrives, the log says why.
+8. **Let the server in.** The address of a free host changes, and Brevo blocks every address that it does not know as soon as there is a key. Open **Security → Authorized IPs** and press **Deactivate for API keys**. Reload the page to see that it stays.
+9. **Try it.** In `Backend`, `npm.cmd run email you@example.com no-reply@mail.falconaut.in` asks for the key and shows what Brevo says. Then, in the app, open **Profile → Confirm your email**, and look into the spam folder too. If nothing arrives, the log of the server says why.
 10. **Everyone confirms their own address** like this, once. Codes only go to confirmed ones.
+
+**It is watched.** Brevo deletes a key that was not used for 90 days. So the server asks Brevo once a day whether it would still send, without sending anything, and GitHub looks at the answer each day. An email from GitHub about **Live server** that says "can send emails" means: look into the log of the server.
 
 ## 2. Check it
 
@@ -104,7 +108,7 @@ It gives a link to an `.apk` file that you can install on your own phone and sen
 GitHub tests every change by itself, and Render only takes what passed. The files are in `.github`.
 
 1. **Make a branch,** change something, push it, and open a pull request on GitHub.
-2. **`Checks` runs everything** in about four minutes: the server on the same database as here, the website, the built website in Chrome, the phone app as iPhone and as Android, and the container that Render builds, started with the settings of a real server. `Security` looks for known kinds of mistakes, for passwords and keys, and for packages with known holes.
+2. **`Checks` runs everything** in about four minutes: the server on the same database as here, the website, the built website in Chrome, the phone app as iPhone and as Android, and the server once more, built and started like on Render. `Security` looks for known kinds of mistakes, for passwords and keys, and for packages with known holes.
 3. **Merge it** once `all good` is green. The rule for `main` does not allow it earlier.
 4. **The same checks run once more in `main`.** When all of them are green, Render builds the new version and only switches to it when it is ready. To see that it has arrived: `node ops/live.js`.
 
@@ -116,7 +120,7 @@ GitHub tests every change by itself, and Render only takes what passed. The file
 | `dependabot.yml` | Every week | Offers new versions of packages as pull requests |
 
 - **A check is red, and the change cannot be the reason?** Open it and choose **Re-run failed jobs**. Pictures of a failed step in Chrome are under **Artifacts** of that run. After a repeated run in `main`, Render may need a click on **Manual Deploy**.
-- **Render looks at every check of a commit,** also those of other services that are connected to the repository on GitHub, such as Vercel. If one of them fails, nothing is deployed. Disconnect what is not used.
+- **Render looks at every check of a commit,** also those of other services that are connected to the repository on GitHub, such as Vercel. If one of them fails, nothing is deployed, even when `all good` is green. Disconnect what is not used.
 - **No other workflow may start when something is merged and then wait for Render.** Render waits for all checks of a commit, so both would wait for each other.
 - **After a rollback, Render stops deploying by itself.** Switch **Auto-Deploy** on again when the mistake is repaired.
 - **An old finding in `Security`** that is harmless belongs in `.gitleaksignore`, with the reason.
@@ -132,7 +136,7 @@ Once, in this order:
    - Require a pull request before merging, with 0 approvals, because you work alone
    - Require status checks to pass, and add the check `all good`
 3. **GitHub** → **Settings → Actions → General**: let runs from **all outside collaborators** wait for your approval, and give workflows **read** permission only.
-4. **GitHub** → **Settings → Advanced Security**: switch on Dependabot alerts, Dependabot security updates, secret scanning and push protection. Leave the *default setup* of CodeQL off, because `security.yml` does that already.
+4. **GitHub** → **Settings → Advanced Security**: switch on Dependabot alerts, secret scanning and push protection. Leave **Dependabot security updates off:** for the packages of the phone app it finds nothing that fits, fails each time, and then Render deploys nothing. Leave the *default setup* of CodeQL off, because `security.yml` does that already.
 
 ## Commands for the real server
 

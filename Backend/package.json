@@ -15,6 +15,7 @@
     "db": "cd .. && docker compose up -d --wait",
     "db:stop": "cd .. && docker compose stop",
     "superadmin": "node src/db/superadmin.js",
+    "email": "node src/services/tryEmail.js",
     "ai": "node src/ai/cli.js"
   },
   "nodemonConfig": {

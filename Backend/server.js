@@ -7,6 +7,7 @@ const { problem } = require('./src/db/problem')
 const { createApp } = require('./src/app')
 const { createGroq } = require('./src/ai/groq')
 const { createMessages } = require('./src/services/messages')
+const { watch } = require('./src/services/email')
 require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true })
 function config() {
   const port = Number(process.env.PORT || 4080)
@@ -36,6 +37,8 @@ async function main() {
   const store = await connect(settings.uri)
   const stopCleaning = keepClean(store)
   Object.assign(settings, createMessages(process.env, { store }))
+  const emails = settings.check && watch(settings.check)
+  settings.email = emails ? emails.state : () => (settings.deliver ? 'ok' : 'off')
   // The only place that gives the assistant a way out. Starting the server sends nothing.
   settings.ai = createGroq({
     env: process.env,
@@ -61,6 +64,7 @@ async function main() {
     setTimeout(() => process.exit(1), 10000).unref()
     server.close(async () => {
       stopCleaning()
+      emails?.stop()
       await store.db.close()
     })
   }

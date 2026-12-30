@@ -22,6 +22,8 @@ const newest = () =>
   )[0]
 
 async function main([address = realServer(), commit = newest()]) {
+  // Only the real server has to be able to send emails. The ones in tests have no key.
+  const isReal = address === realServer()
   const ask = (where) => fetch(address + where, { redirect: 'manual', signal: AbortSignal.timeout(90000) })
   const questions = {
     async 'runs the right version'() {
@@ -34,6 +36,10 @@ async function main([address = realServer(), commit = newest()]) {
     async 'has its database'() {
       const answer = await ask('/api/v1/health/ready')
       return (answer.status === 200 && (await answer.json()).ready === true) || 'it says ' + answer.status
+    },
+    async 'can send emails'() {
+      const { email } = await (await ask('/api/v1/health/live')).json()
+      return email === 'ok' || (!isReal && email === 'off') || `it says "${email}", and its log says why`
     },
     async 'opens the website'() {
       const page = await (await ask('/')).text()

@@ -2980,6 +2980,15 @@
                     "version": {
                       "type": "string"
                     },
+                    "email": {
+                      "type": "string",
+                      "enum": [
+                        "off",
+                        "checking",
+                        "ok",
+                        "failing"
+                      ]
+                    },
                     "you": {
                       "type": "string"
                     }
@@ -2987,6 +2996,7 @@
                   "required": [
                     "live",
                     "version",
+                    "email",
                     "you"
                   ],
                   "additionalProperties": false

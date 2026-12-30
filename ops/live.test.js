@@ -9,7 +9,7 @@ const execFile = promisify(require('node:child_process').execFile)
 
 const commit = '56972795e6ca1956db3e0b3680d34833e8472415'
 const good = {
-  '/api/v1/health/live': [200, { live: true, version: commit }],
+  '/api/v1/health/live': [200, { live: true, version: commit, email: 'off' }],
   '/api/v1/health/ready': [200, { ready: true }],
   '/': [200, '<script src="/assets/index-Ab_1-2.js"></script>'],
   '/assets/index-Ab_1-2.js': [200, 'start()', 'text/javascript'],
@@ -37,16 +37,23 @@ async function ask(answers) {
 
 test('a healthy server passes, also when it only gives the short name of its version', async () => {
   assert.deepEqual(await ask({}), { code: 0, failed: [] })
-  assert.equal((await ask({ '/api/v1/health/live': [200, { live: true, version: '5697279' }] })).code, 0)
+  assert.equal(
+    (await ask({ '/api/v1/health/live': [200, { live: true, version: '5697279', email: 'ok' }] })).code,
+    0
+  )
 })
 
 test('whatever is wrong is noticed', async () => {
   const cases = [
     [
-      { '/api/v1/health/live': [200, { live: true, version: 'c5d5e8f' }] },
+      { '/api/v1/health/live': [200, { live: true, version: 'c5d5e8f', email: 'ok' }] },
       /it is c5d5e8f, and should be 5697279/,
     ],
-    [{ '/api/v1/health/live': [200, { live: true }] }, /an older one/],
+    [{ '/api/v1/health/live': [200, { live: true, email: 'ok' }] }, /an older one/],
+    [
+      { '/api/v1/health/live': [200, { live: true, version: commit, email: 'failing' }] },
+      /emails: it says "failing"/,
+    ],
     [{ '/api/v1/health/ready': [503, { ready: false }] }, /database: it says 503/],
     [{ '/': [200, 'Something else'] }, /not the website/],
     [{ '/assets/index-Ab_1-2.js': [200, 'Something else', 'text/html'] }, /program is missing/],

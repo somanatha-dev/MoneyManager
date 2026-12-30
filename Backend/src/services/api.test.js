@@ -412,7 +412,7 @@ test('connected API in isolated replica set', async (t) => {
     const answer = await fetch(config.origin + '/api/v1/health/live', {
       headers: { 'X-Forwarded-For': '203.0.113.7' },
     })
-    assert.deepEqual(await answer.json(), { live: true, version: 'local', you: '203.0.113.7' })
+    assert.deepEqual(await answer.json(), { live: true, version: 'local', email: 'off', you: '203.0.113.7' })
   })
   await t.test('guessing one account from many addresses is slowed down too', async () => {
     const attempt = async (email, i) => {
