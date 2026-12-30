@@ -45,6 +45,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `PORT`                             | Where the server listens. The default is 4080                                                                                                                            |
 | `PUBLIC_APP_URL`                   | The address people open. Links in emails start with it, and browsers may only write from it. Leave it empty while developing                                             |
 | `OLD_APP_URL` | Only on a host, after the website moved. Its pages lead to the new address, and a page that is still open there may save. [An address of your own](../DEPLOY.md#an-address-of-your-own) |
+| `APP_LATEST`, `APP_MINIMUM_BUILD`, `APP_URL`, `APP_NOTES` | Only on a host: the newest phone app, the oldest build that may still be used, where people get it, and what is new. [A new version of the app](../DEPLOY.md#a-new-version-of-the-app) |
 | `NODE_ENV`, `TRUST_PROXY`, `HOST`  | Only on a host. `production`, how many proxies stand in front (one if empty), and where to listen (everywhere if empty). [Putting it online](../DEPLOY.md) explains them |
 | `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `MAIL_FROM` | Emails on a host: `brevo`, its key, and who they come from. See [Emails](#emails) |
 | `SMTP_URL`                         | Emails here: the pretend inbox in Docker. Also for a host that lets a mail server through |
@@ -194,7 +195,7 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 | `services/{api,account,people,storage}.test.js` | Each feature by itself, what the database keeps, and its indexes                                                                                                                                          |
 | `assistant/*.test.js`, `ai/*.test.js`           | Answers, privacy and limits of the assistant, with a stand-in for Groq                                                                                                                                    |
 
-If `contract.test.js` fails after a change, an answer or a request is not what it was. The phone app of someone who has not updated expects the old one, so add to answers and never remove or rename. When the change is meant, describe it in `src/routes/answers.js` and run `npm.cmd run contract`.
+If `contract.test.js` fails after a change, an answer or a request is not what it was. The phone app of someone who has not updated expects the old one, so add to answers and never remove or rename. `GET /app` tells phones about new versions, and each request says in `X-App` which one it comes from. **Only signing in may be refused because an app is too old, never a save:** version 1 throws away what the server refuses. When the change is meant, describe it in `src/routes/answers.js` and run `npm.cmd run contract`.
 
 ## Before it goes online
 

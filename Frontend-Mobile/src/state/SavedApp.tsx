@@ -6,8 +6,10 @@ import { useAssistant } from '@/features/assistant/useAssistant.js'
 import { Opening } from '@/features/profile/Opening'
 import { goAsk } from '@/lib/navigate'
 import { Shell } from '@/shell/Shell'
+import { UpdateNeeded } from '@/shell/UpdateNeeded'
 import { account, assistantHttp } from './account'
 import type { AppState } from './app'
+import { useRelease, useReleaseCheck } from './release'
 import { useSheetStack } from './sheets'
 import { useSavedLedger } from './useSavedLedger'
 import { useToast } from './useToast'
@@ -18,6 +20,12 @@ export function SavedApp({ children }: { children: ReactNode }) {
   const [toast, setToast] = useToast(stack.sheets.length > 0)
   const [error, setError] = useState('')
   const online = useSyncExternalStore(account.subscribe, account.get)
+  useReleaseCheck()
+  const { needed } = useRelease()
+  // Whatever waits here is sent first, and nobody loses what they are typing in a sheet. After that it stays closed.
+  const [closed, setClosed] = useState(false)
+  const isReady = !stack.sheets.length && !online.waiting.length
+  if (closed ? !needed : needed && isReady) setClosed(!closed)
   // The nightly review never opens over a chat.
   const paused = (useSegments()[0] as string) === 'ask'
   const ledger = useSavedLedger(stack, setToast, { online, error, setError, paused })
@@ -65,7 +73,13 @@ export function SavedApp({ children }: { children: ReactNode }) {
         stack={stack}
         toast={toast}
         // Signed in for the first time on this phone, and the ledger is still on its way.
-        cover={me && !loaded && <Opening offline={offline} retry={() => void account.sync(true)} />}
+        cover={
+          closed && needed ? (
+            <UpdateNeeded release={needed} />
+          ) : (
+            me && !loaded && <Opening offline={offline} retry={() => void account.sync(true)} />
+          )
+        }
       >
         {children}
       </Shell>

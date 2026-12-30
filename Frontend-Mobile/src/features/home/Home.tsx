@@ -3,6 +3,7 @@ import { Columns, Page } from '@/components/Page'
 import { allowance, dayIsOver } from '@/domain/allowance.js'
 import { datePart, dayOf, during, expenses } from '@/domain/model.js'
 import { useApp } from '@/state/app'
+import { useRelease } from '@/state/release'
 import type { LedgerData } from '@/types'
 import { useLayout } from '@/theme/useLayout'
 import { Balances, HomeFoot } from './extras'
@@ -11,6 +12,7 @@ import { Hero } from './Hero'
 import { DayPeek, FirstSteps, MoneyCard, OverLimit } from './money'
 import { TrendCard } from './TrendCard'
 import { Upcoming } from './Upcoming'
+import { UpdateCard } from './UpdateCard'
 import { WeekCard } from './WeekCard'
 
 const isEmpty = (db: LedgerData) =>
@@ -19,6 +21,7 @@ const isEmpty = (db: LedgerData) =>
 export function Home() {
   const { db, month, today, time, prefs, assist } = useApp()
   const { columns } = useLayout()
+  const { newer } = useRelease()
   const [picked, pick] = useState<number | null>(null)
   const [accepted, accept] = useState(false)
   const current = month === datePart(today)
@@ -41,6 +44,7 @@ export function Home() {
     <Page hero={<Hero {...{ share, current, first, picked, pick }}>{money}</Hero>}>
       <Columns
         parts={[
+          !!newer && { key: 'update', side: 'both', node: <UpdateCard release={newer} /> },
           prefs.dayFirst && day,
           !first && { key: 'due', side: 'left', node: <Upcoming current={current} /> },
           !prefs.dayFirst && day,

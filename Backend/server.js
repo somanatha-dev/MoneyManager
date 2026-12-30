@@ -8,6 +8,7 @@ const { createApp } = require('./src/app')
 const { createGroq } = require('./src/ai/groq')
 const { createMessages } = require('./src/services/messages')
 const { watch } = require('./src/services/email')
+const { readRelease } = require('./src/services/release')
 require('dotenv').config({ path: path.join(__dirname, '.env'), quiet: true })
 function config() {
   const port = Number(process.env.PORT || 4080)
@@ -44,6 +45,8 @@ async function main() {
   Object.assign(settings, createMessages(process.env, { store }))
   const emails = settings.check && watch(settings.check)
   settings.email = emails ? emails.state : () => (settings.deliver ? 'ok' : 'off')
+  const { release, warning } = readRelease(process.env)
+  settings.release = release
   // The only place that gives the assistant a way out. Starting the server sends nothing.
   settings.ai = createGroq({
     env: process.env,
@@ -60,6 +63,7 @@ async function main() {
     console.log('Codes for forgotten passwords: ' + (settings.codes?.how ?? 'not set up'))
     if (settings.warning)
       console.log('  ' + settings.warning + ' See Backend/README.md, Forgotten passwords.')
+    if (warning) console.log('The phone app: ' + warning + ' See DEPLOY.md, A new version of the app.')
   })
   // Longer than a proxy keeps a connection open. Otherwise it sometimes uses one that has just been closed.
   server.keepAliveTimeout = 65000

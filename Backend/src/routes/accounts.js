@@ -20,6 +20,7 @@ const {
 const { isSuper } = require('../../../Frontend/src/domain/people.js')
 const people = require('../services/people')
 const { checkCode, limits, sendCode } = require('../services/recovery')
+const { newEnough, nothing } = require('../services/release')
 
 /** What each request may say. */
 const bodies = {
@@ -56,6 +57,8 @@ function routes(r, s, config, p) {
   const mailReady = () =>
     check(config.deliver, 'Email delivery has not been configured.', 503, 'MAIL_DISABLED')
   r.get('/auth/csrf', p.csrf)
+  // Phones ask this before anybody has signed in, so it says nothing about anybody.
+  r.get('/app', (req) => void send(req, config.release ?? nothing))
   // Phones on one mobile network share an address, so only failed attempts count.
   const perAddress = slow({ skipSuccessfulRequests: true })
   // Someone who guesses from many addresses is still counted, by the account they are after.
@@ -66,7 +69,8 @@ function routes(r, s, config, p) {
     standardHeaders: false,
     keyGenerator: ({ body }) => digest(String(body?.email).trim().toLowerCase()).toString('base64'),
   })
-  r.post('/auth/sessions', perAddress, perAccount, async (req) => {
+  // An app that is too old is told so first. It would try again and again, and must not use up anybody's attempts.
+  r.post('/auth/sessions', newEnough(config), perAddress, perAccount, async (req) => {
     const input = bodies.login.parse(req.body)
     const u = await s.users.findOne({ email: input.email }).select('+password').lean()
     const ok = await matches(u?.password, input.password)

@@ -58,7 +58,9 @@ const statuses = {
   'post /imports/:importId/commit': 201,
 }
 const isFree = (method, path) =>
-  path.startsWith('/health/') || path === '/auth/csrf' || (method === 'post' && path.startsWith('/auth/'))
+  path.startsWith('/health/') ||
+  ['/app', '/auth/csrf'].includes(path) ||
+  (method === 'post' && path.startsWith('/auth/'))
 /** What changes a ledger needs its revision and a key. The rest of the assistant does not. */
 const isSave = (method, path) =>
   method !== 'get' &&
@@ -174,7 +176,7 @@ function describe() {
       title: 'MoneyManager REST API',
       version: '1.0.0',
       description:
-        'Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native. Admin routes require an admin, and some of them the super admin. See Backend/README.md for permissions and retry rules.',
+        'Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native, and X-App says which app it is, such as "android 2.0.0 (12)". Admin routes require an admin, and some of them the super admin. See Backend/README.md for permissions and retry rules.',
     },
     servers: [{ url: '/api/v1' }],
     components: {

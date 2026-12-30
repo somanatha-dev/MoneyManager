@@ -4,7 +4,15 @@ const { getDefaultConfig } = require('expo/metro-config')
 // A phone already reaches this computer to load the app. Its requests to the backend take the same way, so the
 // backend itself never has to be opened to the network. This is only for development.
 const backend = new URL(process.env.BACKEND_URL || 'http://127.0.0.1:4080')
-const passedOn = ['authorization', 'content-type', 'content-length', 'accept-encoding', 'idempotency-key', 'if-match']
+const passedOn = [
+  'authorization',
+  'content-type',
+  'content-length',
+  'accept-encoding',
+  'idempotency-key',
+  'if-match',
+  'x-app',
+]
 
 function askBackend(req, res) {
   const headers = { 'x-client': 'native', 'x-forwarded-for': req.socket.remoteAddress || '' }
