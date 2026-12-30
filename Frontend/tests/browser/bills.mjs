@@ -3,7 +3,6 @@ import assert from 'node:assert/strict'
 import { book, desktop, run } from './harness.mjs'
 
 const hash = '#Bills'
-const front = (p) => p.locator('.bill-card:not([data-back]) h2').innerText()
 const order = (p) =>
   p.evaluate(() =>
     [...document.querySelectorAll('.bill-card')]
@@ -16,6 +15,11 @@ const settled = (p) =>
     const name = document.querySelector('.bill-card:not([data-back]) h2')
     return !document.querySelector('.bill-card[data-phase]') && name?.checkVisibility({ visibilityProperty: true })
   })
+/** The bill in front. Its name fades in, and until then a page has no text there, however fast the server was. */
+async function front(p) {
+  await settled(p)
+  return p.locator('.bill-card:not([data-back]) h2').innerText()
+}
 const paid = (db) => db.rows.filter((row) => row.bill)
 
 // The same steps must hold with and without movement.
@@ -31,7 +35,6 @@ const skip = (motion) => ({
     assert.deepEqual(await order(p), [...before.slice(1), before[0]])
     assert.equal((await load()).bills[0].changes['2026-12-29'].skip, true)
     await click('Undo')
-    await settled(p)
     assert.equal(await front(p), 'Home Wi-Fi')
     assert.ok(!(await load()).bills[0].changes['2026-12-29'])
   },
@@ -47,9 +50,8 @@ run({
     async run({ p, click, tap, see, sheet, load }) {
       await click('Mark as paid')
       await sheet().getByText('stays the same').waitFor()
-      await tap('Mark ₹799 as paid')
-      await p.locator('.stamp').waitFor()
-      await settled(p)
+      // The stamp is gone again after a second, so somebody has to be looking before the button is pressed.
+      await Promise.all([p.locator('.stamp').waitFor(), tap('Mark ₹799 as paid')])
       assert.equal(await front(p), 'Electricity')
       assert.equal((await order(p)).at(-1), 'Home Wi-Fi')
       const [row] = paid(await load())

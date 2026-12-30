@@ -128,6 +128,7 @@ Read the folder guides for details: [Backend/README.md](Backend/README.md), [Fro
 | **The laptop used the live database** | `Backend/.env` points at Atlas, so local tests wrote real records | F2 is the first thing to do |
 | **`npm audit fix --force`** in `Frontend-Mobile` | Installs a much older Expo | Never run it |
 | **Phone tests are slow** | Four minutes for each platform, longer when the computer is busy | Run iPhone and Android side by side with `--selectProjects` and `--maxWorkers=4`, in the background, and nothing else with them |
+| **What fades in has no text yet** | In Chrome a test can read an empty name when the server answers before the page is drawn. On GitHub it failed once in four runs | Wait for what is visible, never for the server. To find such a test, slow the page down with `Emulation.setCPUThrottlingRate`, 6 is enough |
 | **A busy computer breaks browser tests** | Chrome steps wait 8 seconds at most. On battery, during a Lenovo Vantage scan or with more than two files at once they fail without a reason | Plug the laptop in, look at the processor first, and run at most two files side by side |
 | **`mongorestore` can do nothing and say nothing** | With the name of a database in its address, it only takes what came from a database of that name. Otherwise it restores nothing and reports success | `withoutDatabase` in `ops/tools.js`, and always count what arrived |
 | **PowerShell changes what it passes on** | Windows PowerShell puts an invisible character in front of everything it pipes into another program, and damages files that way | Never pipe files or keys in PowerShell without cleaning them on the other side |
@@ -310,7 +311,7 @@ Details that matter:
 | "Insecure configuration of Helmet" in `app.js` | False alarm. The content security policy is our own, a few lines further down |
 | "Bad HTML filtering" in `app.js` | False alarm. It only adds a word to our own `index.html` |
 | Twelve holes in packages of `Frontend-Mobile` | In tools for testing and building, and in a part of `react-native-svg` for pictures made of text, which the app does not use. There is no repair yet that fits this version of Expo |
-| Two secrets | The made-up addresses in the guide for backups. They now look made up |
+| Two secrets | The made-up address in the guide for backups, which now looks made up, and the unused `JWT_TOKEN` of the very first commit |
 
 **Done on GitHub:** the rule for `main` is on, and a pull request that was broken on purpose could not be merged.
 
@@ -797,7 +798,7 @@ Things you did not ask for. In order of how much they help.
 - [ ] A2 Emergency kit, the list is in `ops/RESTORE.md`
 - [x] F4 built, all checks run on GitHub
 - [x] F4 The rule for `main`, a broken change is refused
-- [ ] F4 Render waits for the checks
+- [x] F4 Render waits for the checks. It did not deploy when one of them failed
 
 **Phase 2: foundation**
 - [ ] F3 Brevo with `mail.falconaut.in`, the other application still works
