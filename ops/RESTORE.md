@@ -47,18 +47,15 @@ Do this once after setting up, and every few months. It uses the database in Doc
    powershell -ExecutionPolicy Bypass -File ops\Restore.ps1
    ```
 
-2. It asks for the key, and then says which two commands start the server with these records. Open [127.0.0.1:4080](http://127.0.0.1:4080), sign in as yourself, and compare Home, Plan and Reports with the real app.
-3. Close that window. Then delete the records from this computer again:
-
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File ops\Restore.ps1 -Forget
-   ```
+2. It asks for the key, restores the newest backup and opens it in the browser. Sign in as yourself, and compare Home, Plan and Reports with the real app.
+3. Press Enter in the window. That stops it and deletes the records from this computer again. If the window was closed too early, the same command with `-Forget` at the end does it.
 
 The records of the others are in there too. Only ever sign in with your own account.
 
 | Day | Which backup | How long | What it showed |
 | --- | --- | --- | --- |
 | 30 December 2026 | Made-up records of 3 people, 20,082 entries | 5 seconds | Every record, index and rule the same as before. Signing in worked |
+| 30 December 2026 | The first real one: 3 people, 1 ledger, 5 entries | A few seconds | Home, Plan and Reports the same as in the real app |
 | | | | |
 
 ## Without this project

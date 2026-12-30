@@ -253,7 +253,7 @@ What turned out different from the first plan:
 - **After a restore every ledger gets a new id.** Otherwise a phone that saved after the backup could believe that it is up to date, and show entries that no longer exist.
 - **A restore never writes over anything.** It only accepts an empty database. A new name at the end of the address is enough.
 
-**What is still to be done, by you:** the steps in [ops/README.md](ops/README.md#setting-it-up), then [practising](ops/RESTORE.md#practising) with the real records, and the [emergency kit](ops/RESTORE.md#your-emergency-kit) (A2).
+**What is still to be done, by you:** the [emergency kit](ops/RESTORE.md#your-emergency-kit) (A2). It has been set up with the real database since 30 December 2026, with the second copy in Google Drive, and the first real backup was restored with the right figures.
 
 **What can go wrong:** a wrong private key (setting it up asks for it a second time, and practising proves it), a home internet address that changes (Atlas then refuses, and the log says so), Atlas's limit of 10 GB of transfer in seven days (one dump is a few MB today), and `docker system prune -a`, which deletes the container's program. The log then says what to do.
 
@@ -794,7 +794,8 @@ Things you did not ask for. In order of how much they help.
 - [ ] F11 The server stays awake, and an email comes when it is down
 - [x] F2 Docker database and Mailpit, the laptop refuses the Atlas address
 - [x] F1 built, and tried with made-up records
-- [ ] F1 set up with the real database, three backups in a row, restored once by hand
+- [x] F1 set up with the real database, and restored once by hand with the right figures
+- [ ] F1 three backups in a row by themselves, and an email after two days without one
 - [ ] A2 Emergency kit, the list is in `ops/RESTORE.md`
 - [x] F4 built, all checks run on GitHub
 - [x] F4 The rule for `main`, a broken change is refused
