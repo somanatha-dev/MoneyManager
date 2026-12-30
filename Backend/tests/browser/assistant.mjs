@@ -42,8 +42,9 @@ const answers = {
     calculations: [],
     items: [{ kind: 'good', text: 'You spent {spent} so far.', certain: true }],
   }),
+  // The category and the icon are asked for at the same time, and the icon with a capital letter. Either can be first.
   name: ({ words }) =>
-    /whey/.test(words) ? { category: 'Health & Fitness', icon: 'cup' } : { category: 'unsure', icon: 'paw' },
+    /whey/i.test(words) ? { category: 'Health & Fitness', icon: 'cup' } : { category: 'unsure', icon: 'paw' },
 }
 const stage = await openStage({ answers, questionsPerMinute: 1000 })
 const { origin, email, errors, page, tools, groq, close } = stage
