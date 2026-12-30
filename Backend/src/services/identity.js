@@ -82,16 +82,19 @@ async function consume(s, purpose, body) {
       .lean()
     check(ticket, invalid)
     const { user } = ticket
+    const u = await s.users.findOne({ _id: user, ...active }, { email: 1 }, { session }).lean()
+    check(u, invalid)
     const patch = recover
       ? { password: secret, invited: false, temporary: false }
       : { verified: true, email: ticket.email }
-    const matched = await s.users.updateOne(
-      { _id: user, ...active },
-      { $set: patch, $inc: { revision: 1, epoch: 1 } },
+    // Whoever confirms the address they sign in with already changes nothing that a device has to prove again.
+    const isSame = !recover && u.email === ticket.email
+    await s.users.updateOne(
+      { _id: user },
+      { $set: patch, $inc: { revision: 1, ...(isSame ? {} : { epoch: 1 }) } },
       { session }
     )
-    check(matched.matchedCount, invalid)
-    await endAccess(s, session, user)
+    if (!isSame) await endAccess(s, session, user)
     await audit(s, session, user, user, purpose)
     return { ok: true }
   })

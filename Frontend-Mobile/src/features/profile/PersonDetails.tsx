@@ -49,7 +49,7 @@ export function PersonDetails({ id }: { id: string }) {
             email: mayMove
               ? 'They sign in with it, so tell them if you change it.'
               : 'Only the super admin can change it.',
-            phone: 'Codes for a forgotten password go here.',
+            phone: 'You can leave it empty.',
           }}
         />
       </Form>

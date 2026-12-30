@@ -88,7 +88,7 @@ Read the folder guides for details: [Backend/README.md](Backend/README.md), [Fro
 | Who is asking | `Backend/src/middlewares/access.js` | `policies().authenticated` reads session, person and ledger in one trip |
 | Limits | `Backend/src/middlewares/limits.js` | Counted in memory, so only one copy of the server may run |
 | Codes | `Backend/src/services/recovery.js`, `models/Code.js` | Six digits, ten minutes, five guesses, five a day. Already works with `by: 'email'` |
-| Messages | `Backend/src/services/messages.js` | Email through SMTP (nodemailer), SMS through Fast2SMS |
+| Messages | `Backend/src/services/messages.js`, `email.js` | Email through Brevo on a host and Mailpit here, SMS through Fast2SMS |
 | Contract | `Backend/src/routes/answers.js`, `contract.js`, `openapi.json` | The exact shape of every answer. Tests check all of them |
 | Money rules | `Frontend/src/domain/*.js` | Shared by server, website and phone |
 | Phone copies | `Frontend-Mobile/src/domain/*.js` | Byte for byte the same as the website's. A test checks it |
@@ -347,25 +347,28 @@ Details that matter:
 - Do not change the nameservers, although some guides suggest it. That would take the other application offline.
 - Write down the entries before and after, for example as a screenshot of the GoDaddy page.
 
-**Design**
+**How it was built.** [Backend/README.md](Backend/README.md#emails) explains it, and [DEPLOY.md](DEPLOY.md#emails) has every step for Brevo, GoDaddy and Render.
 
-- New file `services/email.js` with `createMailer(env, transport)`. It picks the way from `EMAIL_PROVIDER`: `brevo` on Render, or `smtp` for Mailpit on the laptop.
-- `messages.js` uses it for codes and links. Codes go by **email first**. SMS stays in the code but off.
-- **A daily budget** like `ai/budget.js`: at most 250 of the 300 emails a day. 50 are always kept for sign-in codes, so that nothing else can lock people out.
-- One retry after a timeout or a 5xx answer. Never more, or one code becomes three emails.
-- The email: plain text and simple HTML, the code in large digits, "It works for 10 minutes. If this was not you, change your password." No links in code emails, so that people learn not to click.
-- **Only confirmed addresses get recovery codes.** If an admin mistypes an email, a stranger would own the account otherwise. `users.verified` exists already. An address is confirmed by a first sign-in code (F9) or by the existing link. Until then, "Forgot password" answers the same as always and sends nothing.
+- `services/email.js` sends: to Brevo on a host, to Mailpit here. `messages.js` has the words. Codes go by **email first**. SMS stays in the code but off.
+- **The daily budget** is one document, `emailbudget`: at most 250 of the 300 emails in 24 hours, and 50 of them are kept for codes. It only holds moments, never an address. F9 and F12b use `kind: 'code'` for what somebody needs to get in.
+- **Only confirmed addresses get codes.** If an admin mistypes an email, a stranger would own the account otherwise. Everybody confirms their own under **Profile → Confirm your email**, on the website and in the v2 app.
 
-**Steps**
+What turned out different from the first plan:
 
-1. The owner creates the Brevo account, adds the entries for `mail.falconaut.in` at GoDaddy, waits for the green check, and keeps the API key. Check afterwards that the other application still opens.
-2. `services/email.js` with a pretend transport and tests: good answer, refused, timeout, budget used up.
-3. Change the words in `controllers/accountPages.js` ("to the mobile number" becomes "to the email address in your account"), in the phone's `signInForms.tsx`, and in the READMEs.
-4. New settings: `EMAIL_PROVIDER=brevo`, `EMAIL_API_KEY`, `MAIL_FROM=MoneyManager <no-reply@mail.falconaut.in>`. Put them into Render yourself, never into the code.
-5. Try it with your own account, and look into the spam folder too.
-6. Let everyone confirm their address, through the existing **Profile → Edit → Email**.
+- **Plain text only, no HTML.** Brevo adds a hidden picture to HTML that reports who has opened it, and leads links through an address of its own. Only paid plans can switch that off. So there are no large digits: the code stands alone in its own line.
+- **Both tries have the same key** (`idempotencyKey`). So if only Brevo's answer got lost, nobody gets the email twice.
+- **Confirming the address that is there already signs nobody out any more.** Before, it ended every session, also on phones.
+- **There was no button for confirming.** It was hidden behind changing the address, and the phone had none. Now both apps show one until it is done.
+- **The server refuses Brevo on this laptop,** so nothing that is tried out here can write to real people.
+- **Five links an hour for each person,** because they go to any address that somebody types.
 
-**Tests:** same answer with and without an account, also in time; an unconfirmed address gets nothing; five a day; budget; the key never appears in logs or errors; Mailpit receives it in the browser test.
+**What Brevo's guides say, and what they do not**
+
+- It can **block unknown internet addresses**, and the one of Render changes. That has to be switched off in Brevo, or emails work one day and fail the next.
+- A new account may have to wait until Brevo has looked at it. Then the log says `account_under_validation` or that sending is not activated.
+- Its guides contradict each other about whether text without HTML is allowed. The first real email will show it. If Brevo refuses with `missing_parameter`, `services/email.js` has to send `htmlContent` too.
+
+**What is still to be done, by you:** the steps in [DEPLOY.md](DEPLOY.md#emails), then everyone confirms their own address. Phones with version 1 cannot do that, so they use the website once. They also still say that codes go to the mobile number, until they get the v2 app.
 
 **Done when** you signed out, forgot your password on purpose, and were back in with a code from your inbox.
 
@@ -791,19 +794,20 @@ Things you did not ask for. In order of how much they help.
 - [x] The free limits in part 10 are still the same
 
 **Phase 1: safety net**
-- [ ] F11 The server stays awake, and an email comes when it is down
+- [x] F11 The server stays awake, and an email comes when it is down
 - [x] F2 Docker database and Mailpit, the laptop refuses the Atlas address
 - [x] F1 built, and tried with made-up records
 - [x] F1 set up with the real database, and restored once by hand with the right figures
 - [ ] F1 three backups in a row by themselves, and an email after two days without one
-- [ ] A2 Emergency kit, the list is in `ops/RESTORE.md`
+- [x] A2 Emergency kit, the list is in `ops/RESTORE.md`
 - [x] F4 built, all checks run on GitHub
 - [x] F4 The rule for `main`, a broken change is refused
 - [x] F4 Render waits for the checks. It did not deploy when one of them failed
 
 **Phase 2: foundation**
 - [ ] F3 Brevo with `mail.falconaut.in`, the other application still works
-- [ ] F3 "Forgot password" works, addresses confirmed
+- [x] F3 built, and tried from the first email to the new password with the pretend inbox
+- [ ] F3 "Forgot password" works with real emails, addresses confirmed
 - [ ] A8 `money.falconaut.in`, the old address still works for version 1
 - [ ] F7 The app says its version, `/app` answers
 - [ ] F10 Updates without an APK, with all three protections

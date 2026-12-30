@@ -88,7 +88,8 @@ jobs:
           node-version: ${{ env.NODE }}
           cache: npm
           cache-dependency-path: '*/package-lock.json'
-      - run: docker compose up --detach --wait db
+      # With the pretend inbox, because some journeys read emails.
+      - run: docker compose up --detach --wait db mail
       - run: npm ci
         working-directory: Backend
       # Only the journeys start the website from its source files.

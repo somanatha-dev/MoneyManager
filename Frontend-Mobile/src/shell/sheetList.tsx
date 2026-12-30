@@ -13,6 +13,7 @@ import { CategorySheet } from '@/features/entry/CategorySheet'
 import { Entry } from '@/features/entry/Entry'
 import { Loan } from '@/features/plan/Borrowing'
 import { PlanForm } from '@/features/plan/PlanForm'
+import { ConfirmEmail } from '@/features/profile/ConfirmEmail'
 import { ConfirmMe } from '@/features/profile/ConfirmMe'
 import { CreateAccount } from '@/features/profile/CreateAccount'
 import { EditMe } from '@/features/profile/EditMe'
@@ -48,6 +49,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   chooseCategory: (options) => <CategorySheet {...options} />,
   choice: (options) => <ChoiceSheet {...options} />,
   confirm: (options) => <ConfirmMe {...options} />,
+  confirmEmail: () => <ConfirmEmail />,
   custom: () => <HomeLayout />,
   date: (options) => <DateSheet {...options} />,
   dayList: (options) => <DayList {...options} />,

@@ -180,6 +180,8 @@ export type Me = {
   phone: string
   role: Role
   revision?: number
+  /** Whether they have opened the link that was sent to their address. */
+  verified?: boolean
   /** Signed in with a password from an admin. Nothing opens until they chose their own. */
   temporary?: boolean
 }

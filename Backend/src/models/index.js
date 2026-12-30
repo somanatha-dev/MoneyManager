@@ -20,4 +20,5 @@ module.exports = {
   proposals: require('./Proposal'),
   dismissals: require('./Dismissal'),
   aibudget: require('./AiBudget'),
+  emailbudget: require('./EmailBudget'),
 }

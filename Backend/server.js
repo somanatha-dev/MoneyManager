@@ -28,7 +28,6 @@ function config() {
     trustProxy: proxies ? Number(proxies) : 'loopback',
     // Render says which commit it has built.
     version: process.env.RENDER_GIT_COMMIT || undefined,
-    ...createMessages(process.env),
     uri: address(),
   }
 }
@@ -36,6 +35,7 @@ async function main() {
   const settings = config()
   const store = await connect(settings.uri)
   const stopCleaning = keepClean(store)
+  Object.assign(settings, createMessages(process.env, { store }))
   // The only place that gives the assistant a way out. Starting the server sends nothing.
   settings.ai = createGroq({
     env: process.env,

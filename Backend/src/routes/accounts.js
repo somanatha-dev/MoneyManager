@@ -46,6 +46,8 @@ function routes(r, s, config, p) {
   const enroll = slow()
   const sensitive = slow({ keyGenerator: byPerson })
   const administrative = slow({ limit: 100, keyGenerator: byPerson })
+  // These go to any address somebody types, so nobody may flood one, or use up the free emails of a day.
+  const links = slow({ windowMs: 60 * 60000, limit: () => config.linksPerHour ?? 5, keyGenerator: byPerson })
   const mailReady = () =>
     check(config.deliver, 'Email delivery has not been configured.', 503, 'MAIL_DISABLED')
   r.get('/auth/csrf', p.csrf)
@@ -184,7 +186,7 @@ function routes(r, s, config, p) {
     if (moved) await cancelCode(s, me._id)
     send(req, profile(me))
   })
-  r.post('/me/email-verifications', sensitive, async (req) => {
+  r.post('/me/email-verifications', sensitive, links, async (req) => {
     mailReady()
     const body = bodies.address.parse(req.body)
     await verify(s, req.me, body.currentPassword)

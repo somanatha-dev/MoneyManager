@@ -13,6 +13,8 @@ export type Accounts = PeopleActions & {
   choosePassword: (password: string) => Promise<void>
   edit: (me: Me) => Promise<void>
   changePassword: (password: string, current: string) => Promise<void>
+  /** Sends a link to the address in the account. Codes for a forgotten password only go to a confirmed one. */
+  confirmEmail: (current: string) => Promise<unknown>
 }
 
 const nobody: Me = { id: '', name: '', email: '', phone: '', role: 'Member' }
@@ -33,5 +35,7 @@ export function accountsOf({ me, people }: AccountState, confirm: () => Promise<
       account.update({ me: data })
     },
     changePassword: account.changePassword,
+    confirmEmail: (currentPassword) =>
+      account.call('/me/email-verifications', { method: 'POST', body: { email: me!.email, currentPassword } }),
   }
 }

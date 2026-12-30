@@ -41,7 +41,7 @@ import { applyTheme, endReveal, revealTheme } from './theme.js'
 const protectedDialogs = ['salary', 'budget', 'opening', 'setup', 'payment', 'editBill', 'resume', 'begin']
 // These work before an account has a ledger. Everything else first asks for the starting numbers.
 const needsNothing = [
-  ...['begin', 'backup', 'confirm', 'custom', 'me', 'password', 'reveal'],
+  ...['begin', 'backup', 'confirm', 'confirmEmail', 'custom', 'me', 'password', 'reveal'],
   ...['invite', 'person', 'personDetails', 'personPassword', 'removePerson', 'history'],
 ]
 const notSaved = 'Could not save. What you typed is still here. This browser’s storage is full or switched off.'

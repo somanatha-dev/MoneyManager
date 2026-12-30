@@ -1,5 +1,5 @@
 import './setup'
-import { screen } from 'expo-router/testing-library'
+import { act, screen } from 'expo-router/testing-library'
 import { clock, fresh } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
 import { account } from '@/state/account'
@@ -13,6 +13,8 @@ let people: Person[]
 let password: string
 let sent: { path: string; method: string; body: any }[]
 let refuse: Record<string, { status: number; code: string; message: string }>
+/** How codes are sent. */
+let by: 'email' | 'mobile'
 const ledger = migrateLedger(fresh('2026-12-27'))
 
 const someone = (id: string, name: string, role: Role): Person => ({
@@ -47,6 +49,7 @@ beforeEach(() => {
   password = 'right'
   sent = []
   refuse = {}
+  by = 'email'
   globalThis.fetch = jest.fn(async (url: string, { method = 'GET', body: text }: RequestInit) => {
     const path = url.replace('https://money.test/api/v1', '')
     const body = text ? JSON.parse(text as string) : null
@@ -66,7 +69,7 @@ beforeEach(() => {
       return me.role === 'Member' ? answer({ error: { code: 'FORBIDDEN', message: 'No.' } }, 403) : done({ people })
     if (path === '/assistant') return answer({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404)
     sent.push({ path, method, body })
-    if (path === '/auth/recovery') return done({ by: 'mobile', wait: 60 })
+    if (path === '/auth/recovery') return done({ by, wait: 60 })
     if (path === '/auth/recovery/check')
       return body.code === '123456'
         ? done({ token: 'one-time' })
@@ -100,11 +103,11 @@ test('a forgotten password is replaced with a code, and leads straight into the 
   await open('/')
   await type('Email', me.email)
   await tap('Forgot your password?')
-  expect(shown('We send a code to the mobile number in your account.')).toBe(true)
+  expect(shown('We send a code to the email address in your account, if you have confirmed it.')).toBe(true)
   // The address was typed already.
   await tap('Send code')
   expect(sent).toMatchObject([{ path: '/auth/recovery', body: { email: me.email } }])
-  expect(shown(/^If asha@example.com has an account, the code is on its way to its mobile number/)).toBe(true)
+  expect(shown(/^If asha@example.com has an account, .* to its email address\. .* the spam folder too/)).toBe(true)
   expect(shown(/^Send a new code in \d+ s$/)).toBe(true)
   // The sixth digit is as good as the button.
   await type('Code', '65 43 21')
@@ -120,6 +123,46 @@ test('a forgotten password is replaced with a code, and leads straight into the 
   expect(sent.at(-1)).toMatchObject({ body: { token: 'one-time', password: 'only-mine-now' } })
   expect(account.get().me?.id).toBe('u1')
   expect(shown('Welcome back')).toBe(false)
+})
+
+test('a server that sends text messages is believed too', async () => {
+  by = 'mobile'
+  await open('/')
+  await type('Email', me.email)
+  await tap('Forgot your password?')
+  await tap('Send code')
+  expect(shown(/^If asha@example.com has an account, .* to its mobile number\. .* Ask your admin/)).toBe(true)
+})
+
+test('an address that is not confirmed yet can be confirmed from the phone', async () => {
+  me = { ...me, verified: false }
+  await open('/')
+  await signIn()
+  await open('/profile')
+  expect(shown('Email, not confirmed yet')).toBe(true)
+  await tap(/^Confirm your email/)
+  await tap('Send the link')
+  expect(shown('Enter your password.')).toBe(true)
+  refuse['/me/email-verifications'] = { status: 403, code: 'REAUTH', message: 'Check your current password.' }
+  await type('Current password', 'wrong')
+  await tap('Send the link')
+  expect(shown('Check your current password.')).toBe(true)
+  refuse = {}
+  await type('Current password', 'right')
+  await tap('Send the link')
+  expect(sent.at(-1)).toMatchObject({
+    path: '/me/email-verifications',
+    method: 'POST',
+    body: { email: me.email, currentPassword: 'right' },
+  })
+  expect(shown(/^The link is on its way to asha@example.com/)).toBe(true)
+  await tap('Done')
+  expect(shown(/^The link is on its way/)).toBe(false)
+  // The link was opened somewhere else. The app hears of it with the next news.
+  me = { ...me, verified: true }
+  await act(() => account.sync(true))
+  expect(shown('Email, not confirmed yet')).toBe(false)
+  expect(shown('Confirm your email')).toBe(false)
 })
 
 test('another code can be asked for after a minute, and there is a way back', async () => {

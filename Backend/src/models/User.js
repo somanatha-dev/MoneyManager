@@ -4,7 +4,7 @@ const { define, int, text } = require('./fields')
 const schema = define({
   name: text(60, { required: true }),
   email: text(120, { required: true, lowercase: true }),
-  /** Ten digits. Codes for a forgotten password go here. */
+  /** Ten digits. Codes for a forgotten password only go here on a server that cannot send emails. */
   phone: text(20, { default: '' }),
   /** Who may do what is written down in Frontend/src/domain/people.js. */
   role: { type: String, enum: ['Super admin', 'Admin', 'Member'], required: true },
@@ -16,6 +16,7 @@ const schema = define({
   invited: { type: Boolean, required: true },
   /** Someone else chose the password. It only opens the page to choose another one. */
   temporary: Boolean,
+  /** Whether the owner of the address has confirmed it. Codes only go to confirmed ones. */
   verified: { type: Boolean, required: true },
   /** When the account was deleted. It is erased for good 30 days later. */
   removed: Date,

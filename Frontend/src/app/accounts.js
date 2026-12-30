@@ -15,10 +15,16 @@ export function accountsOf({ me, people }, { confirm, warn }) {
       const body = { name, phone }
       const { data } = await withPassword(() => account.call('/me', { method: 'PATCH', body, headers }), confirm)
       account.update({ me: data })
-      if (email.trim().toLowerCase() === me.email) return true
+      const address = email.trim().toLowerCase()
+      if (address === me.email) return true
+      // The page over there asks for it again, so it is filled in already.
+      sessionStorage.setItem('moneymanager:email', address)
       location.assign('/account/email')
       return false
     },
+    /** Sends a link to the address in the account. Codes for a forgotten password only go to a confirmed one. */
+    confirmEmail: (currentPassword) =>
+      account.call('/me/email-verifications', { method: 'POST', body: { email: me.email, currentPassword } }),
     /** Proves that it is still the same person. */
     confirm: (password) => account.signIn(me.email, password),
     /** This signs out every device, and leads to the sign-in page. */

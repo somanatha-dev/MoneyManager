@@ -18,7 +18,7 @@ const pages = {
     {
       does: 'ask',
       title: 'Forgot your password?',
-      text: 'We send a code to the mobile number in your account.',
+      text: 'We send a code to the email address in your account, if you have confirmed it.',
       fields: ['email'],
       action: ['Send code', 'Sending'],
     },

@@ -1,8 +1,28 @@
-// Everything the server sends to people: links by email, and codes by text message or email.
+// Everything the server says to people outside the app: codes for a forgotten password, and links that confirm an address.
 const { showMobile } = require('../../../Frontend/src/domain/people.js')
+const { createMailer } = require('./email')
 
 const codeText = (code) =>
   `${code} is your MoneyManager code. It works for 10 minutes. Do not share it with anyone.`
+/** Without a link, so that nobody gets used to clicking on one next to a code. */
+const codeEmail = (code) => `Your MoneyManager code is
+
+    ${code}
+
+It works for 10 minutes. Type it only into MoneyManager. We never ask for it by phone or message.
+
+If you did not ask for a code, you can ignore this email. Your password stays as it is.
+`
+const linkEmail = (
+  link
+) => `This confirms that MoneyManager may use this address. Open the link within 20 minutes:
+
+${link}
+
+Afterwards a code can go here if you ever forget your password.
+
+If you did not ask for this, you can ignore this email. Nothing happens then.
+`
 
 /** https://docs.fast2sms.com, "Quick SMS". It is paid in advance, so it can never cost more than what was loaded. */
 async function fast2sms(key, transport, to, code) {
@@ -30,22 +50,25 @@ function smsProblem({ SMS_PROVIDER: provider, FAST2SMS_API_KEY: key, NODE_ENV })
  * What the settings allow. Without a way to send codes, `codes` is missing and the app says so. Settings that are not
  * finished never keep the server from starting: `warning` says what is wrong with them.
  */
-function createMessages(env, { transport = fetch, mailer, print = console.log } = {}) {
-  const { SMTP_URL, MAIL_FROM: from, FAST2SMS_API_KEY: key } = env
-  const warning = smsProblem(env)
-  const provider = warning ? '' : env.SMS_PROVIDER
-  const mail = SMTP_URL && from ? (mailer ?? require('nodemailer').createTransport(SMTP_URL)) : null
-  const email = (to, subject, text) => mail.sendMail({ to, from, subject, text })
+function createMessages(env, { transport = fetch, smtp, store, print = console.log } = {}) {
+  const { FAST2SMS_API_KEY: key } = env
+  const { send: email, warning: mailWarning } = createMailer(env, { transport, smtp, store })
+  const smsWarning = email ? '' : smsProblem(env)
+  const provider = smsWarning ? '' : env.SMS_PROVIDER
   const deliver =
-    mail &&
+    email &&
     ((to, link) =>
-      email(
-        to,
-        'Verify your MoneyManager address',
-        `Use this private link within 20 minutes to continue.\n${link}\nIgnore this if you did not request it.`
-      ))
+      email({ kind: 'link', to, subject: 'Confirm your email for MoneyManager', text: linkEmail(link) }))
   let codes
-  if (provider === 'fast2sms')
+  // Email is free, so it comes first. Text messages cost money and are only used without it.
+  if (email)
+    codes = {
+      by: 'email',
+      how: 'by email',
+      send: (to, code) =>
+        email({ kind: 'code', to, subject: 'Your MoneyManager code', text: codeEmail(code) }),
+    }
+  else if (provider === 'fast2sms')
     codes = {
       by: 'mobile',
       how: 'by text message',
@@ -57,12 +80,6 @@ function createMessages(env, { transport = fetch, mailer, print = console.log } 
       how: 'shown in this window, only for trying it out',
       send: async (to, code) => print(`Code for the number ending in ${showMobile(to).slice(-4)}: ${code}`),
     }
-  else if (mail)
-    codes = {
-      by: 'email',
-      how: 'by email',
-      send: (to, code) => email(to, 'Your MoneyManager code', codeText(code)),
-    }
-  return { deliver, codes, warning }
+  return { deliver, codes, warning: [mailWarning, smsWarning].filter(Boolean).join(' ') }
 }
 module.exports = { createMessages }

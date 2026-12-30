@@ -1,4 +1,4 @@
-// A forgotten password. A six-digit code goes to the mobile number in the account, and the right code lets that person
+// A forgotten password. A six-digit code goes to the email address in the account, and the right code lets that person
 // choose a new password. Nobody learns from the answers whether an address has an account.
 const { randomInt } = require('node:crypto')
 const { mobile } = require('../../../Frontend/src/domain/people.js')
@@ -7,7 +7,7 @@ const { active, hash, issue, matches } = require('./identity')
 
 const minute = 60000,
   day = 1440 * minute
-/** A new code once a minute and five times a day, since each one costs money. It works for ten minutes and five guesses. */
+/** A new code once a minute and five times a day, so that nobody can flood an inbox. It works for ten minutes and five guesses. */
 const limits = { wait: minute, perDay: 5, lasts: 10 * minute, tries: 5 }
 
 const find = (s, email) => s.users.findOne({ email, ...active }).lean()
@@ -15,7 +15,8 @@ const find = (s, email) => s.users.findOne({ email, ...active }).lean()
 /** Sends a code, if there is someone to send it to. Whoever asked gets the same answer either way. */
 async function sendCode(s, { by, send }, email) {
   const u = await find(s, email)
-  const to = u && (by === 'mobile' ? mobile(u.phone) : u.email)
+  // Whoever made the account may have mistyped the address. Until its owner has confirmed it, a code could reach a stranger.
+  const to = u && (by === 'mobile' ? mobile(u.phone) : u.verified && u.email)
   if (!to) return
   const code = String(randomInt(1000000)).padStart(6, '0')
   const secret = await hash(code)

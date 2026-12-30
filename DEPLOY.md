@@ -24,7 +24,7 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 | `PUBLIC_APP_URL` | The https address people will open, such as `https://money.example.com` |
 | `TRUST_PROXY` | How many proxies stand in front of the server. Leave it empty for one, which is usual. See the check below |
 | `PORT` | Most hosts set this themselves. Otherwise 4080 |
-| `SMS_PROVIDER`, `FAST2SMS_API_KEY` | `fast2sms` and its key, for codes by text message. Or `SMTP_URL` and `MAIL_FROM`, for codes by email. Without either, "Forgot password" says that it is not set up |
+| `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `MAIL_FROM` | For codes and links by email, see [Emails](#emails). Without them, "Forgot password" says that it is not set up |
 | `GROQ_API_KEY`, `AI_PRIMARY_MODEL`, `AI_BACKGROUND_MODEL`, `AI_KEY_REPLACED`, `AI_FREE_PLAN_CONFIRMED` | The same as on your computer, if AI should work |
 
 **The database.** Put it in the same region as the server, or as close as it gets. Opening the app takes three trips between the two, and a save takes four, so a distant database makes everything feel slow. In Atlas:
@@ -34,6 +34,38 @@ If the host installs with `NODE_ENV=production` already set, the website's build
 - The free plan has no backups. [ops](ops/README.md) makes an encrypted one every day on your computer, and [RESTORE.md](ops/RESTORE.md) says how to get everything back. **Profile → Backup** saves only your own entries.
 
 **Before the first start:** change the database password if anyone else has ever seen it, and make the password of the super admin a new one that is used nowhere else.
+
+### Emails
+
+They are for codes when somebody forgot their password, and for links that confirm an address. Free hosts block the usual ports for email, so they go through [Brevo](https://www.brevo.com) over https: 300 a day for free, without a payment method.
+
+1. **Make a Brevo account** and fill in what it asks for. It may take a day or two until Brevo has looked at a new account and lets it send.
+2. **Add the domain.** In Brevo, open **Senders, Domains & Dedicated IPs → Domains → Add a domain** and type `mail.falconaut.in`, never `falconaut.in` alone. Choose to add the entries **yourself**. If it offers to sign in at GoDaddy for you, decline, because that could change other entries.
+3. **Take a picture of the DNS page at GoDaddy** as it is now. Another live application uses this domain.
+4. **Add the entries that Brevo shows,** and only add. Never change or delete one that is there, and never change the nameservers. GoDaddy puts `.falconaut.in` behind every name by itself, so leave that part out:
+
+   | Brevo shows the name | Type at GoDaddy |
+   | --- | --- |
+   | `mail.falconaut.in`, or nothing | `mail` |
+   | `brevo1._domainkey.mail.falconaut.in` | `brevo1._domainkey.mail` |
+   | `brevo2._domainkey.mail.falconaut.in` | `brevo2._domainkey.mail` |
+   | `_dmarc.mail.falconaut.in` | `_dmarc.mail` |
+
+   **If it asks for `_dmarc` without `mail`, leave that one out.** It exists already and belongs to the whole domain. Only one is allowed.
+
+5. **Press Authenticate** in Brevo until everything has a green check. That can take from a few minutes to a day. Before that, every email would end up in spam.
+6. **Add the sender** `MoneyManager` with `no-reply@mail.falconaut.in`.
+7. **Let the server in.** The address of a free host changes. In Brevo, open your name at the top right → **Security → Authorized IPs**, and switch off **Block unknown IP addresses** for API keys. Otherwise emails work one day and fail the next.
+8. **Make an API key** under **SMTP & API → API keys**, and put it straight into the settings of the host, together with the other two:
+
+   | Setting | Value |
+   | --- | --- |
+   | `EMAIL_PROVIDER` | `brevo` |
+   | `EMAIL_API_KEY` | The key |
+   | `MAIL_FROM` | `MoneyManager <no-reply@mail.falconaut.in>` |
+
+9. **Try it:** the log of the server says "Codes for forgotten passwords: by email". Then, in the app, open **Profile → Confirm your email**, and look into the spam folder too. If nothing arrives, the log says why.
+10. **Everyone confirms their own address** like this, once. Codes only go to confirmed ones.
 
 ## 2. Check it
 

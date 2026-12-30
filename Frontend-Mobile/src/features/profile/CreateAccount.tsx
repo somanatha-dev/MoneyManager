@@ -48,8 +48,8 @@ export function CreateAccount() {
           value={draft}
           change={change}
           hints={{
-            email: 'They sign in with it.',
-            phone: 'For a code if they forget their password. You can add it later.',
+            email: 'They sign in with it, and a code goes there if they forget their password.',
+            phone: 'You can leave it empty.',
           }}
         />
         {choices.length > 1 && (

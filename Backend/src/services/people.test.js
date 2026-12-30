@@ -383,7 +383,7 @@ test('how messages leave', async () => {
     { SMS_PROVIDER: 'fast2sms', FAST2SMS_API_KEY: 'key' },
     { transport }
   )
-  assert.equal(deliver, null)
+  assert.equal(deliver, undefined)
   await codes.send('9876543210', '012345')
   const [[url, headers]] = asked
   assert.equal(url.origin + url.pathname, 'https://www.fast2sms.com/dev/bulkV2')
@@ -394,8 +394,8 @@ test('how messages leave', async () => {
   await assert.rejects(codes.send('9876543210', '012345'), /100 INR/)
 
   const mails = []
-  const mailer = { sendMail: async (mail) => mails.push(mail) }
-  const mail = createMessages({ SMTP_URL: 'smtp://x', MAIL_FROM: 'a@example.test' }, { mailer })
+  const smtp = { sendMail: async (mail) => mails.push(mail) }
+  const mail = createMessages({ SMTP_URL: 'smtp://x', MAIL_FROM: 'a@example.test' }, { smtp })
   await mail.codes.send('b@example.test', '654321')
   await mail.deliver('b@example.test', 'https://example.test/account/verify#x')
   assert.deepEqual([mail.codes.by, mails.length, mails[0].to], ['email', 2, 'b@example.test'])
@@ -406,6 +406,14 @@ test('how messages leave', async () => {
   assert.match(lines[0], /3210: 111222/)
   assert.equal(createMessages({}).codes, undefined)
   assert.equal(createMessages({}).warning, '')
+  // Email comes first, because text messages cost money.
+  const both = {
+    SMS_PROVIDER: 'fast2sms',
+    FAST2SMS_API_KEY: 'key',
+    SMTP_URL: 'smtp://x',
+    MAIL_FROM: 'a@b.test',
+  }
+  assert.equal(createMessages(both, { smtp }).codes.by, 'email')
   // Settings that are not finished send nothing and say why. Signing in still works, and so do codes by email.
   for (const env of [
     { SMS_PROVIDER: 'other' },
@@ -416,6 +424,6 @@ test('how messages leave', async () => {
     assert.equal(codes, undefined)
     assert.match(warning, /SMS_PROVIDER/)
     const withMail = { ...env, SMTP_URL: 'smtp://x', MAIL_FROM: 'a@example.test' }
-    assert.equal(createMessages(withMail, { mailer }).codes.by, 'email')
+    assert.equal(createMessages(withMail, { smtp }).codes.by, 'email')
   }
 })

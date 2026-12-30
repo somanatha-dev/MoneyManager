@@ -44,8 +44,9 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `PORT`                             | Where the server listens. The default is 4080                                                                                                                            |
 | `PUBLIC_APP_URL`                   | The address people open. Links in emails start with it, and browsers may only write from it. Leave it empty while developing                                             |
 | `NODE_ENV`, `TRUST_PROXY`, `HOST`  | Only on a host. `production`, how many proxies stand in front (one if empty), and where to listen (everywhere if empty). [Putting it online](../DEPLOY.md) explains them |
-| `SMTP_URL`, `MAIL_FROM`            | The mail server for checking a new address. It also sends the codes for forgotten passwords when `SMS_PROVIDER` is empty                                                 |
-| `SMS_PROVIDER`, `FAST2SMS_API_KEY` | Codes for forgotten passwords by text message. See [Forgotten passwords](#forgotten-passwords)                                                                           |
+| `EMAIL_PROVIDER`, `EMAIL_API_KEY`, `MAIL_FROM` | Emails on a host: `brevo`, its key, and who they come from. See [Emails](#emails) |
+| `SMTP_URL`                         | Emails here: the pretend inbox in Docker. Also for a host that lets a mail server through |
+| `SMS_PROVIDER`, `FAST2SMS_API_KEY` | Codes by text message, only used when no email can be sent. See [Forgotten passwords](#forgotten-passwords) |
 | `GROQ_API_KEY`, `AI_…`             | AI for the assistant, on Groq's Free plan only. Without them it works from the entries alone. [The assistant](AI-ASSISTANT.md) lists them all                            |
 
 ## Where things are
@@ -54,7 +55,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
-| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `recovery.js` and `messages.js` codes for forgotten passwords, `validation.js` what is accepted |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `recovery.js` codes for forgotten passwords, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
 | `src/routes`, `src/controllers` | The addresses of the API, and the sign-in pages. `answers.js` and `contract.js` say exactly what each request accepts and answers                                                                                              |
@@ -84,6 +85,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `proposals`     | One change the assistant prepared. It can be saved once                                       | Chat. Deleted by itself after a day when it has no chat                                                     |
 | `dismissals`    | One observation somebody does not want to see again                                           | Person and key, unique                                                                                      |
 | `aibudget`      | One document that counts what AI used. Numbers only                                           |                                                                                                             |
+| `emailbudget`   | One document with the moments when emails were sent in the last 24 hours. Never to whom        |                                                                                                             |
 | `audit`         | What an admin did with whose account                                                          | Person and moment. Deleted by itself after a year                                                           |
 | `locks`         | One document that keeps two changes of admins apart                                           |                                                                                                             |
 
@@ -102,7 +104,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | [Mailpit](https://mailpit.axllent.org) | [127.0.0.1:8025](http://127.0.0.1:8025/) | Shows every email of the local server. None of them leaves this computer |
 
 - **Real records cannot be reached from here.** Unless `NODE_ENV` is `production`, the server and its commands refuse every database that is not on this computer. The rule is in `src/db/address.js`. The tests accept nothing but `money_test`.
-- For the emails, set `SMTP_URL` and `MAIL_FROM` as in `.env.example`, and leave `SMS_PROVIDER` empty.
+- For the emails, set `SMTP_URL` and `MAIL_FROM` as in `.env.example`, and leave `EMAIL_PROVIDER` and `SMS_PROVIDER` empty.
 - What you try out stays when Docker or the computer is switched off. To start over with an empty database, run `docker compose down --volumes` in the main folder.
 
 ## How the apps stay the same
@@ -148,13 +150,32 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 
 ### Forgotten passwords
 
-"Forgot your password?" sends a code with six digits to the mobile number in the account. It works for 10 minutes and allows five guesses. A person gets at most one code a minute and five a day. The answer is the same whether or not the account exists.
+"Forgot your password?" sends a code with six digits to the email address in the account. It works for 10 minutes and allows five guesses. A person gets at most one code a minute and five a day. The answer is the same whether or not the account exists.
+
+- **Only confirmed addresses get a code.** An admin may have mistyped the address, and then a stranger would get into the account. Everyone confirms their own under **Profile → Confirm your email**: it sends a link that works for 20 minutes. Until then, an admin can give a new password.
+- Confirming the address that is there already signs nobody out. A new address does, everywhere.
+- Without a way to send emails, the code goes to the mobile number as a text message:
 
 | `SMS_PROVIDER`         | What happens                                                                                                                                                            |
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fast2sms`             | A text message through [Fast2SMS](https://docs.fast2sms.com/reference/quick-sms.md), with your own `FAST2SMS_API_KEY`. It costs money for each message, paid in advance |
 | `window`               | The code appears in the window of the server. Only for trying it out, and refused in production                                                                         |
-| empty, or not finished | The code goes by email if `SMTP_URL` and `MAIL_FROM` are set. Otherwise the page says that codes are not set up, and an admin can give a new password                   |
+| empty, or not finished | The page says that codes are not set up, and an admin can give a new password                                                                                           |
+
+### Emails
+
+`src/services/email.js` is the only place that sends them, and `messages.js` has their words.
+
+| `EMAIL_PROVIDER` | Where they go |
+| --- | --- |
+| `brevo` | To real people, through [Brevo](https://developers.brevo.com/reference/sendtransacemail) over https with `EMAIL_API_KEY`. Only on a host: anywhere else the server refuses it. [How to set it up](../DEPLOY.md#emails) |
+| `smtp`, or empty with an `SMTP_URL` | To that mail server. Here it is the pretend inbox in Docker |
+| empty | Nowhere |
+
+- **Plain text on purpose.** To anything prettier, Brevo adds a hidden picture that reports who has opened it, and leads links through an address of its own.
+- **At most 250 in 24 hours,** of the 300 that are free. 50 of them are kept for codes, so that nothing else can lock anybody out. The numbers are in `emailbudget`.
+- **One more try** after a bad moment, and never after a refusal. Both tries have the same key, so nobody gets an email twice.
+- What goes wrong is in the log of the server, without the key and without any address.
 
 ## Tests
 
