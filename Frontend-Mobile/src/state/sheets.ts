@@ -63,6 +63,8 @@ export type SheetOptions = {
   invite: object
   list: Dates & { title: string; type?: string; addType?: string; fixed?: boolean }
   loan: { id: string }
+  /** `off` goes straight to switching it off. */
+  lock: { off?: boolean }
   me: object
   /** Without `choose` it changes the month the whole app shows. */
   month: { title?: string; value?: string; choose?: (month: string) => void }

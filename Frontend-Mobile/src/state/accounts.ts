@@ -2,6 +2,7 @@ import { withPassword, type AccountState } from '@/domain/account.js'
 import { peopleOf, type PeopleActions } from '@/domain/accounts.js'
 import type { Me, Person } from '@/types'
 import { account } from './account'
+import { lock } from './lock'
 import { releases } from './release'
 
 /** Who is signed in, and the accounts an admin looks after. Each action throws what went wrong. */
@@ -30,6 +31,8 @@ export function accountsOf({ me, people }: AccountState, confirm: () => Promise<
     async signIn(email, password) {
       try {
         await account.signIn(email, password)
+        // Whoever has just typed that password does not have to unlock the app as well.
+        lock.open()
       } catch (error) {
         // The server no longer lets this version in. Then the page that says where to get the new one is due.
         if ((error as { code?: string }).code === 'UPDATE_APP') void releases.ask(true)

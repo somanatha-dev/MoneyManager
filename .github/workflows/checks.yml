@@ -35,7 +35,15 @@ jobs:
       - run: docker compose up --detach --wait db
       - run: npm ci
         working-directory: Backend
-      - run: npm test
+      # What failed is shown next to the check, also to somebody who may not read the whole log.
+      - name: npm test
+        run: |
+          set -o pipefail
+          npm test | tee test.log && exit 0
+          words=$(grep -E '^ *not ok' -A 9 test.log | grep -vE 'duration_ms|type:|^ *---' | head -40)
+          words=${words//'%'/'%25'}
+          echo "::error title=Server tests::${words//$'\n'/'%0A'}"
+          exit 1
         working-directory: Backend
       - name: openapi.json is up to date
         run: npm run contract && git diff --exit-code openapi.json

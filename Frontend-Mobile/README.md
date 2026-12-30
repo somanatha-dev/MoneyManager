@@ -24,7 +24,7 @@ npm.cmd run fast
 | `npm.cmd run fast` | Runs the app at the speed of a finished app, without the checks |
 | `npm.cmd run typecheck` | Checks the types |
 | `npm.cmd run lint` | Checks the code style |
-| `npm.cmd test` | Tests the shared files, accounts, saving without a connection, backup, reminders, assistant and colours, draws every screen with iPhone and Android parts, and presses the buttons |
+| `npm.cmd test` | Tests the shared files, accounts, saving without a connection, backup, reminders, app lock, assistant and colours, draws every screen with iPhone and Android parts, and presses the buttons |
 | `npm.cmd run web` | Opens the app in a browser, for a quick look. If it hangs while starting, run `$env:CI=1` first. It then does not reload by itself after a change |
 
 ## Build it for other people
@@ -71,6 +71,8 @@ The phone keeps a copy of the signed-in person's ledger, so the app opens at onc
 2. Without a connection the changes wait, also after closing the app. Home shows how many. They are sent as soon as the phone is connected again.
 3. The app asks for news when it opens or comes back to the front. The answer holds only what changed elsewhere.
 4. If another device changed the same thing first, that change stays. The app says which of yours was not saved.
+
+**The app lock** is off until somebody wants it: **Profile → App lock**. It has a password of its own, with or without the fingerprint, only for opening the app on this phone. The rules are in `src/state/lock.ts`. The page lies over everything and leaves what is open below as it was. A window of the phone that the app opens itself, such as the one for sharing a file, belongs into `lock.outside()`, or coming back from it would lock the app.
 
 The key of the session is in the phone's encrypted storage. The password is never stored. Signing out removes the ledger from the phone, and warns first if something was not sent yet. When an admin ends the access, or someone signs out everywhere because a phone is lost, the ledger also goes from that phone as soon as it is online, together with any backup file that was made there to be shared. Only changes that were never sent stay, for the same person.
 

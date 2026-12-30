@@ -113,7 +113,8 @@ test('ledgers', async (t) => {
       const { problems } = await checkBackup(store, now)
       await collection.collection.replaceOne({ _id: before._id }, before, { upsert: true })
       assert.match(problems.join('\n'), expected)
-      assert.doesNotMatch(problems.join('\n'), /Secret|lunch|food|123/i)
+      // The id of a ledger says nothing about anybody, but at some times of the day it has "123" in it as well.
+      assert.doesNotMatch(problems.join('\n').replace(/\b[0-9a-f]{24}\b/g, ''), /Secret|lunch|food|123/i)
     }
     const entry = { note: 'Secret lunch' }
     await damaged(entries, entry, null, /instead of/)
