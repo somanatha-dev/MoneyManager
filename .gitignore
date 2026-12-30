@@ -21,6 +21,14 @@ build/
 data/
 dump/
 *.age
+
+# Keys, such as the one that signs the phone app, and an opened backup
+credentials.json
+*.jks
+*.keystore
+*.p12
+key.txt
+backup.gz
 *.db
 *.sqlite
 

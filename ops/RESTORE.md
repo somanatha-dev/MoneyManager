@@ -76,5 +76,5 @@ These belong into your password manager and on paper, not only on this computer:
 - [ ] The key of the backups
 - [ ] The recovery codes of GitHub, Atlas, Render, Expo, Brevo, GoDaddy, healthchecks.io, cron-job.org, the cloud with the backups and your mailbox
 - [ ] Which email address belongs to which of these accounts
-- [ ] A copy of the key that signs the Android app. In `Frontend-Mobile`, `npx.cmd eas-cli@latest credentials` can download it. Without it, nobody can ever update the app they have
+- [ ] A copy of the key that signs the Android app. Without it, nobody can ever update the app they have. In `Frontend-Mobile`, `npx.cmd eas-cli@latest credentials` downloads two files: `credentials.json` with the passwords, whose text belongs into the password manager, and the key itself (`.jks`), which belongs into the cloud folder. Then delete both from the project
 - [ ] This page, printed
