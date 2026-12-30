@@ -9,6 +9,8 @@ const schema = define({
   /** "Google Pixel 8" or "Chrome on Windows". Empty when nobody knows. */
   name: text(40, { default: '' }),
   first: { type: Date, required: true },
+  /** Until then nobody needs a code to sign in here. Missing where nobody has ever entered one. */
+  trustedUntil: Date,
   expires: { type: Date, required: true },
 })
 schema.index({ user: 1, secret: 1 })

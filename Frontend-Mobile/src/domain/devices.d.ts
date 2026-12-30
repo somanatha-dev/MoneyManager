@@ -12,6 +12,8 @@ export type Device = {
   seen: string
   /** The one that asks. */
   current: boolean
+  /** Not signed in, but it needs no code until this day. */
+  knownUntil?: string
 }
 export type DeviceActions = {
   list: () => Promise<Device[]>
@@ -21,4 +23,8 @@ export type DeviceActions = {
 export const devicesOf: (account: Account) => DeviceActions
 export const deviceName: (device: Device) => string
 export const deviceIcon: (device: Device) => string
+/** On the button, on the one that asks again, and while it happens. */
+export const endWords: (device: Device) => [string, string, string]
+export const endQuestion: (device: Device) => string
+export const endedText: (device: Device) => string
 export function aboutDevice(device: Device, today: string): string

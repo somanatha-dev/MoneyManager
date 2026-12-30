@@ -39,6 +39,8 @@ const person = (u) => ({
   on: u.on,
   invited: u.invited,
   temporary: !!u.temporary,
+  // Codes only go to an address that its owner has confirmed.
+  verified: u.verified,
   role: u.role,
   tint: u.tint,
   revision: u.revision,
@@ -65,9 +67,24 @@ function personId(req) {
 /** Whether this admin may know about the account at all. */
 const reaches = (me, u) => u && leads(me, u) && (!u.removed || (isSuper(me) && !gone(u)))
 
-async function list(s, me) {
-  const people = await s.users.find({ _id: { $ne: me._id } }).lean()
-  return people.filter((u) => reaches(me, u)).map(person)
+/** Whoever still has a phone with version 1. Since there is a newer one, it matters: that one cannot enter codes. */
+const withOldApp = async (s, release) =>
+  release?.latest
+    ? s.sessions.distinct('user', {
+        channel: 'native',
+        app: { $exists: false },
+        expires: { $gt: new Date() },
+      })
+    : []
+async function list(s, me, release) {
+  const [people, old] = await Promise.all([
+    s.users.find({ _id: { $ne: me._id } }).lean(),
+    withOldApp(s, release),
+  ])
+  const hasOld = new Set(old.map(String))
+  return people
+    .filter((u) => reaches(me, u))
+    .map((u) => ({ ...person(u), ...(hasOld.has(String(u._id)) ? { oldApp: true } : {}) }))
 }
 async function read(s, me, req) {
   const u = await s.users.findById(personId(req)).lean()
@@ -131,9 +148,11 @@ const steps = {
       await isFree(s, session, input.email)
       u.verified = false
       await s.tokens.deleteMany({ user: u._id }, { session })
+      // Whoever reads the new inbox has not proven anything yet.
+      await s.devices.updateMany({ user: u._id }, { $unset: { trustedUntil: 1 } }, { session })
     }
-    // A code on its way to the old number must not open the account any more.
-    if (input.phone !== undefined && input.phone !== u.phone) await cancelCode(s, u._id, session)
+    // A code on its way to the old address or number must not open the account any more.
+    if (moved || (input.phone !== undefined && input.phone !== u.phone)) await cancelCode(s, u._id, session)
     u.set(input)
     return moved ? 'email' : 'details'
   },

@@ -235,7 +235,10 @@ test('an admin turns off someone’s access, and confirms who they are when aske
   refuse = {}
   await type('Password', 'right')
   await tap('Continue')
-  expect(sent).toMatchObject([{ path: '/admin/people/u2/access', method: 'PUT', body: { on: false } }])
+  expect(sent).toMatchObject([
+    { path: '/auth/confirm', method: 'POST', body: { password: 'right' } },
+    { path: '/admin/people/u2/access', method: 'PUT', body: { on: false } },
+  ])
   expect(screen.getAllByText('Ravi can’t sign in now.').length).toBeGreaterThan(0)
 })
 

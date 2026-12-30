@@ -6,7 +6,16 @@ import { Empty, Segments, Switch } from '../../components/controls.jsx'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { label } from '../../domain/model.js'
-import { can, firstName, initials, personStatus, roleNotes, rolesFor, showMobile } from '../../domain/people.js'
+import {
+  can,
+  firstName,
+  initials,
+  personHint,
+  personStatus,
+  roleNotes,
+  rolesFor,
+  showMobile,
+} from '../../domain/people.js'
 import { useAccess } from './useAccess.js'
 
 function Action({ icon, name, text, onClick, children }) {
@@ -77,8 +86,15 @@ function Controls({ person }) {
   const { busy, message, run } = useTask()
   const name = firstName(person.name)
   const to = (kind) => () => open(kind, { id: person.id })
+  const hint = personHint(person)
   return (
     <div className="form">
+      {hint && (
+        <p className="note">
+          <Icon name="info" size={18} />
+          <span>{hint}</span>
+        </p>
+      )}
       <div>
         <Action icon="lock" name="Can sign in" text={person.on ? 'On' : `Off. Nothing ${name} saved is lost`}>
           <Switch on={person.on} label={name + ' can sign in'} change={() => toggle(person)} />

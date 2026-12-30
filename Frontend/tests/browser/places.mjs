@@ -200,7 +200,7 @@ run({
       await erase()
       await fill('Password', 'not the password')
       await tap('Continue')
-      await sheet().getByText('Email or password is incorrect.').waitFor()
+      await sheet().getByText('Check your current password.').waitFor()
       await p.keyboard.press('Escape')
       await sheet().getByText('Nothing was changed.').waitFor()
       assert.equal((await load()).rows.length, book().rows.length)

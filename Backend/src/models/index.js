@@ -5,6 +5,8 @@ module.exports = {
   devices: require('./Device'),
   tokens: require('./Token'),
   codes: require('./Code'),
+  signincodes: require('./SignInCode'),
+  recoverycodes: require('./RecoveryCode'),
   audit: require('./AuditEvent'),
   reports: require('./Report'),
   locks: require('./Lock'),

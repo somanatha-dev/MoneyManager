@@ -43,6 +43,10 @@ export type Disk = {
 }
 export type Secret = { read: () => string | null; write: (value: string) => void; remove: () => void }
 
+/** Where a code went, and in how many seconds the next one can be sent. With `problem` it did not go anywhere. */
+export type CodeSent = { to: string; wait: number; problem?: 'limit' | 'mail' }
+/** The password was right. `spare` says whether there are codes on paper. */
+export type CodeStep = CodeSent & { step: 'code'; ticket: string; spare: boolean }
 export type Account = {
   get: () => AccountState
   subscribe: (listener: () => void) => () => void
@@ -52,7 +56,14 @@ export type Account = {
   sync: (look?: boolean) => Promise<void>
   look: (still?: boolean) => Promise<unknown>
   flush: () => void
-  signIn: (email: string, password: string) => Promise<void>
+  /** Gives back something when this device still needs a code. */
+  signIn: (email: string, password: string) => Promise<CodeStep | undefined>
+  enterCode: (ticket: string, code: string) => Promise<void>
+  sendCodeAgain: (ticket: string) => Promise<CodeSent>
+  /** Proves that it is still the same person. It never needs a code. */
+  confirm: (password: string) => Promise<unknown>
+  /** `proof` is what the right code for a forgotten password gave. */
+  resetPassword: (proof: string, password: string) => Promise<void>
   begin: (answer: Answer<any>) => Promise<void>
   signOut: () => void
   /** Forgets the copy on this device and brings a new one. What waits is kept. */

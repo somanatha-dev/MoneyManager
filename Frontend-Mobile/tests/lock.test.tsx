@@ -56,6 +56,8 @@ beforeEach(() => {
       return JSON.parse(body).password === password
         ? done({ me, token: 'secret' })
         : reply({ error: { code: 'SIGN_IN', message: 'Email or password is incorrect.' } }, 401)
+    if (path === '/auth/confirm' && JSON.parse(body).password !== password)
+      return reply({ error: { code: 'REAUTH', message: 'Check your current password.' } }, 403)
     if (path.startsWith('/bootstrap'))
       return done({ me, preferences: {}, ledger: { ...migrateLedger(fresh('2026-12-27')), enabled: false } })
     return method === 'GET' ? reply({ error: { code: 'NO', message: 'Not here.' } }, 404) : done({})
@@ -194,7 +196,7 @@ test('wrong tries have to wait, and after ten only the normal password opens it'
   await tap('Use the password you sign in with')
   await type('Password', 'wrong one')
   await tap('Open the app')
-  says('Email or password is incorrect.')
+  says('Check your current password.')
   expect(lock.get().locked).toBe(true)
   await type('Password', 'right')
   await tap('Open the app')

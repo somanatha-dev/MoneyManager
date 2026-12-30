@@ -235,30 +235,37 @@ test('your devices', async (t) => {
     await start()
   })
 
-  await t.test('what has ended is not in the list, and a new password empties it', async () => {
-    const [mine, old, ancient] = [phone(), phone(), phone()]
-    await enter(old, { name: 'Old' })
-    await store.sessions.updateMany({}, { $set: { expires: new Date(Date.now() - 1000) } })
-    await enter(ancient, { name: 'Ancient' })
-    await store.sessions.updateMany(
-      { expires: { $gt: new Date() } },
-      { $set: { created: new Date(Date.now() - 181 * 86400_000) } }
-    )
-    await enter(mine, { name: 'Mine' })
-    assert.deepEqual(
-      (await listOf(mine)).map(({ name }) => name),
-      ['Mine']
-    )
-    const next = 'Test-' + randomUUID()
-    await mine('me/password', { password: next, currentPassword: password }, { method: 'PUT' })
-    assert.equal(await store.devices.countDocuments(), 0)
-    owner.password = next
-  })
+  await t.test(
+    'what has ended is not in the list, and a new password leaves only the device it was typed on',
+    async () => {
+      const [mine, old, ancient] = [phone(), phone(), phone()]
+      await enter(old, { name: 'Old' })
+      await store.sessions.updateMany({}, { $set: { expires: new Date(Date.now() - 1000) } })
+      await enter(ancient, { name: 'Ancient' })
+      await store.sessions.updateMany(
+        { expires: { $gt: new Date() } },
+        { $set: { created: new Date(Date.now() - 181 * 86400_000) } }
+      )
+      await enter(mine, { name: 'Mine' })
+      assert.deepEqual(
+        (await listOf(mine)).map(({ name }) => name),
+        ['Mine']
+      )
+      const next = 'Test-' + randomUUID()
+      await mine('me/password', { password: next, currentPassword: password }, { method: 'PUT' })
+      assert.deepEqual(
+        (await store.devices.find().lean()).map(({ name }) => name),
+        ['Mine']
+      )
+      assert.equal(await store.sessions.countDocuments(), 0)
+      owner.password = next
+    }
+  )
 
   await t.test('no internet address and no place, and nothing is left of a deleted account', async () => {
     const one = phone()
     await enter(one, { name: 'Google Pixel 8' })
-    const kept = await store.devices.findOne().lean()
+    const kept = await store.devices.findOne({ name: 'Google Pixel 8' }).sort({ _id: -1 }).lean()
     assert.deepEqual(Object.keys(kept).sort(), [
       '_id',
       'channel',

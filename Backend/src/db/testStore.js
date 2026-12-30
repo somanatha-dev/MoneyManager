@@ -31,6 +31,8 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
     now: () => Date.parse('2026-12-27T16:00:00Z'),
     deliver: async (to, link) => messages.push({ to, link }),
     codes: { by: 'mobile', send: async (to, code) => messages.push({ to, code }) },
+    // Nobody needs one, unless a test sets `needsCode`.
+    signInCode: async (to, code, where) => messages.push({ to, code, where }),
     ...extra,
   }
   const groq = answers && fake.fakeGroq(answers)

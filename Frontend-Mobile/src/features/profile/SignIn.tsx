@@ -13,11 +13,27 @@ import { ease } from '@/theme/motion'
 import { HeroColors, PaperColors, useColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
-import { AskForCode, ChoosePassword, EnterCode, Login, ResetPassword, type Progress, type Step } from './signInForms'
+import {
+  AskForCode,
+  ChoosePassword,
+  EnterCode,
+  Login,
+  ProveIt,
+  ResetPassword,
+  SpareCode,
+  type Progress,
+  type Step,
+} from './signInForms'
 
 const steps = {
   login: ['Welcome back', 'Sign in to see where your money goes.', Login],
-  ask: ['Forgot your password?', 'We send a code to the email address in your account, if you have confirmed it.', AskForCode],
+  prove: ['Enter the code', 'This phone is new here. A code by email shows that it is you.', ProveIt],
+  spare: ['Use a recovery code', 'It is on the paper that you printed. Each one works once.', SpareCode],
+  ask: [
+    'Forgot your password?',
+    'We send a code to the email address in your account, if you have confirmed it.',
+    AskForCode,
+  ],
   check: ['Enter the code', 'It has six digits and works for 10 minutes.', EnterCode],
   reset: ['Choose a new password', 'You will be signed out everywhere else.', ResetPassword],
   choose: [

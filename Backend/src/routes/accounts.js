@@ -35,15 +35,27 @@ const reports = require('../services/reports')
 const { spaceOf } = require('../services/space')
 const { checkCode, limits, sendCode } = require('../services/recovery')
 const { newEnough, nothing } = require('../services/release')
+const signin = require('../services/signin')
 
+/** Phones say which one they are. The key is the one they were given the last time. */
+const device = z
+  .strictObject({ name: text().trim().max(40), key: z.string().length(43).optional() })
+  .optional()
+const ticket = z.string().length(43)
 /** What each request may say. */
 const bodies = {
-  login: z.strictObject({
-    email,
-    password,
-    /** Phones say which one they are. The key is the one they were given the last time. */
-    device: z.strictObject({ name: text().trim().max(40), key: z.string().length(43).optional() }).optional(),
+  login: z.strictObject({ email, password, device }),
+  /** Six digits from an email, or one of the codes on paper. `remember` is what somebody ticked in a browser. */
+  signInCode: z.strictObject({
+    ticket,
+    code: text().trim().min(6).max(40),
+    remember: z.boolean().default(false),
+    device,
   }),
+  codeAgain: z.strictObject({ ticket }),
+  confirm: z.strictObject({ password }),
+  verified: z.strictObject({ token: ticket }),
+  recovered: z.strictObject({ token: ticket, password, device }),
   recovery: z.strictObject({ email }),
   code: z.strictObject({ email, code: z.string().regex(/^\d{6}$/) }),
   firstPassword: z.strictObject({ password }),
@@ -95,10 +107,23 @@ function routes(r, s, config, p) {
     const u = await s.users.findOne({ email: input.email }).select('+password').lean()
     const ok = await matches(u?.password, input.password)
     check(ok && u.on && !u.removed, 'Email or password is incorrect.', 401, 'SIGN_IN')
+    if (config.needsCode?.(u) && !(await devices.isTrusted(s, req, u._id, input.device))) {
+      // Version 1 has no place to type a code. Phones that are signed in with it carry on.
+      check(
+        !req.native || input.device,
+        'Install the new version of MoneyManager to sign in.',
+        400,
+        'UPDATE_APP'
+      )
+      return send(req, await signin.begin(s, config, req, u), {}, 202)
+    }
+    return enter(req, u, await devices.remember(s, req, u._id, input.device))
+  })
+  /** Everything is right, so this device is signed in from now on. */
+  async function enter(req, u, { device, key }) {
     const raw = token()
     const channel = req.native ? 'native' : 'web'
     const { idle, most } = lifetimes[channel]
-    const { device, key } = await devices.remember(s, req, u._id, input.device)
     const app = req.native && appOf(req)
     await s.sessions.create({
       _id: digest(raw),
@@ -111,12 +136,24 @@ function routes(r, s, config, p) {
       device,
       ...(app ? { app } : {}),
     })
-    if (!req.native) {
-      req.res.cookie('mm_sid', raw, { ...p.opts, maxAge: most })
-      req.res.cookie('mm_device', key, { ...p.opts, maxAge: devices.keptFor })
-    }
-    const forPhone = req.native ? { token: raw, ...(key ? { device: key } : {}) } : {}
-    send(req, { me: profile(u), ...forPhone }, {}, 201)
+    if (!req.native) req.res.cookie('mm_sid', raw, { ...p.opts, maxAge: most })
+    send(req, { me: profile(u), ...(req.native ? { token: raw } : {}), ...keyFor(req, key) }, {}, 201)
+  }
+  /** A browser keeps the key of its device in a cookie, and a phone gets it in the answer. */
+  function keyFor(req, key) {
+    if (!key) return {}
+    if (req.native) return { device: key }
+    req.res.cookie('mm_device', key, { ...p.opts, maxAge: devices.keptFor })
+    return {}
+  }
+  r.post('/auth/sessions/code', newEnough(config), perAddress, async (req) => {
+    const input = bodies.signInCode.parse(req.body)
+    const u = await signin.finish(s, input)
+    const trust = req.native ? devices.trustedFor.native : input.remember && devices.trustedFor.web
+    return enter(req, u, await devices.remember(s, req, u._id, input.device, trust))
+  })
+  r.post('/auth/sessions/code/again', enroll, async (req) => {
+    send(req, await signin.again(s, config, req, bodies.codeAgain.parse(req.body).ticket), {}, 202)
   })
   // The answer is the same with and without an account, and does not wait to find out which it is.
   r.post('/auth/recovery', slow({ limit: () => config.codesPerAddress ?? 10 }), (req) => {
@@ -133,11 +170,18 @@ function routes(r, s, config, p) {
   r.post('/auth/recovery/check', enroll, async (req) => {
     send(req, await checkCode(s, bodies.code.parse(req.body)))
   })
-  for (const [path, purpose] of [
-    ['recovery/complete', 'recover'],
-    ['email/confirm', 'verify'],
-  ])
-    r.post('/auth/' + path, enroll, async (req) => send(req, await consume(s, purpose, req.body)))
+  r.post('/auth/recovery/complete', enroll, async (req) => {
+    const input = bodies.recovered.parse(req.body)
+    const user = await consume(s, 'recover', input)
+    // The code from the same inbox was right a moment ago. Signing in here does not ask for a second one.
+    const isKnown = !req.native || input.device
+    const { key } = isKnown ? await devices.remember(s, req, user, input.device, devices.justNow) : {}
+    send(req, { ok: true, ...keyFor(req, key) })
+  })
+  r.post('/auth/email/confirm', enroll, async (req) => {
+    await consume(s, 'verify', bodies.verified.parse(req.body))
+    send(req, { ok: true })
+  })
   r.use(p.authenticated)
   r.use(
     limiter({
@@ -153,7 +197,7 @@ function routes(r, s, config, p) {
     req.res.clearCookie('mm_sid', p.opts)
   }
   r.delete('/auth/session', async (req) => {
-    await s.sessions.deleteOne({ _id: req.session._id })
+    await devices.leave(s, req)
     clear(req)
     send(req, { ok: true })
   })
@@ -183,8 +227,16 @@ function routes(r, s, config, p) {
   })
   r.use(p.chosen)
   r.get('/me', (req) => send(req, profile(req.me)))
+  /** Before something important. It proves that this is still the same person, and nothing else changes. */
+  r.post('/auth/confirm', sensitive, async (req) => {
+    await verify(s, req.me, bodies.confirm.parse(req.body).password)
+    await s.sessions.updateOne({ _id: req.session._id }, { $set: { confirmed: new Date() } })
+    send(req, { ok: true })
+  })
   async function revoke(req, patch = {}) {
     const { _id, epoch } = req.me
+    // With a new password every session ends, but the device in their hands stays a known one.
+    const { device } = patch.password ? req.session : {}
     await s.transaction(async (session) => {
       const done = await s.users.updateOne(
         { _id, epoch },
@@ -192,7 +244,8 @@ function routes(r, s, config, p) {
         { session }
       )
       if (!done.matchedCount) conflict()
-      await endAccess(s, session, _id)
+      await endAccess(s, session, _id, device && { device })
+      if (device) await devices.trustJustNow(s, session, device)
       await audit(s, session, _id, _id, patch.password ? 'password' : 'logout-all')
     })
     clear(req)
@@ -229,6 +282,17 @@ function routes(r, s, config, p) {
     if (moved) await cancelCode(s, me._id)
     send(req, profile(me))
   })
+  const forSuper = (req, res, next) => {
+    check(isSuper(req.me), 'Only the super admin can do this.', 403, 'NOT_ALLOWED')
+    next()
+  }
+  r.get('/me/recovery-codes', forSuper, async (req) =>
+    send(req, { left: await signin.recoveryCodesLeft(s, req.me._id) })
+  )
+  r.post('/me/recovery-codes', forSuper, sensitive, async (req) => {
+    check(p.isRecent(req), 'Confirm your password to see new codes.', 403, 'REAUTH')
+    send(req, { codes: await signin.makeRecoveryCodes(s, req.me._id) }, {}, 201)
+  })
   r.post('/me/email-verifications', sensitive, links, async (req) => {
     mailReady()
     const body = bodies.address.parse(req.body)
@@ -263,7 +327,7 @@ function routes(r, s, config, p) {
   })
   r.use('/admin', p.admin)
   const base = '/admin/people'
-  r.get(base, async (req) => send(req, { people: await people.list(s, req.me) }))
+  r.get(base, async (req) => send(req, { people: await people.list(s, req.me, config.release) }))
   r.get(base + '/:id', async (req) => send(req, await people.read(s, req.me, req)))
   r.get(base + '/:id/history', async (req) => send(req, { events: await people.history(s, req.me, req) }))
   r.get('/admin/history', async (req) => {
@@ -271,10 +335,7 @@ function routes(r, s, config, p) {
     send(req, { events: await people.history(s, req.me, req) })
   })
   // Before the rule below: nobody has to type a password to tick off a report.
-  r.use('/admin/reports', (req, res, next) => {
-    check(isSuper(req.me), 'Only the super admin can do this.', 403, 'NOT_ALLOWED')
-    next()
-  })
+  r.use('/admin/reports', forSuper)
   r.get('/admin/reports', async (req) => {
     // How full the database is belongs to what may go wrong next. Without an answer the list is still useful.
     const [list, space] = await Promise.all([reports.list(s), spaceOf(s).catch(() => undefined)])

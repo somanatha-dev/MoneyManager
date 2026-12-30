@@ -36,9 +36,11 @@ const profile = (u) => ({
 const active = { on: true, removed: { $exists: false } }
 const audit = (s, session, actor, target, action) =>
   s.audit.create([{ actor, target, action, at: new Date() }], { session })
-/** Stops a code that is on its way. How many were sent today still counts. */
-const cancelCode = (s, user, session) =>
-  s.codes.updateOne({ _id: user }, { $set: { until: new Date(0) } }, { session })
+/** Stops codes that are on their way. How many were sent today still counts. */
+async function cancelCode(s, user, session) {
+  for (const list of ['codes', 'signincodes'])
+    await s[list].updateOne({ _id: user }, { $set: { until: new Date(0) } }, { session })
+}
 /** Signs a person out everywhere, except from the session in `but`. Links and codes that are on their way stop working too. */
 async function endAccess(s, session, user, but) {
   const others = (id) => ({ user, ...(id ? { _id: { $ne: id } } : {}) })
@@ -51,7 +53,7 @@ async function endAccess(s, session, user, but) {
 const lockAdmins = (s, session) =>
   s.locks.updateOne({ _id: 'admins' }, { $inc: { rev: 1 } }, { upsert: true, session })
 
-const minutes = { recover: 10, verify: 20 }
+const minutes = { recover: 10, verify: 20, signin: 10 }
 async function issue(s, session, user, purpose, email) {
   const raw = token()
   const expires = new Date(Date.now() + minutes[purpose] * 60000)
@@ -69,15 +71,14 @@ async function verify(s, me, value) {
   )
 }
 /** Uses up what `issue` gave out: a new password after the right code, or an address that was confirmed. */
-async function consume(s, purpose, body) {
+async function consume(s, purpose, { token: raw, password: chosen }) {
   const recover = purpose === 'recover'
-  const input = z.strictObject({ token: z.string().length(43), ...(recover ? { password } : {}) }).parse(body)
-  const query = { _id: digest(input.token), purpose, expires: { $gt: new Date() } }
+  const query = { _id: digest(raw), purpose, expires: { $gt: new Date() } }
   const invalid = recover
     ? 'That took too long. Ask for a new code.'
     : 'This link has expired or was already used.'
   check(await s.tokens.exists(query), invalid)
-  const secret = recover && (await hash(input.password))
+  const secret = recover && (await hash(chosen))
   return s.transaction(async (session) => {
     const ticket = await s.tokens
       .findOneAndDelete({ ...query, expires: { $gt: new Date() } }, { session })
@@ -98,7 +99,7 @@ async function consume(s, purpose, body) {
     )
     if (!isSame) await endAccess(s, session, user)
     await audit(s, session, user, user, purpose)
-    return { ok: true }
+    return user
   })
 }
 
@@ -140,6 +141,7 @@ async function makeSuperAdmin(s, { keep, ...details }) {
       before.role = 'Admin'
       before.revision++
       await before.save({ session })
+      await s.recoverycodes.deleteMany({ user: before._id }, { session })
     }
     if (u) {
       if (u.email !== input.email) u.verified = false

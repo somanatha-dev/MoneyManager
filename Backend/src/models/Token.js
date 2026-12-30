@@ -1,9 +1,12 @@
 const { define, link, text, expireAt } = require('./fields')
 
-/** Works once: a link that confirms an address, or a right code that lets someone choose a new password. Only its SHA-256 is stored. */
+/**
+ * Works once: a link that confirms an address, a right code that lets someone choose a new password, or a right password
+ * that still needs a code. Only its SHA-256 is stored.
+ */
 const schema = define({
   _id: Buffer,
-  purpose: { type: String, enum: ['recover', 'verify'], required: true },
+  purpose: { type: String, enum: ['recover', 'verify', 'signin'], required: true },
   user: link(),
   email: text(120),
   expires: { type: Date, required: true },

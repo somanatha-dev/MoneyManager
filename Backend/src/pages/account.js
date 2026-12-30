@@ -37,6 +37,8 @@ document.addEventListener('DOMContentLoaded', () => {
   const again = $('.again')
   const email = $('#email')
   let form = forms[0]
+  /** What the server gave out for a right password that still needs a code. */
+  let step = null
   // The private part of a link from an email, or what a right code gave. It never stays in the address bar.
   let token = location.hash.slice(1)
   if (token) history.replaceState(null, '', location.pathname)
@@ -50,11 +52,12 @@ document.addEventListener('DOMContentLoaded', () => {
   function show(does) {
     form = forms.find((item) => item.dataset.does === does)
     for (const item of forms) item.hidden = item !== form
-    again.hidden = does !== 'check'
+    for (const item of document.querySelectorAll('[data-for]'))
+      item.hidden = !item.dataset.for.split(' ').includes(does) || (item.matches('.spare') && !step?.spare)
     $('h1').textContent = form.dataset.title
     $('.greeting p').textContent = form.dataset.text
     say('')
-    $('input', form).focus()
+    $('input', form)?.focus()
   }
 
   /** A new code can be asked for once a minute. */
@@ -81,13 +84,45 @@ document.addEventListener('DOMContentLoaded', () => {
     wait(seconds)
   }
 
+  function open({ me }) {
+    typed.set('')
+    tellTabs('login')
+    location.replace(me.temporary ? '/account/choose' : '/')
+  }
+  const problems = {
+    mail: 'The email could not be sent just now. Try again in a few minutes.',
+    limit:
+      'There were too many codes today. Use the last one, or ask for a new password with “Forgot your password?”.',
+  }
+  /** Says where the code went, or why it did not. */
+  function tellAbout({ to, wait: seconds, problem }) {
+    $('#sent').textContent = problem
+      ? ''
+      : `It is on its way to ${to} and works for 10 minutes. Nothing after a minute? Look into the spam folder too. ` +
+        'If that is not your address, ask your admin.'
+    if (problem) say(problems[problem])
+    wait(seconds)
+  }
+  async function finish({ code, remember }) {
+    try {
+      open(await send('POST', '/auth/sessions/code', { ticket: step.ticket, code, remember: !!remember }))
+    } catch (error) {
+      if (error.code !== 'TICKET') throw error
+      // Ten minutes are over, or their access has changed.
+      show('login')
+      throw error
+    }
+  }
   const does = {
     async login(body) {
-      const { me } = await send('POST', '/auth/sessions', body)
-      typed.set('')
-      tellTabs('login')
-      location.replace(me.temporary ? '/account/choose' : '/')
+      const answer = await send('POST', '/auth/sessions', body)
+      if (!answer.step) return open(answer)
+      step = answer
+      show('enter')
+      tellAbout(answer)
     },
+    enter: finish,
+    spare: finish,
     async ask(body) {
       typed.set(body.email.trim())
       await askForCode()
@@ -141,12 +176,20 @@ document.addEventListener('DOMContentLoaded', () => {
     again.onclick = async () => {
       again.disabled = true
       say('')
-      await askForCode().catch((error) => {
+      const next = step
+        ? send('POST', '/auth/sessions/code/again', { ticket: step.ticket }).then(tellAbout)
+        : askForCode()
+      await next.catch((error) => {
+        if (error.code === 'TICKET') show('login')
         say(error.message)
         wait(0)
       })
+      if (form.hidden || form.dataset.does === 'login') return
       $('#code').focus()
     }
+
+  const spare = $('button.spare')
+  if (spare) spare.onclick = () => show('spare')
 
   for (const button of document.querySelectorAll('.show'))
     button.onclick = () => {
@@ -159,10 +202,10 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /** The first field that still needs something, and what to say about it. */
   function problem() {
-    for (const field of form.querySelectorAll('input')) {
+    for (const field of form.querySelectorAll('input:not([type=checkbox])')) {
       const { valueMissing, typeMismatch, patternMismatch, tooShort } = field.validity
       const name = field.labels[0].textContent.toLowerCase()
-      if (valueMissing) return [field, field.id === 'code' ? 'Enter the code.' : 'Enter your ' + name + '.']
+      if (valueMissing) return [field, field.name === 'code' ? 'Enter the code.' : 'Enter your ' + name + '.']
       if (typeMismatch) return [field, 'Enter your full email address.']
       if (patternMismatch) return [field, 'The code has six digits.']
       if (tooShort && field.id === 'newPassword') return [field, 'Use at least eight characters.']
@@ -186,7 +229,7 @@ document.addEventListener('DOMContentLoaded', () => {
       await does[form.dataset.does](Object.fromEntries(new FormData(form)))
     } catch (error) {
       say(error.message)
-      if (error.code === 'CODE') $('#code').select()
+      if (error.code === 'CODE') $('input[name=code]', form).select()
     } finally {
       button.disabled = false
       button.textContent = label
@@ -199,8 +242,8 @@ document.addEventListener('DOMContentLoaded', () => {
       say('')
       if (target.id !== 'code') return
       target.value = target.value.replace(/\D/g, '')
-      // The last digit is as good as pressing the button.
-      if (target.value.length === 6) form.requestSubmit()
+      // The last digit is as good as pressing the button, unless there is something to tick below it.
+      if (target.value.length === 6 && !$('[type=checkbox]', form)) form.requestSubmit()
     }
   }
 })

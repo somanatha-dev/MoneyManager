@@ -527,9 +527,9 @@ What turned out different from the first plan:
 
 **Goal:** a stolen password alone opens nothing.
 
-**This is the riskiest part of v2.** If email fails, nobody new gets in. So it is switched on in steps and can be switched off in seconds.
+**This is the riskiest part of v2.** If email fails, nobody new gets in. So it is switched on in steps and can be switched off in minutes. **It is built and switched off.**
 
-**Design**
+**How it was built** (`Backend/src/services/signin.js`, models `SignInCode` and `RecoveryCode`, `Frontend/src/domain/{account,recoveryCodes}.js` with their copies)
 
 ```
 email + password ──► right? ──► known device? ──yes──► signed in
@@ -538,51 +538,40 @@ email + password ──► right? ──► known device? ──yes──► sig
                        │              ▼
                  same words     a code goes to the email address
                  as always            │
-                                code + "remember this device"
+                                code + "remember this browser"
                                       ▼
-                          signed in, device is trusted
+                          signed in, device is known
 ```
 
-- `POST /auth/sessions` answers either as today (201), or **202** `{ step: "code", ticket, to: "r•••@gmail.com", wait: 60 }`. The ticket is a random key that works for ten minutes. Only its hash is stored.
-- `POST /auth/sessions/code` with `{ ticket, code, remember, device }` answers 201 as today, plus the trust key on a phone. A browser gets it as a cookie `mm_trust`: HttpOnly, Secure, SameSite=Strict, 30 days.
-- `POST /auth/sessions/code/again` sends a new code, once a minute, five a day for each purpose.
-- Codes: reuse `Code.js` with a `purpose` (`recover` or `signin`). Today `_id` is the person, so there is one code for each person. Use a new collection `signincodes` or a combined key. **Both must be able to exist at once.**
-- The first right code also confirms the address (`verified: true`). That closes a gap that the README describes today: an admin who gives someone a password can no longer sign in with it first, because the code goes to the person.
-- **The key of the device is there already,** see F6: cookie `mm_device`, or `device.key` from a phone. No second cookie `mm_trust` is needed. Trust is a date `trusted` on the device.
-- **Trust ends** with a new password, "sign out everywhere", a changed email, switched-off access, and signing out that device (F6).
-- **Confirming a password** in the middle of something must not need a code. New request `POST /auth/confirm` with the password. It sets `confirmed` on the session, and `isRecent` looks at that. `withPassword` in both apps uses it. For a while `account.signIn` stays the way for v1 apps.
-- After "Forgot password", the device that entered the right code is trusted at once. Otherwise people would need two emails in a row.
-- **Emergency exits**
-  - The super admin gets **ten recovery codes**, shown once, to print. Each works once instead of an email code. Only hashes are stored.
-  - `npm run superadmin` on the server's own computer still works without email.
-  - The setting `LOGIN_CODES` on Render.
+- `POST /auth/sessions` answers as before (201), or 202 with `{ step, ticket, to, wait, problem?, spare }`. `POST /auth/sessions/code` and `/auth/sessions/code/again` do the rest.
+- **A known device:** a browser for 30 days, a phone until it signs out. It is the key of F6, with a date `trustedUntil`.
+- **Trust ends** with a new password elsewhere, "sign out everywhere", a changed email, switched-off access, and signing out that device.
+- **Confirming a password** has a request of its own, `POST /auth/confirm`, and needs no code.
+- **After "Forgot password"** that device needs no second code, for a quarter of an hour.
+- **The first right code confirms the address.** An admin who gives somebody a password can no longer sign in with it first.
+- **Ten recovery codes** for the super admin under **Profile → Recovery codes**, to print.
 
-**Switching it on**
+**What the first plan had differently:**
 
-| Step | `LOGIN_CODES` | Who | Go on when |
-| --- | --- | --- | --- |
-| 1 | `off` | Nobody. The new app is out | Everyone has v2, see F7 and the devices list |
-| 2 | `super` | Only you | A week without trouble, also on a new phone |
-| 3 | `admins` | You and admins | A week |
-| 4 | `everyone` | All | |
+- **Without an email there is still a way in.** The plan let the server refuse when the provider is down. Then the codes on paper would have had no place to be typed. Now the page opens anyway, says that no email could be sent, and takes a code from paper.
+- **`npm run superadmin` prints recovery codes.** Otherwise the command for emergencies would have ended at a code that nobody can send.
+- **Ten codes a day, not five.** Whoever works on a shared computer and does not want to be remembered needs one for each sign-in.
+- **A mistake in `LOGIN_CODES` means "off",** and so does a server without emails. A slip of the finger must not lock everybody out.
+- **The sixth digit does not send the form on the website.** It would have remembered the browser before somebody could say no.
+- **The admin sees who is not ready:** "Has version 1 of the app", and whose address is not confirmed.
+- **"Your devices" also shows remembered browsers** that are not signed in, with **Forget**. Otherwise nobody could take back the trust of a stolen laptop without choosing a new password.
+- **A new password in the app** keeps the device it was typed on. All others need a code.
 
-At step 4 a v1 app gets `UPDATE_APP` when signing in. Phones that are already signed in with v1 carry on until their session ends.
+**Switching it on:** [DEPLOY.md](DEPLOY.md#codes-at-sign-in) has the steps and what to do before. Not before everybody has 2.0.0.
 
 **What can go wrong**
 
-- **The email does not come:** say "Look in spam" and "Send again", show which address (partly hidden), and let the admin see whether it is confirmed. If the provider is down, the answer says so instead of waiting for nothing.
-- **Wrong address:** the admin or super admin corrects it. That cancels the ticket.
-- **Email floods:** a code is only sent after the right password, so strangers cannot trigger emails.
-- **Guessing:** five tries for each code, the limits by address and by account stay, and the ticket is tied to one person.
-- **Tricking people:** a fake page can ask for the code too. Codes by email do not stop that. The email says "We never ask for this code by phone or message".
+- **Tricking people:** a fake page can ask for the code too. Codes by email do not stop that. The email says where the password was typed, and that nobody asks for the code by phone or message.
+- **Honest limit:** with "Forgot password" by email *and* codes by email, **whoever controls the mailbox controls the account.** Everybody should protect their mailbox with two steps. For the super admin, a code from an authenticator app is stronger, see A3 in part 7.
 
-**Honest limit:** with "Forgot password" by email *and* sign-in codes by email, **whoever controls the mailbox controls the account.** Ask everyone to protect their mailbox with two steps. For you as super admin, a code from an authenticator app is stronger, see part 7.
+**Tests:** all of `security.test.js` once more with codes for everybody; a ticket of somebody else, used twice, too old; ten right codes at once make one session; trust ends in each case above; email down; version 1; both kinds of code at the same time; and the whole way in Chrome, also with a code from paper.
 
-**Files:** `routes/accounts.js`, new `services/signin.js`, `services/recovery.js`, `models/Code.js` or `SignInCode.js`, `models/Device.js`, `models/RecoveryCode.js`, `middlewares/access.js`, `answers.js`, `contract.js` (**one request can now have two good statuses**, today it knows only one), `controllers/accountPages.js` and `pages/account.js` for the website, `Frontend/src/domain/account.js` with its copy, `signInForms.tsx`, `ConfirmMe.tsx`.
-
-**Tests:** all of `security.test.js` with codes on; ticket of somebody else, used twice, too old; ten right codes at once make one session; trust ends in each case above; email down; v1 without the header; and the browser tests with Mailpit.
-
-**Done when** step 4 has run for two weeks and nobody was locked out.
+**Done when** step 3 has run for two weeks and nobody was locked out.
 
 ---
 
@@ -795,7 +784,8 @@ Things you did not ask for. In order of how much they help.
 - [x] F8 Error reports, with A4 (privacy page) and A5 (database size)
 
 **Phase 4: sign-in codes**
-- [ ] F9 built, recovery codes printed
+- [x] F9 built, and switched off
+- [ ] F9 Ten recovery codes printed by the super admin
 - [ ] `super`, then `admins`, then `everyone`
 
 **Phase 5: records**

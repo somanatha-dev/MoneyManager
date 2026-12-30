@@ -184,7 +184,7 @@ function Forgotten({ done, back }: { done: () => void; back: () => void }) {
   const submit = () =>
     run(async () => {
       if (!password) throw new Error('Enter the password you sign in with.')
-      await accounts.signIn(accounts.me.email, password)
+      await accounts.confirm(password)
       lock.turnOff()
       done()
     })

@@ -497,3 +497,24 @@
 .trouble small {
   color: var(--hero-muted);
 }
+
+/* Recovery codes, to be read from paper */
+.paper-codes {
+  display: grid;
+  list-style: decimal;
+  grid-template-columns: repeat(auto-fit, minmax(230px, 1fr));
+  gap: 2px 24px;
+  margin: 0;
+  padding: 16px 18px 16px 44px;
+  border-radius: 22px;
+  background: var(--raised);
+  font:
+    600 16px/2 ui-monospace,
+    Consolas,
+    monospace;
+  user-select: all;
+}
+.paper-codes li::marker {
+  color: var(--muted);
+  font-weight: 400;
+}

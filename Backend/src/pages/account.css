@@ -222,7 +222,7 @@ button {
   font-size: 14.5px;
 }
 .more a,
-.again {
+.more button {
   display: inline-flex;
   align-items: center;
   min-height: 44px;
@@ -233,8 +233,29 @@ button {
   font-weight: 600;
   text-decoration: none;
 }
-.again {
+.more button {
   background: none;
+}
+.tick {
+  display: flex;
+  gap: 12px;
+  align-items: flex-start;
+  color: var(--ink);
+  cursor: pointer;
+}
+.tick input {
+  flex: none;
+  width: 24px;
+  min-height: 24px;
+  margin: 0;
+  padding: 0;
+  accent-color: var(--action);
+}
+.tick small {
+  display: block;
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
 }
 .again:disabled {
   color: var(--muted);

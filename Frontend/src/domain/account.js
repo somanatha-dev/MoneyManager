@@ -262,9 +262,25 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
 
   // ---- Coming and going
 
+  const thisDevice = () => (device ? { device: device.about() } : {})
+  /**
+   * Signs in, or gives back what the next step needs when this device still has to prove itself with a code: a `ticket`,
+   * where the code went, and when the next one can be sent.
+   */
   async function signIn(email, password) {
-    const body = { email, password, ...(device ? { device: device.about() } : {}) }
+    const body = { email, password, ...thisDevice() }
     const { data } = await request('/auth/sessions', { method: 'POST', body })
+    if (data.step) return data
+    enter(data)
+  }
+  /** `code` came by email, or is one of the codes on paper. */
+  async function enterCode(ticket, code) {
+    const { data } = await request('/auth/sessions/code', { method: 'POST', body: { ticket, code, ...thisDevice() } })
+    enter(data)
+  }
+  const sendCodeAgain = async (ticket) =>
+    (await request('/auth/sessions/code/again', { method: 'POST', body: { ticket } })).data
+  function enter(data) {
     if (data.device) device?.keep(data.device)
     const old = token
     token = data.token
@@ -321,12 +337,22 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     set({ me: data.me })
     void sync(true)
   }
+  /** Proves that it is still the same person. Nothing else changes, and it never needs a code. */
+  const confirm = (password) => call('/auth/confirm', { method: 'POST', body: { password } })
+  /** After a code for a forgotten password. This device is a known one afterwards, so signing in needs no second code. */
+  async function resetPassword(proof, password) {
+    const body = { token: proof, password, ...thisDevice() }
+    const { data } = await request('/auth/recovery/complete', { method: 'POST', body })
+    if (data.device) device?.keep(data.device)
+  }
   /** This signs out every device, so this one signs in again with the new password. */
   const changePassword = (password, currentPassword) =>
     alone(async () => {
       const { email } = state.me
       await call('/me/password', { method: 'PUT', body: { password, currentPassword } })
-      await signIn(email, password)
+      if (!(await signIn(email, password))) return
+      leave()
+      throw problem('Your password is changed. Sign in with the new one.')
     })
 
   // ---- Changing the ledger
@@ -398,6 +424,10 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     /** Before the app goes to the background, where it may be closed at any time. */
     flush: () => void (writing && flush()),
     signIn,
+    enterCode,
+    sendCodeAgain,
+    confirm,
+    resetPassword,
     begin,
     signOut,
     startAgain,

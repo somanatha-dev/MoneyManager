@@ -26,6 +26,7 @@ import { PersonDetails } from '@/features/profile/PersonDetails'
 import { PersonPassword } from '@/features/profile/PersonPassword'
 import { PersonSheet } from '@/features/profile/PersonSheet'
 import { Privacy } from '@/features/profile/Privacy'
+import { RecoveryCodes } from '@/features/profile/RecoveryCodes'
 import { RemovePerson } from '@/features/profile/RemovePerson'
 import { SignOut } from '@/features/profile/SignOut'
 import { AllowanceDetail, CashDetail, DayList, DebtDetail, EntryList, PriorityDetail } from '@/features/reports/details'
@@ -77,6 +78,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   personPassword: (options) => <PersonPassword {...options} />,
   priority: (options) => <PriorityDetail {...options} />,
   privacy: () => <Privacy />,
+  recoveryCodes: () => <RecoveryCodes />,
   reminder: () => <Reminder />,
   removePerson: (options) => <RemovePerson {...options} />,
   report: ({ id }) => <ErrorReport id={id} />,
