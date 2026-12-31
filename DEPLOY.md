@@ -142,7 +142,7 @@ You need a free account at [expo.dev](https://expo.dev). For the stores you also
 
 1. **The app's permanent name** on Android is `in.falconaut.moneymanager`, in `Frontend-Mobile/app.json`. It can never change after the first release. An iPhone app still needs a `"bundleIdentifier"` inside `ios`.
 2. **The server's address** is in `Frontend-Mobile/src/lib/address.json`, without a `/` at the end, and nowhere else. It is part of the code and not a setting, so neither a new app nor a small fix can be without it.
-3. **Build a new app:** GitHub → **Actions → Phones → Run workflow → Build a new app**. It needs the [settings below](#settings-outside-the-code) once. About 20 minutes later the page at expo.dev has an `.apk` file for everyone. Expo keeps the key that signs the app. Always use this same project: Android refuses an app that is signed with another key. `.easignore` says which files Expo gets, and that is only `Frontend-Mobile` without settings or keys.
+3. **Build a new app:** GitHub → **Actions → Phones → Run workflow → Build a new app**. It needs the [settings below](#settings-outside-the-code) once. GitHub first builds the app itself, starts it on a pretend phone and uses it, which takes about half an hour. Only then it asks for your click and gives it to Expo. About 20 minutes later the page at expo.dev has an `.apk` file for everyone. Expo keeps the key that signs the app. Always use this same project: Android refuses an app that is signed with another key. `.easignore` says which files Expo gets, and that is only `Frontend-Mobile` without settings or keys.
 4. **Try it on a real phone:** install it over the old one, sign in, add an entry in flight mode and see it arrive afterwards, ask the assistant something, save a backup file, switch the nightly reminder on, sign out.
 5. **For Google Play** build with `--profile store` instead, which makes the kind of file that it wants. The build number goes up by itself.
 
@@ -153,7 +153,7 @@ A build in the cloud is one of 15 free ones a month. Most changes do not need on
 - A privacy policy at a public address. It should say that entries are kept in your database, that accounts are made by an admin, and that questions go to Groq only for people who have switched AI on.
 - How someone gets their account deleted: **Profile → Delete my account**, in the app and on the website. After 30 days everything is erased.
 - An account for the reviewer, because nobody can sign up in the app. Make a new member for it, never your own.
-- Android asks for no more than internet, whether there is a connection, vibration, notifications, and fingerprint or face for the app lock. What packages would like on top of that, such as looking at photos, is blocked in `app.json`. Backup of the app's data to Google is off, because it holds money records.
+- Android asks for no more than internet, whether there is a connection, vibration, notifications, fingerprint or face for the app lock, and since Android 14 whether a screenshot was taken. What packages would like on top of that, such as looking at photos, is blocked in `app.json`. Backup of the app's data to Google is off, because it holds money records.
 
 ### Small fixes
 

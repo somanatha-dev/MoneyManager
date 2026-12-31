@@ -29,9 +29,17 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # A new app first has to start on a pretend phone. That takes about half an hour, and saves a build at Expo.
+  start:
+    if: github.ref == 'refs/heads/main' && startsWith(inputs.what, 'Build')
+    uses: ./.github/workflows/start.yml
+
   phones:
-    # What is not in main was not checked.
-    if: github.ref == 'refs/heads/main'
+    needs: start
+    # What is not in main was not checked. For a fix, "start" is skipped.
+    if: >-
+      github.ref == 'refs/heads/main' && !cancelled() &&
+      (needs.start.result == 'success' || needs.start.result == 'skipped')
     environment: phones
     runs-on: ubuntu-24.04
     timeout-minutes: 30
