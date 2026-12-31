@@ -102,12 +102,18 @@ async function type(words, text) {
   shell('input', 'keyevent', 'KEYCODE_ENTER')
   await sleep(500)
 }
-/** The keys stay where they are, so looking once is enough. */
+/** After each key it looks at the dots. On a slow machine a tap gets lost now and then, and a person would see that too. */
 async function digits() {
-  await see('1')
-  await sleep(600)
-  const keys = look()
-  for (const digit of pin) await press(keys.find(seen(digit)) ?? (await see(digit)))
+  await see('0 of 6 digits')
+  for (const [i, digit] of [...pin].entries()) {
+    const before = seen(`${i} of 6 digits`)
+    const key = await see(digit)
+    for (let tries = 0; tries < 5; tries++) {
+      await press(key)
+      // The sixth one leads on by itself.
+      if (!look().some(before)) break
+    }
+  }
 }
 const begin = () => shell('am', 'start', '-W', '-n', name + '/.MainActivity')
 const end = () => shell('am', 'force-stop', name)
@@ -167,14 +173,14 @@ async function use(apk) {
     })
     await step('The app lock is switched on', async () => {
       goTo('profile')
-      await see('Profile')
+      await see('Quick settings')
       for (let i = 0; i < 8 && !look().some(seen('App lock')); i++) {
         shell('input', 'swipe', '500', '1500', '500', '900', '300')
         await sleep(600)
       }
       await open('App lock', '1')
       await digits()
-      await see(/again/i, 15).catch(() => {})
+      await see(/^Type it once more/)
       await digits()
       // In the list, where it stays. The message at the bottom is gone after a few seconds, and this phone is slow.
       await see('App lock, Password only')
