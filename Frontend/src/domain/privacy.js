@@ -20,7 +20,7 @@ export const privacy = [
   {
     icon: 'spark',
     title: 'What goes to AI',
-    text: 'Nothing, until you switch it on under “Assistant”. Then your questions, some of the words you type and your totals go to Groq, but never your list of entries. Your name, the names of people you borrowed from, and account and phone numbers are taken out first.',
+    text: 'Nothing, until you switch it on under “Assistant”. Then your questions, some of the words you type and your totals go to Groq, but never your list of entries. The same goes for the words of a report under “Export”. Your name, the names of people you borrowed from, and account and phone numbers are taken out first.',
   },
   {
     icon: 'alert',

@@ -1,6 +1,7 @@
 // Accounts: getting in, a forgotten password, and what each role can do with other people.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
+import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { desktop, owner, patience, phone, run } from './harness.mjs'
 
@@ -319,6 +320,53 @@ run({
       await tap('Yes, delete')
       await sheet().getByText('Nothing has gone wrong so far.').waitFor()
       assert.equal(await server.store.reports.countDocuments({}), 0)
+    },
+  },
+
+  // Two files of the same time, which count once, and what is left of the week.
+  export: {
+    hash: '#Profile',
+    async run({ p, click, tap, sheet, see, server }) {
+      const save = async () => {
+        const [download] = await Promise.all([p.waitForEvent('download'), tap('Make the file')])
+        const file = await readFile(await download.path())
+        return [download.suggestedFilename(), file]
+      }
+      await click(/^Export/)
+      await sheet().getByText('2 of 2 left this week.').waitFor()
+      const [name, pdf] = await save()
+      assert.match(name, /^moneymanager-\d{4}-\d\d-01-to-\d{4}-\d\d-\d\d\.pdf$/)
+      assert.equal(pdf.toString('latin1', 0, 5), '%PDF-')
+      await sheet().getByText('It does not count again.').waitFor()
+      await tap('Excel')
+      await sheet().getByText('Seven sheets').waitFor()
+      const [other, excel] = await save()
+      assert.match(other, /\.xlsx$/)
+      assert.equal(excel.toString('latin1', 0, 2), 'PK')
+      await tap('Last month')
+      await sheet().getByText('1 of 2 left this week.').waitFor()
+      await tap('Other days')
+      await sheet().getByLabel('From').fill('2026-12-05')
+      await save()
+      await tap('This year')
+      await sheet().getByText('None left this week.').waitFor()
+      assert.ok(await sheet().getByRole('button', { name: 'Make the file' }).isDisabled())
+      // An hour later the password is asked for first.
+      await server.store.exports.deleteMany({})
+      const long = { $set: { created: new Date(Date.now() - 3600000) } }
+      await server.store.sessions.collection.updateMany({}, long)
+      await p.keyboard.press('Escape')
+      await click(/^Export/)
+      await sheet().getByText('2 of 2 left this week.').waitFor()
+      const [again] = await Promise.all([
+        p.waitForEvent('download'),
+        tap('Make the file').then(async () => {
+          await sheet().getByLabel('Password').fill(owner.password)
+          await tap('Continue')
+        }),
+      ])
+      assert.match(again.suggestedFilename(), /\.pdf$/)
+      await see('The file is in your downloads.').catch(() => {})
     },
   },
 

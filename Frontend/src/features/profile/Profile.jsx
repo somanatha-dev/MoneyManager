@@ -171,6 +171,7 @@ function Setup() {
         />
       </Setting>
       <Setting icon="sliders" name="Home page" text="Choose what it shows" onClick={() => open('custom')} />
+      <Setting icon="bars" name="Export" text="A report as PDF or Excel" onClick={() => open('export')} />
       <Setting icon="download" name="Backup" text="Save, restore or start again" onClick={() => open('backup')} />
     </section>
   )

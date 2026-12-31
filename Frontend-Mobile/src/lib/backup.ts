@@ -1,6 +1,7 @@
 import * as DocumentPicker from 'expo-document-picker'
 import { File, Paths } from 'expo-file-system'
 import * as Sharing from 'expo-sharing'
+import { bytesOf, type ExportFile } from '@/domain/exports.js'
 import { isLedger, migrateLedger } from '@/domain/storage.js'
 import type { LedgerData } from '@/types'
 
@@ -41,6 +42,20 @@ export async function shareBackup(ledger: LedgerData, today: string) {
     UTI: 'public.json',
     dialogTitle: 'Save your backup',
   })
+}
+
+/** Apple has names of its own for kinds of files. */
+const appleTypes: Record<string, string> = {
+  pdf: 'com.adobe.pdf',
+  xlsx: 'org.openxmlformats.spreadsheetml.sheet',
+}
+/** The same for a report that the server has made. Its name begins like that of a backup, so it is cleared away as well. */
+export async function shareFile({ name, type, file: content }: ExportFile, dialogTitle: string) {
+  clearBackups()
+  const file = new File(Paths.cache, started + name.replace(/^moneymanager-|[^\w.-]/g, ''))
+  file.create({ overwrite: true })
+  await file.write(bytesOf(content))
+  await Sharing.shareAsync(file.uri, { mimeType: type, UTI: appleTypes[name.split('.').at(-1)!], dialogTitle })
 }
 
 /** The server takes no more than this. A backup of many years is far smaller. */

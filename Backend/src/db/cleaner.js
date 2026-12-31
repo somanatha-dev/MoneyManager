@@ -46,6 +46,7 @@ async function eraseAccount(s, id) {
   await s.operations.deleteMany({ owner: id })
   await s.codes.deleteOne({ _id: id })
   await s.signincodes.deleteOne({ _id: id })
+  await s.exports.deleteOne({ _id: id })
   await s.users.deleteOne({ _id: id })
 }
 async function eraseAccounts(s) {

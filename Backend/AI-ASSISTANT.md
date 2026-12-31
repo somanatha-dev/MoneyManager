@@ -6,7 +6,7 @@ How the assistant works, what it may do, what leaves the server, and how to swit
 
 - **Two kinds of answer.** Everyday questions, such as "How much did I spend on food?", are answered by fixed rules, at once and without AI. Open questions, such as "How can I spend less on eating out?", are answered by AI. Without AI the chat says that it cannot answer them.
 - **The server does the maths, never the AI.** AI gets a list of figures the server worked out from the person's own entries. It says which figure belongs in a sentence, or which two to add, subtract, multiply or divide. The server does the sum, fills in the amount and shows how it came about.
-- **AI does six jobs**, only for people who switched it on: answering open questions, finding insights in a report, adding a few sentences to an answer, choosing a category, choosing an icon, and reading a sentence that the rules could not.
+- **AI does seven jobs**, only for people who switched it on: answering open questions, finding insights in a report, writing the words of [a report as a file](README.md#reports-as-files), adding a few sentences to an answer, choosing a category, choosing an icon, and reading a sentence that the rules could not.
 - **It says when AI was used, and only then.** "Answered with AI", "Explained with AI", "Suggested by AI" and "Icon picked by AI" are shown for nothing else. The chat shows "AI on", "AI off" or "Without AI" beside its title.
 - **It works by itself too.** Insights appear on Home and in Reports, and a new category gets its icon, without a tap. Each person can switch that off.
 - **It remembers today's talk.** The last five questions and answers of the day go along with every new question. Each day starts empty.
@@ -91,6 +91,7 @@ A setting can lower a limit. A number above Groq's is ignored. Groq can change i
 | --- | --- | --- |
 | Answer an open question | 120B | The question, the summary described below, and today's last five questions with their answers |
 | Find insights | 120B | The summary of that period |
+| Write the words of an exported report | 120B | The summary of that period, and for up to a year what was spent and kept in each month |
 | Explain an answer | 120B | The question and a handful of totals in whole rupees, each with its name, such as a category. A total named after a lender is left out |
 | Suggest a category and an icon | 20B | The words that were typed and the names of the categories |
 | Read a sentence with entries or bills | 20B | The sentence, and for entries the names of the categories |

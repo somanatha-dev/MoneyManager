@@ -9,6 +9,7 @@ module.exports = {
   recoverycodes: require('./RecoveryCode'),
   audit: require('./AuditEvent'),
   reports: require('./Report'),
+  exports: require('./Export'),
   locks: require('./Lock'),
   ledgers: require('./Ledger'),
   entries: require('./Entry'),

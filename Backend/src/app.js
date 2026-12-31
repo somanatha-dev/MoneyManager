@@ -82,6 +82,7 @@ function createApp(s, config) {
   api.use((req, res, next) => (req.path === '/imports/validate' ? next() : small(req, res, next)))
   require('./routes/accounts')(api, s, config, p)
   require('./controllers/ledger')(api, s, p)
+  require('./controllers/exports')(api, s, config, p)
   require('./controllers/assistant')(api, s, config)
   api.use(() => fail(404, 'NOT_FOUND', 'Unknown API route.'))
   // After a move, whoever opens a page at the old address is led to the new one. That may never happen to `/api/v1`:
