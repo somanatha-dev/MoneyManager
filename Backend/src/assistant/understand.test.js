@@ -245,6 +245,29 @@ test('every kind of answer agrees with the entries behind it', () => {
   assert.equal(chat(db)('how much cash do i have').answer.metrics[0].value, cash)
 })
 
+test('what rose or fell the most is named with its direction', () => {
+  const why = 'Why did I spend more this month?'
+  /** Adds to one purchase of a category, `amount` in rupees. */
+  const more = (db, month, name, amount) => {
+    const { id } = db.cats.find((cat) => cat.name === name)
+    db.rows.find((row) => row.cat === id && row.date.startsWith(month)).amount += amount * 100
+    return db
+  }
+  assert.match(chat(ledger())(why).text, /₹1,200 more.* Fruit rose the most, by ₹1,600\./)
+  // Vegetables fell by more than fruit rose, and still more was spent in all.
+  const mixed = more(more(ledger(), '2026-11', 'Vegetables', 1000), '2026-12', 'Transport', 600)
+  const reply = chat(mixed)(why)
+  assert.match(reply.text, /₹800 more.* Fruit rose the most, by ₹1,600\./)
+  assert.doesNotMatch(reply.text, /changed the most/)
+  const largest = reply.answer.groups.list.reduce((a, b) => (Math.abs(b.diff) > Math.abs(a.diff) ? b : a))
+  assert.deepEqual([largest.name, largest.diff], ['Vegetables', -180000])
+  // Less in all, although fruit rose.
+  const less = more(ledger(), '2026-11', 'Vegetables', 3000)
+  assert.match(chat(less)(why).text, /₹1,800 less.* Vegetables fell the most, by ₹3,800\./)
+  // The review of a month looks at both directions.
+  assert.match(chat(mixed)('How was my month?').text, /Vegetables changed the most, by −₹1,800\./)
+})
+
 test('wrong assumptions, one-off purchases and missing history are named', () => {
   const db = ledger()
   assert.match(chat(db)('Why did I spend less this month?').text, /^It is higher, not lower/)

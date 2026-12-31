@@ -267,7 +267,8 @@ function compare({ db, today, scope: asked, question }) {
   const reason = one
     ? say` One purchase explains most of it: ${nameOf(db, one)}, ${rupees(one.amount)} on ${p.label(one.date)}. Without it you would have spent ${rupees(Math.abs(gap - one.amount))} ${gap - one.amount > 0 ? 'more' : 'less'}.`
     : main
-      ? say` ${main.name} changed the most, by ${signed(main.diff)}.`
+      ? // Something else may have changed even more the other way, so this says which way it went.
+        say` ${main.name} ${main.diff > 0 ? 'rose' : 'fell'} the most, by ${rupees(Math.abs(main.diff))}.`
       : ''
   return {
     text: say`${lead}${single && now.length !== then.length ? ` It was ${count(now.length, 'purchase')} against ${then.length}.` : ''}${reason}`,
