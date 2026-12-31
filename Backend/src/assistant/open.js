@@ -191,32 +191,11 @@ function insightsFrom({ calculations, items }, facts) {
     }))
 }
 
-const highest =
-  /\b(?:most|highest|largest|biggest|greatest|costliest|dearest|priciest|top|main|peak\w*|maximum|record)\b/i
-const lowest = /(?<!\bat )\bleast\b|\b(?:lowest|smallest|cheapest|minimum)\b/i
-/**
- * Whether "the most" and "the cheapest" are true. Our own code has worked out which figure is the first or the last of its
- * kind, as `rank`. The AI compares many figures at once, and has called the second most expensive month the first one.
- */
-function ranksHold(parts, ids, known) {
-  const text = parts.filter((part) => typeof part === 'string').join(' ')
-  const [high, low] = [highest.test(text), lowest.test(text)]
-  if (!high && !low) return true
-  const ranked = ids
-    .map((id) => known.get(id))
-    .flatMap((fact) => fact.terms ?? [fact])
-    .filter((fact) => fact.kind)
-  return (
-    ranked.length > 0 && ranked.every(({ rank }) => (high && rank === 'first') || (low && rank === 'last'))
-  )
-}
-
 /** What a report may say, or nothing when no sentence of the opening could be checked. */
 function reportFrom({ calculations, opening, findings, ideas }, facts) {
   const known = calculate(calculations, facts)
   const read = (list, most) =>
     readSentences(list, known)
-      .filter(({ parts, ids }) => ranksHold(parts, ids, known))
       .slice(0, most)
       .map(({ parts, ids, possible }) => ({ parts, ids, possible }))
   // On paper nobody can ask what a guess means, so only ideas may be one.

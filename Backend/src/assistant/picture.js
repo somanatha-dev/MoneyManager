@@ -4,6 +4,7 @@ const p = require('./parts')
 const { redact } = require('./redact')
 const { readAmounts } = require('../../../Frontend/src/domain/language.js')
 const { lately, rhythm, share } = require('./habits')
+const { placeOf, placeOfChange } = require('./ranks')
 const { oneOff } = require('../../../Frontend/src/domain/observe.js')
 const { allowance } = require('../../../Frontend/src/domain/allowance.js')
 const { openLoans, spentByCategory } = require('../../../Frontend/src/domain/insights.js')
@@ -61,9 +62,14 @@ function picture({ db, today, scope = {}, question = '', names = [], report }) {
     if (shown.length) lines.push(`${about}: ${shown.join('; ')}`)
   }
   const moved = (gap) => ({ direction: p.moved(gap) })
-  const gapLine = (id, gap) =>
+  const gapLine = (id, gap, own) =>
     gap
-      ? [[id, gap > 0 ? 'more than before' : 'less than before', { amount: Math.abs(gap) }, moved(gap)]]
+      ? [
+          [
+            ...[id, gap > 0 ? 'more than before' : 'less than before', { amount: Math.abs(gap) }],
+            { ...moved(gap), ...own },
+          ],
+        ]
       : []
   const expense = { types: ['expense'] }
 
@@ -105,19 +111,35 @@ function picture({ db, today, scope = {}, question = '', names = [], report }) {
     const amount = total(paid.filter((row) => row.level === level))
     return [name, amount, { ...period, ...expense, level }]
   })
+  // The places are for checking sentences, and are not sent.
+  const levelTotals = levels.map(([, amount]) => amount)
   for (const [name, amount, filter] of levels)
-    if (amount)
+    if (amount) {
+      const own = { ...placeOf('level', amount, levelTotals), whole: now.spent }
       line(`Marked ${name.toLowerCase()}`, [
-        ['level' + name, 'now', { amount }, { filter }],
-        ['level' + name + 'Share', 'of all spending', { percent: share(amount, now.spent) }],
+        ['level' + name, 'now', { amount }, { filter, ...own }],
+        ['level' + name + 'Share', 'of all spending', { percent: share(amount, now.spent) }, own],
       ])
+    }
   line(
     'Paid bills',
-    [['bills', 'now', { amount: now.bills || null }, { filter: { ...period, ...expense, fixed: true } }]],
+    [
+      [
+        'bills',
+        'now',
+        { amount: now.bills || null },
+        { filter: { ...period, ...expense, fixed: true }, whole: now.spent },
+      ],
+    ],
     { subject: 'bills' }
   )
   line('Everyday spending without bills', [
-    ['everyday', 'now', { amount: now.everyday }, { filter: { ...period, ...expense, fixed: false } }],
+    [
+      'everyday',
+      'now',
+      { amount: now.everyday },
+      { filter: { ...period, ...expense, fixed: false }, whole: now.spent },
+    ],
   ])
   if (now.invested)
     line('Moved to investments, not spending', [
@@ -130,22 +152,42 @@ function picture({ db, today, scope = {}, question = '', names = [], report }) {
   const wanted = (cat) =>
     scope.cats?.includes(cat.id) || question.toLowerCase().includes(cat.name.toLowerCase())
   const then = before ? expenses(before.rows) : []
+  const of = (rows, id) => rows.filter((row) => row.cat === id)
+  /** Of every category, also of those that are not among the largest. */
+  const all = db.cats.map(({ id }) => {
+    const [mine, old] = [of(paid, id), total(of(then, id))]
+    const everyday = total(mine.filter((row) => !row.fixed))
+    return { id, amount: total(mine), everyday, count: mine.length, old, gap: total(mine) - old }
+  })
+  const allOf = (name) => all.map((cat) => cat[name])
+  const spentGap = before ? now.spent - before.spent : 0
   ;[...groups.filter(wanted), ...groups.filter((cat) => !wanted(cat))]
     .slice(0, report ? most.inReport : most.categories)
     .forEach((cat, i) => {
-      const own = paid.filter((row) => row.cat === cat.id)
-      const old = total(then.filter((row) => row.cat === cat.id))
+      const own = of(paid, cat.id)
+      const old = total(of(then, cat.id))
+      const gap = cat.amount - old
+      const { everyday } = all.find(({ id }) => id === cat.id) ?? {}
+      const place = {
+        ...placeOf('category', cat.amount, allOf('amount')),
+        ...{ freePlace: placeOf('', everyday, allOf('everyday')).place, whole: now.spent },
+      }
       const id = 'c' + (i + 1)
       const cats = { ...expense, cats: [cat.id] }
       line(
         cat.name,
         [
-          [id, 'now', { amount: cat.amount }, { when: 'now', filter: { ...period, ...cats } }],
-          [id + 'Share', 'of all spending', { percent: share(cat.amount, now.spent) }],
+          [id, 'now', { amount: cat.amount }, { when: 'now', filter: { ...period, ...cats }, ...place }],
+          [id + 'Share', 'of all spending', { percent: share(cat.amount, now.spent) }, place],
           ...(aboutIncome
             ? [[id + 'Income', 'of the income', { percent: share(cat.amount, now.earned) }]]
             : []),
-          [id + 'Count', own.length === 1 ? 'entry' : 'entries', { count: own.length }],
+          [
+            id + 'Count',
+            own.length === 1 ? 'entry' : 'entries',
+            { count: own.length },
+            { ...placeOf('count', own.length, allOf('count')), whole: paid.length },
+          ],
           ...(own.length > 2
             ? [[id + 'Each', 'for one entry on average', { amount: round(cat.amount / own.length) }]]
             : []),
@@ -155,9 +197,16 @@ function picture({ db, today, scope = {}, question = '', names = [], report }) {
                   id + 'Before',
                   'before',
                   { amount: old },
-                  { when: 'before', filter: { ...earlier, ...cats } },
+                  {
+                    ...{ when: 'before', filter: { ...earlier, ...cats } },
+                    ...placeOf('before', old, allOf('old')),
+                  },
                 ],
-                ...gapLine(id + 'Change', cat.amount - old),
+                ...gapLine(id + 'Change', gap, {
+                  ...placeOfChange(gap, allOf('gap')),
+                  // One that goes the other way is no part of the whole change.
+                  ...(gap > 0 === spentGap > 0 ? { whole: Math.abs(spentGap) } : {}),
+                }),
               ]
             : []),
         ],
@@ -167,23 +216,34 @@ function picture({ db, today, scope = {}, question = '', names = [], report }) {
   const [largest] = [...paid].sort((a, b) => b.amount - a.amount)
   if (largest)
     line('Largest single purchase', [
-      ['largest', 'now', { amount: largest.amount }, { filter: { ids: [largest.id] } }],
+      [
+        ...['largest', 'now', { amount: largest.amount }],
+        { filter: { ids: [largest.id] }, kind: 'purchase', place: 1, whole: now.spent },
+      ],
     ])
   const single = before && oneOff(paid, then, now.spent - before.spent)
   if (single)
     line('One purchase that is not usual', [
-      ['single', 'now', { amount: single.amount }, { filter: { ids: [single.id] } }],
+      [
+        ...['single', 'now', { amount: single.amount }],
+        {
+          filter: { ids: [single.id] },
+          ...placeOf('purchase', single.amount, [largest.amount]),
+          whole: spentGap,
+        },
+      ],
     ])
 
   const days = !report && rhythm(db, lately(today))
   if (days) {
+    const place = (own) => placeOf('week', own, [days.week, days.weekend])
     line('A usual day without bills', [
       ['day', 'on average', { amount: days.each }],
-      ['dayWeek', 'Monday to Friday', { amount: days.week }],
-      ['dayWeekend', 'on a weekend day', { amount: days.weekend }],
+      ['dayWeek', 'Monday to Friday', { amount: days.week }, place(days.week)],
+      ['dayWeekend', 'on a weekend day', { amount: days.weekend }, place(days.weekend)],
     ])
     line(`${days.top.name}, the day of the week that costs the most`, [
-      ['dayTop', 'on average', { amount: days.top.each }],
+      ['dayTop', 'on average', { amount: days.top.each }, { kind: 'day', place: 1 }],
     ])
   }
   // Whole months that are over, to know what is normal.

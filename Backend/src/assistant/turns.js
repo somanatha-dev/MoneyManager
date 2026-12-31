@@ -7,6 +7,7 @@ const { understand } = require('./understand')
 const { answerTo } = require('./answer')
 const { escaped, redact } = require('./redact')
 const { createMemory } = require('./memory')
+const { withPlaces } = require('./ranks')
 const tasks = require('./tasks')
 const { picture } = require('./picture')
 const { chatTask, insightTask, openAnswer, insightsFrom } = require('./open')
@@ -289,7 +290,7 @@ function createTurns(s, ai) {
       const next = tidy(found)
       const names = namesIn(req, db)
       // A total can carry the name of a category, and a category can be named after a person.
-      const sent = facts.filter(({ name }) => redact(name, names) === name)
+      const sent = withPlaces(facts).filter(({ name }) => redact(name, names) === name)
       if (sent.length > 1 && settings.cloud) {
         const { ready, reason } = await ai.ready()
         answer.explain = ready ? 'wait' : 'none'
@@ -358,18 +359,20 @@ function createTurns(s, ai) {
   /** Adds sentences to an answer that is already there. If anything goes wrong, the answer stays as it is. */
   async function explain(req, id) {
     if (!isId(id)) gone()
-    const turn = await s.turns.findOne({ _id: id, ...own(req) }).lean()
+    const find = () => s.turns.findOne({ _id: id, ...own(req) }).lean()
+    let turn = await find()
+    const held = waiting.get(id)
+    // Another tab may have finished between these two lines. What it saved is there by now.
+    if (turn && !held) turn = await find()
     if (!turn) gone()
     const none = (notice) => ({ explain: 'none', ...(notice ? { notice } : {}) })
     if (turn.answer?.explain === 'done') return { explain: 'done', points: turn.answer.points }
-    const held = waiting.get(id)
     if (!held || held.owner !== String(req.me._id) || held.until < Date.now()) return none()
     if (!settingsOf(req.me).cloud) return none('off')
     if (held.revision !== req.ledger.revision) return none('changed')
     const signal = stopped(req)
     held.asked ??= explained(req, held, signal)
     const result = await held.asked
-    waiting.delete(id)
     const set = {
       'answer.explain': result.explain,
       ...(result.points ? { 'answer.points': result.points } : {}),
@@ -378,6 +381,8 @@ function createTurns(s, ai) {
     // Written only if the answer is still there. A deleted chat stays deleted.
     if (turn.answer)
       await s.turns.updateOne({ _id: id, state: 'done', 'answer.explain': 'wait' }, { $set: set })
+    // Only now, so that whoever asks meanwhile finds it here or there.
+    waiting.delete(id)
     return result
   }
   async function explained(req, { question, facts }, signal) {
