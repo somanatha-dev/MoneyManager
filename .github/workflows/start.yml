@@ -70,7 +70,8 @@ jobs:
           tools="$ANDROID_HOME/cmdline-tools/latest/bin"
           export ANDROID_AVD_HOME="$HOME/.android/avd"
           mkdir -p "$ANDROID_AVD_HOME"
-          image="system-images;android-$API;google_apis;x86_64"
+          # The plain Android, without the programs of Google. They would only make a slow machine slower.
+          image="system-images;android-$API;default;x86_64"
           "$tools/sdkmanager" --install emulator platform-tools "$image" > sdk.log 2>&1 || { echo "::error title=The phone::$(tail -5 sdk.log | tr '\n' ' ')"; exit 1; }
           echo no | "$tools/avdmanager" create avd --name phone --package "$image" --device pixel_6
           echo "$ANDROID_HOME/platform-tools" >> "$GITHUB_PATH"
@@ -79,6 +80,8 @@ jobs:
           timeout 240 "$ANDROID_HOME/platform-tools/adb" wait-for-device shell \
             'while [ "$(getprop sys.boot_completed)" != 1 ]; do sleep 2; done; input keyevent 82' \
             || { echo "::error title=The phone::It does not start. $(tail -5 emulator.log | tr '\n' ' ')"; exit 1; }
+          # It still has a lot to do right after switching on.
+          sleep 25
         env: { API: 35 }
       - name: Use the app
         run: node ops/start.js app-release.apk

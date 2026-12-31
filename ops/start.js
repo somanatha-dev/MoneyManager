@@ -124,6 +124,12 @@ async function use(apk) {
     quietly(() => shell('settings', 'put', 'secure', 'autofill_service', 'null'))
     // The screen would go dark while something takes long.
     quietly(() => shell('svc power stayon true; settings put system screen_off_timeout 1800000'))
+    // "Pixel Launcher isn't responding" would lie over our app. Why ours was closed is read from the log.
+    quietly(() =>
+      shell(
+        'settings put global hide_error_dialogs 1; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'
+      )
+    )
     quietly(() => adb('uninstall', name))
     adb('install', '-r', apk)
     adb('logcat', '-b', 'all', '-c')
