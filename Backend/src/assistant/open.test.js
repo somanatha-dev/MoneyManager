@@ -4,7 +4,8 @@ const assert = require('node:assert/strict')
 const { picture } = require('./picture')
 const { understand } = require('./understand')
 const { chatTask, insightTask, openAnswer, insightsFrom } = require('./open')
-const { nameTask } = require('./tasks')
+const { nameTask, pointsFrom } = require('./tasks')
+const { withPlaces } = require('./ranks')
 const { shapeOf, tokensIn } = require('../ai/groq')
 const { free } = require('../ai/settings')
 const { sum } = require('../../../Frontend/src/domain/model.js')
@@ -159,19 +160,149 @@ test('what cannot be checked is left out', () => {
     assert.equal(say(bad), null, bad)
 })
 
+// Rent 8,000 as before, dining 4,800 (500 less), transport 4,200 (900 more), vegetables 2,400 (800 less), and fruit
+// 1,600, which is new. Together that is 21,000, and 1,200 more than before.
+test('only the largest is called the largest', () => {
+  for (const right of [
+    'Rent is your largest cost at {c1}.',
+    'Your biggest expense was rent, {c1Share} of your spending.',
+    'Rent at {c1} is the largest cost, while transport rose by {c3Change}.',
+    'After rent, dining cost the most: {c2}.',
+    'Dining is your largest everyday cost at {c2}.',
+    'Apart from your regular bills, dining was the most expensive part, {c2}.',
+    'Dining was the second largest category with {c2}.',
+    'Dining is one of your largest costs at {c2}.',
+    'Your largest costs were rent with {c1} and dining with {c2}.',
+    'Fruit rose the most, by {c5Change}.',
+    'Fruit rose the most, to {c5}.',
+    'The largest increase was fruit, {c5Change} more than before.',
+    'Vegetables fell the most, by {c4Change}.',
+    'Fruit is your smallest category at {c5}.',
+    'You buy dining most often, {c2Count} times.',
+    'Most of your spending was necessary, {levelNecessaryShare}.',
+    'Most of your spending went to rent and dining, {c1} and {c2}.',
+    'Most of your income was kept, {kept}.',
+    'Your largest single purchase was {largest}.',
+    'Friday is your most expensive day at {dayTop} on average.',
+    'You spend the most from Monday to Friday, {dayWeek} a day.',
+  ])
+    assert.ok(say(right), right)
+  for (const wrong of [
+    'Dining is your largest cost at {c2}.',
+    'Dining, your biggest expense, took {c2}, while rent was {c1}.',
+    'Dining is the largest cost, above rent at {c1}.',
+    'After dining, transport cost the most: {c3}.',
+    'Transport is your largest everyday cost at {c3}.',
+    'Rent was the second largest category with {c1}.',
+    'Transport was the second largest category with {c3}.',
+    'Fruit is one of your largest costs at {c5}.',
+    'Your largest costs were rent with {c1} and fruit with {c5}.',
+    'Transport grew the most, by {c3Change}.',
+    'Rent rose the most, to {c1}.',
+    'Vegetables changed the most, by {c4Change}.',
+    'Dining fell the most, by {c2Change}.',
+    'Vegetables are your smallest category at {c4}.',
+    'You pay rent most often, {c1Count} time.',
+    'Most of your spending was moderate, {levelModerateShare}.',
+    'Most of your spending went to rent, {c1}, which is {c1Share}.',
+    'Most of your income went to rent, {c1}.',
+    'You spend the most on weekends, {dayWeekend} a day.',
+    'Dining is your largest expense.',
+    'Your biggest cost is dining.',
+    'Most of your money goes to dining.',
+  ])
+    assert.equal(say(wrong), null, wrong)
+  for (const harmless of [
+    'You could keep at least {freeDay} a day.',
+    'At most {c2} went to dining.',
+    'The easiest way is to cook at home on most days.',
+    'The best way to save the most you can is to plan ahead.',
+    'Cutting back where you spend the most could help.',
+    'If dining is your largest cost, cooking at home could help.',
+    'Dining took {c2}, and the most useful step could be one meal at home.',
+  ])
+    assert.ok(say(harmless.replace('{freeDay}', '{c3Each}')), harmless)
+})
+
+test('a sentence goes together with the one that it leans on', () => {
+  const answer = (...texts) => {
+    const sentences = texts.map((text) => ({ text, certain: true }))
+    const made = openAnswer({ calculations: [], sentences, follow: [] }, facts)
+    return made && plain(made.text)
+  }
+  const [wrong, leaning] = ['Dining is your largest cost at {c2}.', 'It fell by {c2Change}.']
+  assert.equal(answer(wrong, leaning), null)
+  assert.equal(
+    answer(wrong, leaning, 'Rent took {c1}.', 'It did not change.'),
+    'Rent took ₹8,000. It did not change.'
+  )
+  assert.equal(answer(wrong, 'This month you spent {spent}.'), 'This month you spent ₹21,000.')
+})
+
+test('an explanation knows what changed the most', () => {
+  const points = (list, text) =>
+    pointsFrom({ sentences: [{ text, certain: true }] }, withPlaces(list)).map((point) => plain(point.text))
+  const change = (id, name, gap) => ({
+    ...{ id, name, amount: Math.abs(gap) },
+    direction: gap > 0 ? 'up' : 'down',
+  })
+  const spending = [
+    change('total', 'All spending', 120000),
+    change('part1', 'Fruit', 160000),
+    change('part2', 'Transport', 90000),
+    change('part3', 'Vegetables', -80000),
+    { id: 'single', name: 'A larger purchase', amount: 70000 },
+  ]
+  const savings = [
+    change('kept', 'Money kept', -100000),
+    change('income', 'Money earned', -20000),
+    change('everyday', 'Everyday spending', 90000),
+    change('bills', 'Bills', 10000),
+  ]
+  const before = [
+    { id: 'limit', name: 'The limit', amount: 100000 },
+    { id: 'bills', name: 'Bills scheduled', amount: 60000 },
+    { id: 'goals', name: 'Parts for savings goals', amount: 10000 },
+  ]
+  for (const [list, right] of [
+    [spending, 'Fruit rose the most, by {part1}.'],
+    [spending, 'Most of the change came from fruit, {part1} more.'],
+    [spending, 'Most of the rise was a larger purchase of {single}.'],
+    [spending, 'Vegetables fell the most, by {part3}.'],
+    [savings, 'Everyday spending rose the most, by {everyday}.'],
+    [savings, 'Most of the difference is everyday spending, {everyday} more.'],
+    [before, 'Bills take the largest part of it, {bills}.'],
+    [before, 'Most of the limit is needed for bills, {bills}.'],
+  ])
+    assert.equal(points(list, right).length, 1, right)
+  for (const [list, wrong] of [
+    [spending, 'Transport rose the most, by {part2}.'],
+    [spending, 'The main reason is transport, {part2} more.'],
+    [spending, 'Most of the change came from vegetables, {part3} less.'],
+    [savings, 'Bills rose the most, by {bills}.'],
+    [savings, 'Most of the difference is income, {income} less.'],
+    [before, 'Goals take the largest part of it, {goals}.'],
+  ])
+    assert.equal(points(list, wrong).length, 0, wrong)
+  // The largest carries a name and stays here. The second one does not take its place.
+  const without = withPlaces(spending).filter(({ id }) => id !== 'part1')
+  const text = 'Transport rose the most, by {part2}.'
+  assert.equal(pointsFrom({ sentences: [{ text, certain: true }] }, without).length, 0)
+})
+
 test('a guess is shown as one, and insights always have a figure', () => {
   const answer = openAnswer(
     {
       calculations: [],
       sentences: [
-        { text: 'Transport grew the most, by {c3Change}.', certain: true },
+        { text: 'Fruit grew the most, by {c5Change}.', certain: true },
         { text: 'A trip could be the reason.', certain: false },
       ],
       follow: ['Which trips?', 'javascript: https://x.test'],
     },
     facts
   )
-  assert.equal(plain(answer.text), 'Transport grew the most, by ₹900.')
+  assert.equal(plain(answer.text), 'Fruit grew the most, by ₹1,600.')
   assert.deepEqual(answer.points, [{ text: ['A trip could be the reason.'], possible: true }])
   assert.deepEqual(answer.follow, ['Which trips?'])
   const items = insightsFrom(

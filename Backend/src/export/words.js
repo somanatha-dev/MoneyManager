@@ -5,6 +5,7 @@ const { label, lastDay } = require('../../../Frontend/src/domain/model.js')
 const { share } = require('../assistant/habits')
 const { reportFrom, reportTask } = require('../assistant/open')
 const { picture } = require('../assistant/picture')
+const { placeOf } = require('../assistant/ranks')
 const { settingsOf } = require('../assistant/settings')
 const { version } = require('../assistant/tasks')
 
@@ -62,62 +63,34 @@ function byRules({ key, before, months, categories, priorities, count }) {
   return { by: 'rules', opening, findings: findings.slice(0, 7), ideas: [] }
 }
 
-/**
- * Marks what is the first or the last of its kind, and says it in words. The AI gets these words, and nothing else may be
- * called "the most" or "the cheapest". `kind` keeps months from being compared with categories.
- */
-function rank(facts, { months, categories, priorities, span }) {
-  const lines = []
-  const mark = (kind, ids, best, say, place = 'first') => {
-    for (const id of ids) Object.assign(facts.find((fact) => fact.id === id) ?? {}, { kind })
-    for (const id of [best, best + 'Share'])
-      Object.assign(facts.find((fact) => fact.id === id) ?? {}, { kind, rank: place })
-    if (facts.some((fact) => fact.id === best)) lines.push(`${say}: ${best}`)
+/** How the first and the last of each kind are called for the AI, so that it does not have to compare by itself. */
+const called = {
+  month: { first: 'The most expensive month', last: 'The cheapest whole month' },
+  category: { first: 'The largest category' },
+  change: { first: 'The largest change against before', side: 'The largest change the other way' },
+  count: { first: 'Bought most often' },
+  level: { first: 'The largest part, by how necessary it was' },
+  purchase: { first: 'The largest single purchase' },
+}
+const ranksOf = (facts) =>
+  facts
+    .map((fact) => ({ ...fact, say: called[fact.kind]?.[fact.place === 1 ? 'first' : fact.edge] }))
+    .filter(({ id, say }) => say && !id.endsWith('Share'))
+    .map(({ id, name, say }) => `${say}: ${id}, ${name.replace(/,[^,]*$/, '')}`)
+/** Which place a month has. Only a whole one can be the cheapest, because one that has only begun always is. */
+function placeMonths(months, { from, to }) {
+  if (months.length < 3) return () => ({})
+  const whole = months.filter(({ month }) => month + '-01' >= from && lastDay(month) <= to)
+  const spentIn = (list) => list.map(({ spent }) => spent)
+  return (month) => {
+    const { edge: _, ...place } = placeOf('month', month.spent, spentIn(months))
+    const cheapest = whole.includes(month) && placeOf('month', month.spent, spentIn(whole)).edge
+    return { ...place, ...(cheapest ? { edge: 'last' } : {}) }
   }
-  const ids = (test) => facts.map(({ id }) => id).filter((id) => test.test(id))
-  const spent = months.map((month, i) => ({ ...month, id: 'm' + (i + 1) }))
-  if (facts.some(({ id }) => id === 'm3')) {
-    const dear = top(spent, 'spent')
-    mark('month', ids(/^m\d+$/), dear.id, `The most expensive month, ${label(dear.month, { month: 'long' })}`)
-    // A month that has only begun is always cheap, and that says nothing.
-    const whole = spent.filter(({ month }) => month + '-01' >= span.from && lastDay(month) <= span.to)
-    const cheap = whole.length > 1 && whole.reduce((a, b) => (b.spent < a.spent ? b : a))
-    if (cheap && cheap.id !== dear.id)
-      mark(
-        'month',
-        [],
-        cheap.id,
-        `The cheapest whole month, ${label(cheap.month, { month: 'long' })}`,
-        'last'
-      )
-  }
-  const idOf = (name, more = '') =>
-    facts.find((fact) => /^c\d+$/.test(fact.id) && fact.name === name + ', now')?.id + more
-  const [first] = categories
-  if (first?.amount)
-    mark('category', ids(/^c\d+(?:Share)?$/), idOf(first.name), `The largest category, ${first.name}`)
-  for (const [list, words] of [
-    [categories.filter(({ change }) => change > 0), 'The largest rise against before'],
-    [categories.filter(({ change }) => change < 0), 'The largest fall against before'],
-  ]) {
-    if (!list.length) continue
-    const most = list.reduce((a, b) => (Math.abs(b.change) > Math.abs(a.change) ? b : a))
-    mark('change', ids(/^c\d+Change$/), idOf(most.name, 'Change'), `${words}, ${most.name}`)
-  }
-  const level = top(priorities, 'amount')
-  if (level.amount)
-    mark(
-      'level',
-      ids(/^level[A-Z][a-z]+(?:Share)?$/),
-      'level' + level.name,
-      `Mostly ${level.name.toLowerCase()}`
-    )
-  mark('purchase', ['largest'], 'largest', 'The largest single purchase')
-  return lines
 }
 
 /** Cash and debt on the last day and the months, for the AI. A year has twelve lines, and more than that would say less. */
-function moreFigures({ months, key }) {
+function moreFigures({ months, key, span }) {
   const facts = []
   const lines = []
   for (const [id, name, amount, subject] of [
@@ -129,11 +102,13 @@ function moreFigures({ months, key }) {
       lines.push(`${name}: ${id}=${Math.round(amount / 100)}`)
     }
   if (months.length < 2 || months.length > 12) return { facts, lines }
-  const byMonth = months.map(({ month, spent, kept }, i) => {
+  const placeOfMonth = placeMonths(months, span)
+  const byMonth = months.map((item, i) => {
+    const { month, spent, kept } = item
     const name = label(month, { month: 'long' })
     const [a, b] = [`m${i + 1}`, `m${i + 1}Kept`]
     const about = { subject: name.toLowerCase(), when: undefined }
-    facts.push({ id: a, name: `${name}, spent`, amount: spent, ...about })
+    facts.push({ id: a, name: `${name}, spent`, amount: spent, ...about, ...placeOfMonth(item) })
     if (kept >= 0) facts.push({ id: b, name: `${name}, kept`, amount: kept, ...about })
     const rupeesOf = (amount) => Math.round(amount / 100)
     return `${name}: ${a}=${rupeesOf(spent)} spent${kept >= 0 ? `; ${b}=${rupeesOf(kept)} income less spending` : ''}`
@@ -158,11 +133,10 @@ async function wordsFor({ ai, once, me, ledger, db, report, today }) {
   })
   const more = moreFigures(report)
   const facts = [...about.facts, ...more.facts]
-  const ranks = rank(facts, report)
   const input = {
     times: { now: report.title.replace(', so far', ''), before: before?.name ?? 'nothing recorded' },
     figures: [...about.lines, ...more.lines],
-    ranks,
+    ranks: ranksOf(facts),
     question: 'What does this report have to say?',
   }
   const usable = (value) => !!reportFrom(value, facts)
@@ -172,4 +146,4 @@ async function wordsFor({ ai, once, me, ledger, db, report, today }) {
   return written ? { by: 'ai', ...written } : rules
 }
 
-module.exports = { byRules, moreFigures, rank, wordsFor }
+module.exports = { byRules, wordsFor }

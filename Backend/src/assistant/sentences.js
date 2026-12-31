@@ -1,5 +1,6 @@
 // Checks sentences from the AI. It writes `{id}` where a figure belongs, and the figure is filled in here from our
 // own numbers. A sentence that says anything we cannot check is left out.
+const { ranksHold } = require('./ranks')
 
 const forbidden = /[\d₹$€£%<>`*_#[\]|\\]|https?:|www\.|\bRs\b|\brupees?\b/i
 /** Words that are figures too. */
@@ -22,6 +23,8 @@ const thisTime = /\b(?:this (?:month|week|year)|so far|now)\b/i
 const claims =
   /\b(?:you(?:'ve| have| often| usually| always| mostly)? (?:spent|spend|earned|earn|owe|kept|saved|paid|borrowed|bought)|your (?:[\w&]+ ){0,3}(?:spending|income|salary|cash|balance|bills?|debt|savings|costs?|habits?) (?:is|are|was|were|has|have|rose|fell|grew|went|look\w*|seems?))\b/i
 const careful = /\b(?:if|could|can|might|may|would|when|whenever|cannot|not|no)\b/i
+/** Nobody knows what "it" is when the sentence before is gone. */
+const leaning = /^(?:it|its|that|these|those|they|this(?! (?:month|week|year|time)))\b/i
 
 /** An amount stays apart from the words, so that hiding amounts hides it too. */
 const show = (fact) =>
@@ -61,6 +64,7 @@ function fits({ name, direction, when, terms }, [before, after], subjects) {
  */
 function readSentences(list, known, { strict = false } = {}) {
   const subjects = [...new Set([...known.values()].map(({ subject }) => subject).filter(Boolean))]
+  let lost = false
   return list.flatMap(({ text, certain, ...rest }) => {
     const pieces = text
       .replace(/\s+/g, ' ')
@@ -76,6 +80,8 @@ function readSentences(list, known, { strict = false } = {}) {
     const clause = (part, at) => part.split(/[,;.]|\bwhile\b|\bbut\b/).at(at)
     if (!ids.every((id, i) => fits(known.get(id), [clause(words[i], -1), clause(words[i + 1], 0)], subjects)))
       return []
+    lost = !ranksHold(pieces, known, subjects) || (lost && leaning.test(plain.trim()))
+    if (lost) return []
     const parts = join(pieces.map((piece, i) => (i % 2 ? show(known.get(piece)) : piece)))
     return [{ ...rest, parts, ids, possible: !certain || (strict && guessing.test(plain)) }]
   })
