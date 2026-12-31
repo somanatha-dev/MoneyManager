@@ -427,6 +427,7 @@ What turned out different from the first plan:
 - **No percentages.** 10 % of three people is nobody. `eas update --rollout-percentage` is there when there are many more.
 - **"Take back" goes one step further back each time.** Expo's own command would swap the last two, so the second click would bring the mistake back.
 - **`expo-screen-capture` wanted to look at photos.** `blockedPermissions` in `app.json` stops that, and a test watches it.
+- **One permission too many was blocked, and 2.0.0 closed at every start.** Since Android 14 the same package needs `DETECT_SCREEN_CAPTURE` as soon as the app starts. Expo Go has it by itself, so nothing here could show the mistake. The corrected app is 2.0.1. Before each new build, `ops/start.js` now starts the finished app on a pretend phone at GitHub, signs in, switches the app lock on and starts again without a connection.
 - **The token at Expo is limited** to this account and the role Developer. It is only in the GitHub environment `phones`, and it is not there yet while packages are installed.
 
 **Security:** signing updates is only in Expo's paid plans. So the Expo account and its token are what protects every phone. Two-step sign-in for Expo is a must.
@@ -719,7 +720,7 @@ Things you did not ask for. In order of how much they help.
 
 1. A backup by hand, and check that it can be restored. See [ops/README.md](ops/README.md#every-day).
 2. Merge everything. Render deploys after the checks. All switches (`LOGIN_CODES`, `APP_MINIMUM_BUILD`) are still off. Then run `ops\Install-Backup.ps1` again, so that backups are checked with the new code.
-3. **Actions → Phones → Build a new app**, and compare the signing certificate. It must be this one, or nobody can update:
+3. **Actions → Phones → Build a new app**. It is started on a pretend phone first, see `ops/start.js`. Then compare the signing certificate. It must be this one, or nobody can update:
    `8cb5383395e1ff4934e9020655381da42d5a5fe0e40f71a50a65456c827f8974`
 4. Install it **over** version 1 on your phone. Entries, sign-in and waiting changes must still be there.
 5. Use it for a week, then send it to everyone.

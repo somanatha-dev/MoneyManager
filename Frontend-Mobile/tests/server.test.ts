@@ -75,4 +75,6 @@ test('the app cannot look at photos or files, whatever its packages would like',
   const blocked = blockedPermissions.map((name: string) => name.replace('android.permission.', ''))
   for (const name of ['READ_MEDIA_IMAGES', 'READ_EXTERNAL_STORAGE', 'WRITE_EXTERNAL_STORAGE', 'SYSTEM_ALERT_WINDOW'])
     expect(blocked).toContain(name)
+  // Since Android 14, expo-screen-capture needs it as soon as the app starts. Without it 2.0.0 closed at every start.
+  expect(blocked).not.toContain('DETECT_SCREEN_CAPTURE')
 })
