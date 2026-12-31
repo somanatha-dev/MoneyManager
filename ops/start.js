@@ -48,10 +48,17 @@ const quietly = (task) => {
 /** Why the app was closed, in the words of the phone, or nothing. */
 const crash = () => quietly(() => adb('logcat', '-b', 'crash', '-d', '-v', 'raw')).trim()
 
+/** What the tool said that reads the screen, when it could not. */
+let trouble = ''
 /** Everything that can be seen, as a screen reader would find it. */
 function look() {
-  quietly(() => shell('uiautomator', 'dump', '/sdcard/look.xml'))
-  const xml = quietly(() => shell('cat', '/sdcard/look.xml'))
+  const said = quietly(() => shell('uiautomator dump /sdcard/look.xml 2>&1; true'))
+  const xml = quietly(() => shell('cat /sdcard/look.xml 2>/dev/null; true'))
+  if (!xml.includes('<node ')) {
+    trouble = said.trim().split('\n').at(-1) || 'no answer'
+    // It sometimes hangs on a slow machine, and then only a new one helps.
+    quietly(() => shell('pkill -f uiautomator; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; true'))
+  }
   quietly(() => shell('rm', '-f', '/sdcard/look.xml'))
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const get = (key) => (new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '').replaceAll('&amp;', '&')
@@ -60,17 +67,18 @@ function look() {
   })
 }
 const seen = (words) => (node) => node.words.some((text) => (words.test ? words.test(text) : text === words))
-async function see(words, seconds = 60) {
+async function see(words, seconds = 90) {
   let nodes = []
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(700)) {
     const why = crash()
-    if (why) throw Error('The app was closed.\n' + why)
+    if (why) throw Object.assign(Error('The app was closed.\n' + why), { ofTheApp: true })
     nodes = look()
     const found = nodes.filter(seen(words))
     if (found.length) return found.at(-1)
   }
   const shown = nodes.flatMap(({ words }) => words).filter(Boolean)
-  throw Error(`"${words}" did not appear. There is: ${[...new Set(shown)].join(' | ').slice(0, 900)}`)
+  const there = [...new Set(shown)].join(' | ').slice(0, 900) || `nothing that can be read (${trouble})`
+  throw Error(`"${words}" did not appear. There is: ${there}`)
 }
 async function tap(words) {
   const { at } = await see(words)
@@ -99,7 +107,8 @@ async function use(apk) {
   const step = async (what, task) => {
     console.log(what)
     await task().catch((error) => {
-      throw Error(`${what}: ${error.message}`)
+      error.message = `${what}: ${error.message}`
+      throw error
     })
   }
   try {
@@ -113,6 +122,9 @@ async function use(apk) {
     for (const scale of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'])
       shell('settings', 'put', 'global', scale, '0')
     quietly(() => shell('settings', 'put', 'secure', 'autofill_service', 'null'))
+    // The screen would go dark while something takes long.
+    quietly(() => shell('svc power stayon true; settings put system screen_off_timeout 1800000'))
+    quietly(() => adb('uninstall', name))
     adb('install', '-r', apk)
     adb('logcat', '-b', 'all', '-c')
 
@@ -160,7 +172,8 @@ async function use(apk) {
       const words = reports.map(({ kind, what, place }) =>
         [kind, what, ...place.slice(0, 4)].filter(Boolean).join(' ')
       )
-      if (words.length || crash()) throw Error([...words, crash()].join('\n'))
+      if (words.length || crash())
+        throw Object.assign(Error([...words, crash()].join('\n')), { ofTheApp: true })
     })
     console.log('The app starts and works.')
   } finally {
@@ -171,7 +184,14 @@ async function use(apk) {
 module.exports = { seen }
 if (require.main === module) {
   const [what] = process.argv.slice(2)
-  const task = what === 'prepare' ? async () => prepare() : () => use(path.resolve(what))
+  /** The machine may be slow or stuck, and then the whole journey starts over once. A mistake of the app never does. */
+  const twice = () =>
+    use(path.resolve(what)).catch((error) => {
+      if (error.ofTheApp) throw error
+      console.log(`Once more, because the first time got stuck. ${error.message}`)
+      return use(path.resolve(what))
+    })
+  const task = what === 'prepare' ? async () => prepare() : twice
   task().then(
     () => process.exit(0),
     (error) => {
