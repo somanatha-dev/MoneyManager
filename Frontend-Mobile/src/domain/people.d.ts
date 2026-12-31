@@ -2,7 +2,8 @@ import type { Me, Person, Role } from '@/types'
 
 type Who = Pick<Me, 'role'>
 type Action =
-  'access' | 'details' | 'password' | 'devices' | 'role' | 'email' | 'remove' | 'restore' | 'erase' | 'history'
+  | ('access' | 'details' | 'password' | 'devices' | 'role' | 'email' | 'address' | 'keepAddress')
+  | ('remove' | 'restore' | 'erase' | 'history')
 
 export const isSuper: (me: Who) => boolean
 export const isAdmin: (me: Who) => boolean
@@ -36,3 +37,5 @@ export const personStatus: (person: Person) => string
 export const personHint: (person: Person) => string
 export const historyWords: Record<string, string>
 export const historyIcons: Record<string, string>
+/** Things that the owner of an account did, and nobody else. */
+export const byOwner: string[]

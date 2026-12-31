@@ -68,7 +68,13 @@ export function peopleOf(account, confirm) {
     update: (person, details) => change(person, 'PATCH', '', details),
     setAccess: (person, on) => set(person, '/access', { on }),
     setRole: (person, role) => set(person, '/role', { role }),
-    /** Without a password of your own the server makes one up. Either way they choose another when they sign in. */
+    /** Only the super admin can. It waits for the owner, as in domain/moving.js. */
+    setAddress: (person, email) => change(person, 'PUT', '/address', { email }),
+    keepAddress: (person) => change(person, 'DELETE', '/address'),
+    /**
+     * Only while nobody has used the account. Without a password of your own the server makes one up. Either way they
+     * choose another when they sign in.
+     */
     givePassword: async (person, password) =>
       (await change(person, 'PUT', '/password', password ? { password } : {})).password,
     signOutEverywhere: (person) => change(person, 'DELETE', '/sessions'),

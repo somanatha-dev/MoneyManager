@@ -1,6 +1,7 @@
 import { useApp } from './context.js'
 import { Dialog } from '../components/Dialog.jsx'
 import { label, levels } from '../domain/model.js'
+import { historyName } from '../domain/privacy.js'
 import { Review } from '../features/activity/Review.jsx'
 import { Search } from '../features/activity/Search.jsx'
 import { BillDialog } from '../features/bills/BillDialog.jsx'
@@ -15,6 +16,7 @@ import { ErrorReport, ErrorReports } from '../features/profile/ErrorReports.jsx'
 import { History } from '../features/profile/History.jsx'
 import { Leave } from '../features/profile/Leave.jsx'
 import { ConfirmEmail, ConfirmMe, EditMe, PasswordForm } from '../features/profile/me.jsx'
+import { NewAddress } from '../features/profile/NewAddress.jsx'
 import { PersonDetails, PersonPassword, RemovePerson } from '../features/profile/personForms.jsx'
 import { PersonSheet } from '../features/profile/PersonSheet.jsx'
 import { Privacy } from '../features/profile/Privacy.jsx'
@@ -81,16 +83,17 @@ const contents = {
   debt: ['What you owe', DebtDetail],
   devices: ['Your devices', Devices],
   export: ['Export', Export],
-  history: ['Changes', History],
+  history: [(app, modal) => (modal.mine ? historyName : 'Changes'), History],
   leave: ['Delete my account', Leave],
   list: [(app, modal) => modal.title || 'Entries', EntryList, true],
   loan: [loanTitle, Loan],
   me: ['Your details', EditMe],
   month: ['Choose a month', MonthPicker],
+  newAddress: ['Your email address', NewAddress],
   opening: ['Starting cash', PlanForm],
   password: ['Password', PasswordForm],
   personDetails: ['Details', PersonDetails],
-  personPassword: ['New password', PersonPassword],
+  personPassword: [passwordTitle, PersonPassword],
   priority: [(app, modal) => levels[modal.level], PriorityDetail, true],
   privacy: ['Your privacy', Privacy],
   recoveryCodes: ['Recovery codes', RecoveryCodes],
@@ -107,6 +110,10 @@ const contents = {
 function breakdownTitle({ db }, { cat, level }) {
   const name = db.cats.find((item) => item.id === cat)?.name || 'Entries'
   return level === '' || level == null ? name : `${name}, ${levels[level].toLowerCase()}`
+}
+function passwordTitle({ accounts }, { id }) {
+  const person = accounts.people.find((item) => item.id === id)
+  return person && !person.invited ? 'Forgotten password' : 'New password'
 }
 function removeTitle({ accounts }, { id }) {
   const person = accounts.people.find((item) => item.id === id)

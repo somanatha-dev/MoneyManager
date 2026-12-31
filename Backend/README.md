@@ -58,7 +58,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
-| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `moving.js` a new email address that waits for its owner, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/export` | A report of somebody's money as Excel or PDF: the figures, the words, both files, their fonts, and the weekly limit |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
@@ -143,9 +143,10 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 | ------------------------------------------------------------------------------------------------------- | ------------------------ | -------------------- | ------ |
 | Looks after                                                                                             | Admins and members       | Members              | Nobody |
 | Creates accounts                                                                                        | Admins and members       | Members              | –      |
-| Switches sign-in on and off, gives a new password, signs out everywhere, changes name and mobile number | Yes                      | Yes                  | –      |
+| Switches sign-in on and off, signs out everywhere, changes name and mobile number                       | Yes                      | Yes                  | –      |
+| Gives a password, while nobody has used the account yet                                                 | Yes                      | Yes                  | –      |
 | Makes a member an admin, or an admin a member                                                           | Yes                      | –                    | –      |
-| Changes someone's email                                                                                 | Yes                      | –                    | –      |
+| Enters a new email for someone, who then says yes or no                                                 | Yes                      | –                    | –      |
 | Deletes, restores and erases accounts                                                                   | Yes                      | –                    | –      |
 | Deletes their own account | After handing that role over | Yes | Yes |
 | Sees everything that admins did                                                                         | Yes                      | One member at a time | –      |
@@ -155,11 +156,23 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 - The rules are in `Frontend/src/domain/people.js`. The server checks every request with them, and both apps use the same file to show only what is allowed. `src/services/people.test.js` tries every action with every role.
 - Admins do not see other admins, or the super admin.
 - Nobody can change, demote or delete the super admin in the apps. Only the command above can make one, and the database itself refuses a second one.
-- **A password from an admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored.
+- **A password from an admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored. It can only be given while nobody has used the account (`invited`), see [Only the owner](#only-the-owner).
 - **A deleted account is closed at once** and can be restored for 30 days. Then the clean-up of the server erases it with everything in it. The super admin can also erase it earlier.
 - **Everybody can delete their own account** under **Profile → Delete my account** (`DELETE /me`, `src/services/leaving.js`). It takes the password, and for those who need a code to sign in also a code. Every device is signed out, an email says until when it can come back, and the history has it. From there on it is the same as above.
 - **What erasing removes** is in `eraseAccount` in `src/db/cleaner.js`. A test goes through all collections, so whoever adds one with something personal in it is told by its name. Only the list of who changed whose access stays for its year, with an id instead of a name.
-- **What this cannot prevent:** an admin who gives someone a new password could sign in with it first, choose another one and see that person's entries. The person would notice, because their own password stops working, and the change is listed under **Changes** for a year. So only make people admins whom you trust.
+
+### Only the owner
+
+Whoever knows somebody's password, or reads the inbox that codes go to, can see everything in that account. So nobody else decides about either of them once it is in use, not even the super admin.
+
+- **Password:** after the first sign-in only its owner can choose one, with the old one or with a code. `PUT /admin/people/:id/password` then answers `409` with `IN_USE`.
+- **Email:** a new address from the super admin waits (`moving` in `users`, `src/services/moving.js`). Every device that is signed in asks the owner, who says yes or no (`PUT /me/address`). The old inbox gets an email, if it was confirmed. A new password with a code from the old inbox stops it.
+- **Without an answer** it counts after three days in which nobody used the account. Every use starts the three days again, with every version of the app. So does switching sign-in on again, signing somebody out and restoring an account, so nobody can be kept out until the time is over. This is for people who have lost their phone, their inbox and their password.
+- **The same address** can be entered as well, for somebody who never confirmed theirs. Afterwards codes go there.
+- **On a server that sends text messages,** only the owner changes the mobile number, because codes go to it.
+- **Everybody can look it up:** **Your privacy → What was done with your account** (`GET /me/history`) lists what admins did, for a year.
+- `src/services/moving.test.js` tries every request about a person, alone, in pairs and in long rows, and then tries to get in. A new request has to be added there, or the test fails.
+- **What this cannot prevent:** the super admin could wait until somebody has not used the app for three days, and nobody read the email. Whoever makes an account could also use it first and pass on a password of their own: the app then does not ask for a new one at the first sign-in, and that is the sign. And whoever has the database and the settings of the server needs no password at all.
 
 ### Codes at sign-in
 
@@ -170,7 +183,7 @@ With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY
 
 - **A device that has entered a code is known.** A browser for 30 days, if somebody left "Remember this browser" ticked. A phone until it signs out. The key from **Your devices** proves which one it is, see `trustedUntil` in `devices`.
 - **That ends** with a new password on another device, a new address, "sign out everywhere", when the access is switched off, and when somebody signs that device out or forgets it under **Your devices**.
-- **A code** works for ten minutes and five guesses. There is one a minute and ten a day. A right one also confirms the address, so an admin who gives out a password can no longer sign in with it first.
+- **A code** works for ten minutes and five guesses. There is one a minute and ten a day. A right one also confirms the address.
 - **When no email can be sent,** the page says so and still takes a code from paper. The super admin makes ten under **Profile → Recovery codes**, and `npm.cmd run superadmin` prints new ones.
 - **Confirming a password** before something important is `POST /auth/confirm`. It is no new sign-in and needs no code.
 - **Version 1 of the phone app** has no place for a code. Whoever needs one gets `UPDATE_APP` when signing in with it. Phones that are signed in carry on.
@@ -206,7 +219,7 @@ When an app or the server makes a mistake, the super admin finds it under **Prof
 
 "Forgot your password?" sends a code with six digits to the email address in the account. It works for 10 minutes and allows five guesses. A person gets at most one code a minute and five a day. The answer is the same whether or not the account exists.
 
-- **Only confirmed addresses get a code.** An admin may have mistyped the address, and then a stranger would get into the account. Everyone confirms their own under **Profile → Confirm your email**: it sends a link that works for 20 minutes. Until then, an admin can give a new password.
+- **Only confirmed addresses get a code.** An admin may have mistyped the address, and then a stranger would get into the account. Everyone confirms their own under **Profile → Confirm your email**: it sends a link that works for 20 minutes. Whoever forgets the password before that asks the super admin, see [Only the owner](#only-the-owner).
 - Confirming the address that is there already signs nobody out. A new address does, everywhere.
 - Without a way to send emails, the code goes to the mobile number as a text message:
 
@@ -214,7 +227,7 @@ When an app or the server makes a mistake, the super admin finds it under **Prof
 | ---------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `fast2sms`             | A text message through [Fast2SMS](https://docs.fast2sms.com/reference/quick-sms.md), with your own `FAST2SMS_API_KEY`. It costs money for each message, paid in advance |
 | `window`               | The code appears in the window of the server. Only for trying it out, and refused in production                                                                         |
-| empty, or not finished | The page says that codes are not set up, and an admin can give a new password                                                                                           |
+| empty, or not finished | The page says that codes are not set up. Nobody can get back in then, so a real server needs a way to send emails                                                       |
 
 ### Emails
 
@@ -239,6 +252,7 @@ When an app or the server makes a mistake, the super admin finds it under **Prof
 | File                                            | What it makes sure of                                                                                                                                                                                     |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `routes/contract.test.js`                       | `openapi.json` is what the server really does, and everything the apps send is accepted. **Every answer in every other test is checked against it too**                                                   |
+| `services/moving.test.js` | Nobody but the owner gets into an account that is in use, whatever an admin tries and in whatever order |
 | `services/security.test.js`                     | Every request is tried by nobody, by another website, by a member, with an ended session, with a password from an admin and with the ids of somebody else. A request that is added later is tried as well |
 | `services/negative.test.js`                     | Odd values in every field, header and address, damaged backups, and questions about impossible dates. Nothing may be called a mistake of the server                                                       |
 | `services/usage.test.js`                        | Hundreds of changes in any order on two devices, repeated and taken back, and several at the same moment. `$env:SEED=5` and `$env:STEPS=500` try another order                                            |

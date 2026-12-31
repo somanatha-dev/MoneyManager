@@ -195,6 +195,8 @@ export type Filters = Limits & {
 /** The days a report covers, and the ones it compares them with. */
 export type Period = { from: string; to: string; length: number; prevFrom: string; prevTo: string }
 export type Role = 'Member' | 'Admin' | 'Super admin'
+/** Another email address that the super admin entered. Without an answer it counts from then on, if nobody uses the account. */
+export type Moving = { email: string; from: string }
 export type Me = {
   id: string
   name: string
@@ -206,6 +208,7 @@ export type Me = {
   verified?: boolean
   /** Signed in with a password from an admin. Nothing opens until they chose their own. */
   temporary?: boolean
+  moving?: Moving
 }
 export type Person = {
   id: string
@@ -222,6 +225,7 @@ export type Person = {
   verified?: boolean
   /** Still has a phone with version 1, although there is a newer one. */
   oldApp?: boolean
+  moving?: Moving
   /** The account is deleted, and everything in it is erased on this day. */
   erasedOn?: string
   revision?: number

@@ -1,4 +1,4 @@
-const { define, int, text } = require('./fields')
+const { define, int, link, part, text } = require('./fields')
 
 /** A person who can sign in. Their money is in a ledger, never here. */
 const schema = define({
@@ -16,8 +16,15 @@ const schema = define({
   invited: { type: Boolean, required: true },
   /** Someone else chose the password. It only opens the page to choose another one. */
   temporary: Boolean,
-  /** Whether the owner of the address has confirmed it. Codes only go to confirmed ones. */
+  /** Whether the owner of the address has confirmed it, or agreed to it. Codes only go to such ones. */
   verified: { type: Boolean, required: true },
+  /** Another address that the super admin entered. It waits for the owner, see services/moving.js. */
+  moving: part({
+    email: text(120, { required: true, lowercase: true }),
+    /** When the account was last used after that. */
+    since: { type: Date, required: true },
+    by: link(),
+  }),
   /** When the account was deleted. It is erased for good 30 days later. */
   removed: Date,
   /** Goes up when the password or access changes, which ends every session made before. */
@@ -50,7 +57,8 @@ const schema = define({
 schema.index({ email: 1 }, { unique: true })
 // The database itself keeps a second super admin out.
 schema.index({ role: 1 }, { unique: true, partialFilterExpression: { role: 'Super admin' } })
-// The cleaner's list of accounts to erase.
+// The cleaner's lists: accounts to erase, and addresses that wait.
 schema.index({ removed: 1 }, { partialFilterExpression: { removed: { $exists: true } } })
+schema.index({ 'moving.since': 1 }, { partialFilterExpression: { 'moving.since': { $exists: true } } })
 
 module.exports = { name: 'User', collection: 'users', schema }

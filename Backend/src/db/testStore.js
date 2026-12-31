@@ -35,6 +35,7 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
     signInCode: async (to, code, where) => messages.push({ to, code, where }),
     leavingCode: async (to, code, where) => messages.push({ to, code, where, leaving: true }),
     goodbye: async (to, day) => messages.push({ to, day }),
+    addressNotice: async (to, moving) => messages.push({ to, moving }),
     ...extra,
   }
   const groq = answers && fake.fakeGroq(answers)

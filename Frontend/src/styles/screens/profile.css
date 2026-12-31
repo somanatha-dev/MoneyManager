@@ -160,6 +160,41 @@
   overflow-wrap: anywhere;
   user-select: all;
 }
+.given.alone {
+  margin: 0;
+}
+.waits {
+  display: grid;
+  justify-items: start;
+  gap: 2px;
+  padding: 16px 18px;
+  border-radius: 22px;
+  background: var(--raised);
+}
+.waits strong {
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
+.waits :is(small, p) {
+  color: var(--muted);
+  font-size: 14px;
+  line-height: 1.45;
+}
+.waits .btn {
+  margin-top: 12px;
+  background: var(--sheet);
+}
+.address-card {
+  display: grid;
+  gap: 14px;
+}
+.address-card strong {
+  display: block;
+  margin-top: 6px;
+  color: var(--ink);
+  font-size: 18px;
+  overflow-wrap: anywhere;
+}
 .history .row:last-child {
   border-bottom: 0;
 }
@@ -310,6 +345,12 @@
 @media (max-width: 1199px) {
   .people-count {
     display: none;
+  }
+}
+@media (min-width: 700px) {
+  .address-card {
+    grid-template-columns: 1fr auto;
+    align-items: center;
   }
 }
 @media (min-width: 960px) {

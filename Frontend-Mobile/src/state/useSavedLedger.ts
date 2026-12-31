@@ -25,7 +25,7 @@ const needsAmounts: SheetKind[] = ['salary', 'budget', 'opening', 'setup', 'paym
 const needsNothing: SheetKind[] = [
   ...(['begin', 'backup', 'choice', 'confirm', 'confirmEmail', 'custom', 'devices', 'invite', 'leave'] as const),
   ...(['lock', 'me', 'password', 'privacy', 'recoveryCodes', 'report', 'reports', 'reveal', 'signOut'] as const),
-  ...(['history', 'person', 'personDetails', 'personPassword', 'removePerson'] as const),
+  ...(['history', 'newAddress', 'person', 'personDetails', 'personPassword', 'removePerson'] as const),
 ]
 const notSaved = 'Could not save. What you typed is still here. Free up some space on your phone, then try again.'
 const count = (n: number) => (n === 1 ? '1 change' : n + ' changes')
