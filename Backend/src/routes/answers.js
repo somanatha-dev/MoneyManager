@@ -115,6 +115,15 @@ const Insight = strict({
   figures: answer.shape.metrics.unwrap(),
 })
 
+/** How many reports somebody can still have this week, and from which day on there are new ones. */
+const Exports = strict({
+  left: z.int().min(0),
+  most: z.int().min(1),
+  next: day,
+  /** Made in the last day. They can be had again, also as the other kind of file. */
+  again: z.array(strict({ from: day, to: day })),
+})
+
 const schemas = {
   ...{
     Me,
@@ -250,6 +259,9 @@ const answers = {
     debt: z.int(),
     expense: z.int(),
   }),
+  'get /exports': Exports,
+  /** `file` is the whole file in base64, so that both apps can treat it like every other answer. */
+  'post /exports': strict({ name: z.string(), type: z.string(), file: z.base64(), ...Exports.shape }),
   'get /assistant': Assistant,
   'patch /assistant/settings': Assistant,
   'post /assistant/turns': strict({ conversation: Chat.nullable(), turn: Turn, scope }),

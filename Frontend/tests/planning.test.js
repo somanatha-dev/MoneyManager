@@ -1,5 +1,6 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
+import { Buffer } from 'node:buffer'
 import { aboutDevice, deviceIcon, deviceName, endQuestion, endWords } from '../src/domain/devices.js'
 import { allowance, dayIsOver, nextPayday, salaryIsDue, untilText } from '../src/domain/allowance.js'
 import { billCards, billIcon, payments, templateFor } from '../src/domain/billCards.js'
@@ -16,6 +17,7 @@ import {
   rankCategories,
   withCategory,
 } from '../src/domain/categories.js'
+import { bytesOf, canExport, exportPeriods, exportsLeft } from '../src/domain/exports.js'
 import { evenPace, fresh, label, money, shift } from '../src/domain/model.js'
 import { validEmail } from '../src/domain/people.js'
 import { migrateLedger } from '../src/domain/storage.js'
@@ -369,4 +371,30 @@ test('a device is described without sounding more exact than it is', () => {
   assert.deepEqual([deviceName(web), deviceName({ ...web, name: '' })], ['Chrome on Windows', 'A browser'])
   assert.equal(deviceName({ ...phone, name: '' }), 'A phone')
   assert.deepEqual([web, phone, { ...web, name: 'Chrome on Android' }].map(deviceIcon), ['laptop', 'phone', 'phone'])
+})
+
+test('the times to export, and what is left of the week', () => {
+  const named = (today) =>
+    Object.fromEntries(exportPeriods(today).map(({ id, name, from, to }) => [id, [name, from, to]]))
+  assert.deepEqual(named('2026-12-31'), {
+    month: ['This month', '2026-12-01', '2026-12-31'],
+    before: ['Last month', '2026-11-01', '2026-11-30'],
+    year: ['This year', '2026-01-01', '2026-12-31'],
+    financial: ['Financial year 2026–27', '2026-04-01', '2026-12-31'],
+    lastFinancial: ['Financial year 2025–26', '2025-04-01', '2026-03-31'],
+  })
+  // Until March the financial year is the one that began last April.
+  assert.deepEqual(named('2027-03-31').financial, ['Financial year 2026–27', '2026-04-01', '2027-03-31'])
+  assert.deepEqual(named('2027-04-01').financial, ['Financial year 2027–28', '2027-04-01', '2027-04-01'])
+  assert.deepEqual(named('2027-01-05').before, ['Last month', '2026-12-01', '2026-12-31'])
+  const days = { from: '2026-11-01', to: '2026-11-30' }
+  const state = { left: 0, most: 2, next: '2027-01-04', again: [] }
+  assert.equal(exportsLeft({ ...state, left: 1 }, days), '1 of 2 left this week.')
+  assert.match(exportsLeft(state, days), /^None left this week\. There are new ones from Monday,? 4 January on\.$/)
+  assert.equal(canExport(state, days), false)
+  assert.equal(canExport({ ...state, again: [days] }, days), true)
+  for (const size of [0, 1, 2, 3, 1000]) {
+    const bytes = Uint8Array.from({ length: size }, (_, i) => (i * 37) % 256)
+    assert.deepEqual(bytesOf(Buffer.from(bytes).toString('base64')), bytes)
+  }
 })

@@ -36,7 +36,7 @@ export function Reports() {
     <>
       <PageHead title="Reports">
         <AskButton />
-        <IconButton className="rail-only" icon="download" label="Backup" onClick={() => open('backup')} />
+        <IconButton className="rail-only" icon="download" label="Export" onClick={() => open('export')} />
       </PageHead>
       <SpendingCard {...{ data, period, kind, setKind, step, custom, setCustom }} />
       {assist.insights(range)}

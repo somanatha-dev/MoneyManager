@@ -231,6 +231,7 @@ function Setup() {
           })
         }
       />
+      <Setting icon="bars" name="Export" text="A report as PDF or Excel" onPress={() => open('export')} />
       <Setting icon="download" name="Backup" text="Save, restore or start again" onPress={() => open('backup')} />
     </Card>
   )

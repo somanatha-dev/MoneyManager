@@ -1,6 +1,7 @@
 import { withPassword, type AccountState, type CodeStep } from '@/domain/account.js'
 import { peopleOf, type PeopleActions } from '@/domain/accounts.js'
 import { devicesOf, type DeviceActions } from '@/domain/devices.js'
+import { exportsOf, type Exports } from '@/domain/exports.js'
 import { recoveryCodesOf, type RecoveryCodes } from '@/domain/recoveryCodes.js'
 import type { Reports } from '@/domain/reports.js'
 import type { Me, Person } from '@/types'
@@ -30,6 +31,8 @@ export type Accounts = PeopleActions & {
   reports: Reports
   /** Codes on paper, for the super admin only. */
   recoveryCodes: RecoveryCodes
+  /** Reports as files. */
+  exports: Exports
 }
 
 const nobody: Me = { id: '', name: '', email: '', phone: '', role: 'Member' }
@@ -41,6 +44,7 @@ export function accountsOf({ me, people }: AccountState, confirm: () => Promise<
     devices: devicesOf(account),
     reports,
     recoveryCodes: recoveryCodesOf(account, confirm),
+    exports: exportsOf(account, confirm),
     me: me ?? nobody,
     people,
     signedOut: !me || !!me.temporary,

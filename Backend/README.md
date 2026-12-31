@@ -60,6 +60,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
 | `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
+| `src/export` | A report of somebody's money as Excel or PDF: the figures, the words, both files, their fonts, and the weekly limit |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
 | `src/routes`, `src/controllers` | The addresses of the API, and the sign-in pages. `answers.js` and `contract.js` say exactly what each request accepts and answers                                                                                              |
 | `src/middlewares`               | Who is asking, whether they may, and how often. Every error becomes an answer here                                                                                                                                             |
@@ -94,6 +95,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `emailbudget` | One document with the moments when emails were sent in the last 24 hours, never to whom. Two small ones with the last notice to the super admin | |
 | `audit`         | What an admin did with whose account                                                          | Person and moment. Deleted by itself after a year                                                           |
 | `reports` | One mistake in one person's app or in the server, however often it happened. Known words, names of files and what the person wrote, never an amount | Person and mistake, unique. Deleted by itself 90 days after the last time |
+| `exports` | For which times one person had a report made in the last days, to count two a week. Never the file | Person |
 | `locks`         | One document that keeps two changes of admins apart                                           |                                                                                                             |
 
 - **Types.** Money is whole paise as a 64-bit integer, so sums never drift. Dates and moments are real dates. Links between collections are ObjectIds. MongoDB checks every document against the schema too, so nothing malformed gets in by another way.
@@ -170,6 +172,21 @@ With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY
 - **Confirming a password** before something important is `POST /auth/confirm`. It is no new sign-in and needs no code.
 - **Version 1 of the phone app** has no place for a code. Whoever needs one gets `UPDATE_APP` when signing in with it. Phones that are signed in carry on.
 - **A mistake in the setting** means "off", never that nobody gets in. The log of the server says so at the start.
+
+### Reports as files
+
+**Profile → Export** makes a report of any time, as PDF to print or as Excel to go on working with.
+
+1. `src/export/report.js` takes every figure from the ledger, with the same maths as the page **Reports**. Both files only draw what is in there, so they always say the same.
+2. `words.js` lets AI write what stands out, from totals only and with every sentence checked, as for insights. Without AI, or when it is busy, fixed rules write instead. Only words by AI are marked as such.
+3. `excel.js` or `pdf.js` makes the file, in memory. It goes out in the answer as base64 and is kept nowhere.
+
+- **Two a week** for each person, Monday to Sunday in India. The same time again within a day is free, also as the other kind of file. Room is taken before the work begins and given back if no file comes of it.
+- **One at a time,** because a free server has little memory. 20,000 entries take about a second and at most 75 MB. More than five in line are asked to wait.
+- **It needs a password** that was typed in the last 15 minutes, like restoring a backup.
+- **Texts stay texts.** A note such as `=HYPERLINK(…)` never becomes a formula in Excel.
+- **Indian scripts:** the PDF has a font for each of nine scripts, all under the Open Font License, see `fonts/OFL.txt`. Reading and printing are right. Text that is copied *out* of a PDF can have its letters in the wrong order, which is how PDF works. Letters of other scripts are left out, and the report says so. The Excel file has everything.
+- A financial year or a year is compared with the same months of the year before, everything else with as many months or days right before it.
 
 ### Error reports
 

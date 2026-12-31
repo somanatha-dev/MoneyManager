@@ -132,6 +132,7 @@ Read the folder guides for details: [Backend/README.md](Backend/README.md), [Fro
 | **What fades in has no text yet** | In Chrome a test can read an empty name when the server answers before the page is drawn. On GitHub it failed once in four runs | Wait for what is visible, never for the server. To find such a test, slow the page down with `Emulation.setCPUThrottlingRate`, 6 is enough |
 | **A busy computer breaks browser tests** | Chrome steps wait 8 seconds at most. On battery, during a Lenovo Vantage scan or with more than two files at once they fail without a reason | Plug the laptop in, look at the processor first, and run at most two files side by side |
 | **`mongorestore` can do nothing and say nothing** | With the name of a database in its address, it only takes what came from a database of that name. Otherwise it restores nothing and reports success | `withoutDatabase` in `ops/tools.js`, and always count what arrived |
+| **Docker does not start after a restart** | "backend crashed … dockerInference: The file cannot be accessed" | Start it with a double click, not from a program such as Claude. Never press "Reset to factory defaults", because it deletes all local databases |
 | **PowerShell changes what it passes on** | Windows PowerShell puts an invisible character in front of everything it pipes into another program, and damages files that way | Never pipe files or keys in PowerShell without cleaning them on the other side |
 | **Docker answers more slowly** | A request to a database in Docker takes 2 ms instead of 0.3 ms on Windows | Nothing. It only matters for how long tests take |
 | **Adding a permission or native package** | Needs a new APK, an update over the air is not enough | Put all native packages of v2 into the first v2 APK. See part 5 |
@@ -579,68 +580,36 @@ email + password ──► right? ──► known device? ──yes──► sig
 
 **Goal:** a report that is good enough to print or send to an accountant, arranged and explained with AI, at most two a week.
 
-**Your idea, with one change.** You want AI to analyse all the data and build the file. Two facts stand against giving it everything:
+**How the work is divided.** Entries, notes and names never go to the AI (rule 5), and a year of entries would be many times what Groq allows in a minute. So our own code reads the entries, works out every total and builds the file. The AI gets totals, each with an id, and writes what stands out. Every sentence is checked, and the figures are filled in here.
 
-- Rule 5: entries, notes and names never go to the AI.
-- Groq's free plan allows about 8,000 tokens a minute. A year of entries is many times that. And AI makes mistakes when adding up.
+**Tried first, both are fine**
 
-**So the work is divided.** The result looks the way you want, and every figure is right:
+- **Indian scripts in the PDF:** real words in nine scripts look the same as in Chrome. So the PDF is made on the server with `pdfkit`, and not on the device.
+- **Memory:** an Excel file with 20,000 entries takes 0.8 seconds and at most 75 MB, 2,000 lines of PDF 13 MB.
 
-| Our own code | AI |
-| --- | --- |
-| Reads all entries, works out every total | Gets the totals only, each with an id, as today in `picture.js` |
-| Builds tables, charts and pages | Decides what stands out and in which order it is told |
-| Checks every sentence and fills in the figures | Writes the summary, the findings and the advice in plain words |
+**How it was built** (`Backend/src/export`, `controllers/exports.js`, `Frontend/src/domain/exports.js` with its copy, a sheet `Export` in both apps)
 
-This is how insights work already (`open.js`, `sentences.js`), so most of it exists.
+- **Profile → Export:** this month, last month, this year, this and the last financial year, or other days. PDF or Excel. "1 of 2 left this week".
+- **PDF:** key figures, what stands out, months with a chart, categories, bills, loans, goals, and every entry if somebody wants that (the last 2,000).
+- **Excel:** seven sheets with real numbers and dates, in Indian grouping, with filters. Checked in Excel itself: no formula, no link.
+- `GET /exports` says what is left, `POST /exports` answers with the file.
+- **The limit** counts before the work begins, in `exports`. A file that failed does not count.
+- One file at a time on the server. Nothing is stored.
 
-**The report**
+**What the first plan had differently:**
 
-| Part | Excel | PDF |
-| --- | --- | --- |
-| Cover: name, period, made on | Sheet "Summary" | Page 1 |
-| Key figures: earned, spent, saved, owed, cash | Yes | Yes |
-| What stands out (AI) | Yes, marked "Written by AI" | Yes, the same |
-| Month by month | Sheet "Months" | Yes, with a chart |
-| Categories, with share and change | Sheet "Categories" | Yes |
-| Bills, loans, goals | One sheet each | Yes |
-| Every entry | Sheet "Entries", with filters | Only if chosen, up to 2,000 rows |
+- **The file comes as base64 in a normal answer,** not as a download of its own. Then signing in, asking for the password, errors and the contract work as everywhere else, in both apps.
+- **The same report again within a day is free in both kinds,** not only in the other one. A lost download would have cost one of two.
+- **What AI wrote is only remembered in memory** for that day, and not in the database. After a restart it may be asked again.
+- **A year is compared with the same months of the year before.** The nine months right before a financial year say little to an accountant.
+- **What only counts today** (the limit, the next salary, cash today) does not go to the AI for a time that is over.
+- **The last financial year** has a button of its own, because that is the one for taxes.
 
-Real numbers and dates in Excel, not text, in Indian format (₹1,25,000.00). Charts are only in the PDF: the chosen Excel package cannot draw them, but it can put in a picture if you miss one. In the app's colours, light only, because it is meant for paper.
+**Tests:** all totals equal the page Reports for the same days, and the sheets add up to them; formulas stay text; the third in a week is refused with the day it is possible again; three at the same moment count right; AI off, busy or writing nonsense; 20,000 entries; an empty time; odd letters; no name and no note in what AI gets; and both files in Chrome.
 
-**Design**
-
-- **Profile → Export:** choose the period (this month, last month, this year, financial year April to March, own dates), Excel or PDF, and see "1 of 2 left this week".
-- `POST /exports` with `{ from, to, format, entries }` answers with the file. `GET /exports` says how many are left.
-- **The limit:** a collection `exports` with one document for each person and week, counted in one write **before** the work begins, as in `ai/budget.js`. If making it fails, the count goes back.
-- The same report in the other format within 24 hours does not count again. The AI's words are kept that long, so both files say the same.
-- **AI is off, busy or not allowed by the person:** the report is made anyway, with sentences from our own rules, and does **not** say "Written by AI".
-- **One report at a time** on the server, others wait in line. The free server has 512 MB.
-- **Nothing is stored** on the server. The file is made in memory, sent, and gone. On the phone it goes through the share sheet and is cleaned up like backups: give it a name that begins with `moneymanager-`, and `clearBackups` covers it.
-
-**Which packages**
-
-| For | Choose | Why |
-| --- | --- | --- |
-| Excel | [write-excel-file](https://www.npmjs.com/package/write-excel-file) | Small, updated this month. The better known `exceljs` has had no release for two years |
-| PDF | [pdfkit](https://www.npmjs.com/package/pdfkit) | Plain JavaScript, maintained. A hidden Chrome would need more memory than the free server has |
-
-**Try these two things before anything else,** because they can change the plan:
-
-1. **Indian scripts in the PDF.** Notes can be in Hindi, Kannada or Tamil. These need their own fonts (Noto Sans) and correct joining of letters. Make one test page with real words and look at it. If it is wrong, make the PDF from HTML on the device instead: `expo-print` on the phone, the print window in the browser.
-2. **Memory:** 20,000 entries on a server with 512 MB.
-
-**Security**
-
-- A note such as `=HYPERLINK(...)` must stay text in Excel. Write every text as text, never as a formula. Test it.
-- Only your own records, from the session, never from the address.
-- It needs a password typed in the last 15 minutes, like restoring a backup.
-
-**Tests:** totals equal the Reports page for the same days; both files open and hold the same figures; formulas stay text; the third in a week is refused with the day it is possible again; twice at the same moment counts one; AI off; 20,000 entries; an empty period.
+**Still to see:** how sentences of the real AI read in a report. The tests use a pretend one.
 
 **Done when** you would be happy to hand the PDF to an accountant, and the figures match the app.
-
----
 
 ### F12b. Delete my own account
 
@@ -789,7 +758,8 @@ Things you did not ask for. In order of how much they help.
 - [ ] `super`, then `admins`, then `everyone`
 
 **Phase 5: records**
-- [ ] F12a Try-outs for Indian scripts and memory, then the export
+- [x] F12a Try-outs for Indian scripts and memory, then the export
+- [ ] F12a A report with words of the real AI, and one shared from a real phone
 - [ ] F12b Delete my account, `eraseAccount` covers every collection
 
 **Phase 6: release**

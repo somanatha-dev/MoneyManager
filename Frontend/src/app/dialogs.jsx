@@ -26,6 +26,7 @@ import {
   PriorityDetail,
 } from '../features/reports/details.jsx'
 import { Backup } from '../features/settings/Backup.jsx'
+import { Export } from '../features/settings/Export.jsx'
 import { HomeLayout } from '../features/settings/HomeLayout.jsx'
 import { MonthPicker } from '../features/settings/MonthPicker.jsx'
 import { Reminder } from '../features/settings/Reminder.jsx'
@@ -78,6 +79,7 @@ const contents = {
   dayList: ['Every day', DayList, true],
   debt: ['What you owe', DebtDetail],
   devices: ['Your devices', Devices],
+  export: ['Export', Export],
   history: ['Changes', History],
   list: [(app, modal) => modal.title || 'Entries', EntryList, true],
   loan: [loanTitle, Loan],

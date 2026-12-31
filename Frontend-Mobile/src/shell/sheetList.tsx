@@ -31,6 +31,7 @@ import { RemovePerson } from '@/features/profile/RemovePerson'
 import { SignOut } from '@/features/profile/SignOut'
 import { AllowanceDetail, CashDetail, DayList, DebtDetail, EntryList, PriorityDetail } from '@/features/reports/details'
 import { Backup } from '@/features/settings/Backup'
+import { Export } from '@/features/settings/Export'
 import { HomeLayout } from '@/features/settings/HomeLayout'
 import { Reminder } from '@/features/settings/Reminder'
 import { ShowAmounts } from '@/features/settings/ShowAmounts'
@@ -62,6 +63,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   devices: () => <Devices />,
   editBill: (sheet) => <BillSheet sheet={sheet} />,
   entry: (options) => <Entry {...options} />,
+  export: () => <Export />,
   filters: () => <Filters />,
   history: (options) => <History {...options} />,
   invite: () => <CreateAccount />,

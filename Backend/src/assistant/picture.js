@@ -11,7 +11,7 @@ const { forecast, goalPlan, monthlyBills } = require('../../../Frontend/src/doma
 const { advance, summary } = require('../../../Frontend/src/domain/model.js')
 
 const { total, expenses, label, lastDay, datePart, kept, pairOf, round } = p
-const most = { categories: 6, goals: 3 }
+const most = { categories: 6, inReport: 9, goals: 3 }
 
 /** Numbers in a question, such as "50,000" or "6 months". The AI can count with them, but never writes them. */
 function asked(question) {
@@ -30,9 +30,10 @@ function asked(question) {
 
 /**
  * `facts` are the figures, `lines` is how the AI reads them. A line with the name of a person in it is left out.
- * `scope` says which time to look at. Without one it is this month.
+ * `scope` says which time to look at. Without one it is this month. `report` is for a file about that time: it has more
+ * categories, and what only counts today is left out when that time is over.
  */
-function picture({ db, today, scope = {}, question = '', names = [] }) {
+function picture({ db, today, scope = {}, question = '', names = [], report = false }) {
   const { span, prior } = pairOf(
     p.clean({ from: scope.from, to: scope.to, unit: scope.unit, period: scope.period }),
     today
@@ -131,7 +132,7 @@ function picture({ db, today, scope = {}, question = '', names = [] }) {
     scope.cats?.includes(cat.id) || question.toLowerCase().includes(cat.name.toLowerCase())
   const then = before ? expenses(before.rows) : []
   ;[...groups.filter(wanted), ...groups.filter((cat) => !wanted(cat))]
-    .slice(0, most.categories)
+    .slice(0, report ? most.inReport : most.categories)
     .forEach((cat, i) => {
       const own = paid.filter((row) => row.cat === cat.id)
       const old = total(then.filter((row) => row.cat === cat.id))
@@ -175,7 +176,8 @@ function picture({ db, today, scope = {}, question = '', names = [] }) {
       ['single', 'now', { amount: single.amount }, { filter: { ids: [single.id] } }],
     ])
 
-  const days = rhythm(db, lately(today))
+  const isNow = !report || span.to === today
+  const days = isNow && rhythm(db, lately(today))
   if (days) {
     line('A usual day without bills', [
       ['day', 'on average', { amount: days.each }],
@@ -190,7 +192,7 @@ function picture({ db, today, scope = {}, question = '', names = [] }) {
   const months = [1, 2, 3]
     .map((n) => advance(datePart(today), -n))
     .filter((month) => month + '-01' >= db.start)
-  if (months.length) {
+  if (isNow && months.length) {
     const all = months.map((month) => kept(db, { from: month + '-01', to: lastDay(month) }))
     line(`A whole month, from the last ${months.length === 1 ? 'one' : months.length + ' months'}`, [
       ['month', 'spent on average', { amount: round(all.reduce((sum, x) => sum + x.spent, 0) / all.length) }],
@@ -203,8 +205,8 @@ function picture({ db, today, scope = {}, question = '', names = [] }) {
   }
 
   const { cash } = summary(db, datePart(today) + '-01', today)
-  line('Cash', [['cash', 'today', { amount: cash }]], { subject: 'cash' })
-  const plan = allowance(db, today)
+  if (isNow) line('Cash', [['cash', 'today', { amount: cash }]], { subject: 'cash' })
+  const plan = isNow && allowance(db, today)
   if (plan)
     line('Monthly limit', [
       ['limit', 'this month', { amount: plan.budget }],
@@ -219,7 +221,7 @@ function picture({ db, today, scope = {}, question = '', names = [] }) {
         { amount: plan.daily },
       ],
     ])
-  const next = forecast(db, today)
+  const next = isNow && forecast(db, today)
   if (next)
     line('Before the next salary', [
       ['payday', 'days left', { count: next.days + 1 }],
@@ -232,13 +234,13 @@ function picture({ db, today, scope = {}, question = '', names = [] }) {
     line('Regular bills', [['regular', 'in an average month', { amount: regular.total }]], {
       subject: 'bills',
     })
-  const loans = openLoans(db)
+  const loans = isNow ? openLoans(db) : []
   if (loans.length)
     line('Borrowed money', [
       ['owed', 'still owed', { amount: loans.reduce((all, loan) => all + loan.rest, 0) }],
       ['loans', loans.length === 1 ? 'open loan' : 'open loans', { count: loans.length }],
     ])
-  const goals = (db.goals || []).filter((goal) => !goal.done).slice(0, most.goals)
+  const goals = isNow ? (db.goals || []).filter((goal) => !goal.done).slice(0, most.goals) : []
   goals.forEach((goal, i) => {
     const steps = goalPlan(goal, today)
     line(`Savings goal ${goal.name}`, [

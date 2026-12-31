@@ -68,6 +68,27 @@ Give three or four insights about "now" that this person would not see at once: 
   longest: 3800,
 }
 
+/** For a report that somebody prints or hands to somebody else. It is read much later, and without the app beside it. */
+const reportTask = {
+  name: 'report',
+  model: 'primary',
+  system: `${shared}
+Write the words of a printed report about "now". It is read on paper, maybe months later, so never say "today", "this month" or "so far". Name months as "June", without a year.
+opening: two or three sentences that sum up how the time went, the most important first.
+findings: three to five single sentences, each about something else that stands out: a change against "before", a month, a category, a habit, a debt. Do not repeat the opening.
+ideas: one to three everyday saving ideas that fit these figures, each with the effect as a calculation. Leave it empty if nothing fits.
+Every sentence of opening and findings needs at least one id.`,
+  answer: z.strictObject({
+    calculations: z.array(calculation).max(5),
+    opening: z.array(sentence).max(4),
+    findings: z.array(sentence).max(6),
+    ideas: z.array(sentence).max(4),
+  }),
+  effort: 'medium',
+  most: 1600,
+  longest: 3800,
+}
+
 // ---- Calculations. The AI says which figures belong together, and the sum is done here.
 
 const idOf = (text) => text.trim().replace(/^\{|\}$/g, '')
@@ -170,4 +191,22 @@ function insightsFrom({ calculations, items }, facts) {
     }))
 }
 
-module.exports = { chatTask, insightTask, openAnswer, insightsFrom }
+/** What a report may say, or nothing when no sentence of the opening could be checked. */
+function reportFrom({ calculations, opening, findings, ideas }, facts) {
+  const known = calculate(calculations, facts)
+  const read = (list, most) =>
+    readSentences(list, known)
+      .slice(0, most)
+      .map(({ parts, ids, possible }) => ({ parts, ids, possible }))
+  // On paper nobody can ask what a guess means, so only ideas may be one.
+  const sure = (list, most) =>
+    read(list, 9)
+      .filter(({ ids, possible }) => ids.length && !possible)
+      .slice(0, most)
+      .map(({ parts }) => parts)
+  const first = sure(opening, 3)
+  if (!first.length) return null
+  return { opening: first, findings: sure(findings, 5), ideas: read(ideas, 3).map(({ parts }) => parts) }
+}
+
+module.exports = { chatTask, insightTask, reportTask, openAnswer, insightsFrom, reportFrom }

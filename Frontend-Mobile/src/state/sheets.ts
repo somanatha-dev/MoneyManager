@@ -59,6 +59,8 @@ export type SheetOptions = {
   /** Where somebody is signed in. */
   devices: object
   editBill: { b: Bill; item?: BillItem | null }
+  /** A report as a file. */
+  export: object
   filters: object
   entry: { id?: string; copy?: boolean; type?: string; date?: string; cat?: string; loan?: string }
   /** What admins did with one person, or with everyone. */

@@ -47,6 +47,8 @@ The browser never stores the ledger itself. It only remembers the theme, hidden 
 
 **Profile → Backup** saves or restores a file, and can erase everything to start again. **Undo** in the message afterwards takes either back. Entries that were kept in the browser before there were accounts can be brought in there too.
 
+**Profile → Export** asks the server for a report as PDF or Excel, see [Reports as files](../Backend/README.md#reports-as-files). A backup is something else: it is made here, without a limit, and can be restored.
+
 **When a page breaks,** "Something went wrong" takes its place and asks what somebody did just before. A report goes to the super admin, see [Error reports](../Backend/README.md#error-reports). `src/domain/report.js` makes it, and `src/domain/reports.js` has the words for reading it. Both apps share them.
 
 ## What somebody can spend a day
