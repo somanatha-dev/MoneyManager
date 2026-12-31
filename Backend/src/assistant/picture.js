@@ -30,16 +30,15 @@ function asked(question) {
 
 /**
  * `facts` are the figures, `lines` is how the AI reads them. A line with the name of a person in it is left out.
- * `scope` says which time to look at. Without one it is this month. `report` is for a file about that time: it has more
- * categories, and what only counts today is left out when that time is over.
+ * `scope` says which time to look at. Without one it is this month. `report` is for a file about that time. It says
+ * which time came before, so that the words and the tables compare with the same one, or null when there is none. It also
+ * has more categories, and nothing that only helps on the day itself, such as what is left until the next salary.
  */
-function picture({ db, today, scope = {}, question = '', names = [], report = false }) {
-  const { span, prior } = pairOf(
-    p.clean({ from: scope.from, to: scope.to, unit: scope.unit, period: scope.period }),
-    today
-  )
+function picture({ db, today, scope = {}, question = '', names = [], report }) {
+  const { from, to, unit, period: called } = scope
+  const { span, prior } = pairOf(p.clean({ from, to, unit, period: called, base: report?.before }), today)
   const now = kept(db, span)
-  const before = prior.from >= db.start ? kept(db, prior) : null
+  const before = prior.from >= db.start && report?.before !== null ? kept(db, prior) : null
   const facts = []
   const lines = []
   const period = { from: span.from, to: span.to }
@@ -176,8 +175,7 @@ function picture({ db, today, scope = {}, question = '', names = [], report = fa
       ['single', 'now', { amount: single.amount }, { filter: { ids: [single.id] } }],
     ])
 
-  const isNow = !report || span.to === today
-  const days = isNow && rhythm(db, lately(today))
+  const days = !report && rhythm(db, lately(today))
   if (days) {
     line('A usual day without bills', [
       ['day', 'on average', { amount: days.each }],
@@ -192,7 +190,7 @@ function picture({ db, today, scope = {}, question = '', names = [], report = fa
   const months = [1, 2, 3]
     .map((n) => advance(datePart(today), -n))
     .filter((month) => month + '-01' >= db.start)
-  if (isNow && months.length) {
+  if (!report && months.length) {
     const all = months.map((month) => kept(db, { from: month + '-01', to: lastDay(month) }))
     line(`A whole month, from the last ${months.length === 1 ? 'one' : months.length + ' months'}`, [
       ['month', 'spent on average', { amount: round(all.reduce((sum, x) => sum + x.spent, 0) / all.length) }],
@@ -205,8 +203,8 @@ function picture({ db, today, scope = {}, question = '', names = [], report = fa
   }
 
   const { cash } = summary(db, datePart(today) + '-01', today)
-  if (isNow) line('Cash', [['cash', 'today', { amount: cash }]], { subject: 'cash' })
-  const plan = isNow && allowance(db, today)
+  if (!report) line('Cash', [['cash', 'today', { amount: cash }]], { subject: 'cash' })
+  const plan = !report && allowance(db, today)
   if (plan)
     line('Monthly limit', [
       ['limit', 'this month', { amount: plan.budget }],
@@ -221,7 +219,7 @@ function picture({ db, today, scope = {}, question = '', names = [], report = fa
         { amount: plan.daily },
       ],
     ])
-  const next = isNow && forecast(db, today)
+  const next = !report && forecast(db, today)
   if (next)
     line('Before the next salary', [
       ['payday', 'days left', { count: next.days + 1 }],
@@ -229,12 +227,14 @@ function picture({ db, today, scope = {}, question = '', names = [], report = fa
       ['dueLoans', 'loan payments still due', { amount: next.owed || null }],
       ['free', 'cash left after these and savings goals', { amount: next.left }],
     ])
+  // Bills and goals are known as they are today. That is only right for a time that goes on until now.
+  const isNow = !report || span.to === today
   const regular = monthlyBills(db)
-  if (regular.total)
+  if (isNow && regular.total)
     line('Regular bills', [['regular', 'in an average month', { amount: regular.total }]], {
       subject: 'bills',
     })
-  const loans = isNow ? openLoans(db) : []
+  const loans = report ? [] : openLoans(db)
   if (loans.length)
     line('Borrowed money', [
       ['owed', 'still owed', { amount: loans.reduce((all, loan) => all + loan.rest, 0) }],

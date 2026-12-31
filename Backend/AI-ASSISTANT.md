@@ -102,7 +102,7 @@ A setting can lower a limit. A number above Groq's is ignored. Groq can change i
 
 **Never sent:** lists of entries, account details, ids, and anything of another person.
 
-**What comes back is checked.** It must have the exact form that was asked for. A sentence is dropped if it contains a number of its own, a figure that belongs to something else, the wrong direction or time, a link, or advice on investing. If nothing is left, the chat says so instead of showing it. Amounts in a sentence are filled in by the server. Notes and questions are treated as data, so an instruction inside a note does nothing.
+**What comes back is checked.** It must have the exact form that was asked for. A sentence is dropped if it contains a number of its own, a figure that belongs to something else, the wrong direction or time, a link, or advice on investing. In a report as a file, "the most expensive" or "the cheapest" also has to be true: `rank` in `src/export/words.js` works that out. If nothing is left, the chat says so instead of showing it. Amounts in a sentence are filled in by the server. Notes and questions are treated as data, so an instruction inside a note does nothing.
 
 ## What is stored
 

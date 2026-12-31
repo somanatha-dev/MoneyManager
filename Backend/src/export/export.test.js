@@ -9,7 +9,8 @@ const limit = require('./limit')
 const { makeExcel } = require('./excel')
 const { makePdf } = require('./pdf')
 const { makeReport, titleOf } = require('./report')
-const { byRules } = require('./words')
+const { byRules, wordsFor } = require('./words')
+const { terms } = require('../assistant/settings')
 const { plain } = require('../../../Frontend/src/domain/evidence.js')
 const { advance, dayOf, fresh, summary } = require('../../../Frontend/src/domain/model.js')
 const { migrateLedger } = require('../../../Frontend/src/domain/storage.js')
@@ -276,6 +277,54 @@ test('two a week, and the same one again for a day', async (t) => {
   assert.equal((await limit.read(store, user, midnight + day)).left, 2)
 })
 
+test('AI may only call something "the most" that is', async () => {
+  const db = twoYears()
+  const report = reportOf(db, '2026-04-01', today)
+  const { months, categories } = report
+  const place = (list, name, better) =>
+    list.reduce((best, item, i) => (better(item[name], list[best][name]) ? i : best), 0)
+  const dear = place(months, 'spent', (a, b) => a > b)
+  const cheap = place(months.slice(0, -1), 'spent', (a, b) => a < b)
+  const middle = months.findIndex((_, i) => i !== dear && i !== cheap)
+  const id = (i) => `m${i + 1}`
+  const nameOf = (i) => months[i].name.split(' ')[0]
+  const rises = place(categories, 'change', (a, b) => a > b)
+  const write = async (findings, calculations = []) => {
+    const answer = {
+      calculations,
+      opening: [{ text: 'You spent {spent}.', certain: true }],
+      findings: findings.map((text) => ({ text, certain: true })),
+      ideas: [],
+    }
+    const ask = async (task, input, { usable }) =>
+      usable(answer) ? { value: answer } : { problem: 'unusable' }
+    const me = { name: 'Asha Rao', assistant: { on: true, cloud: true, agreed: new Date(), terms } }
+    const ledger = { _id: 'x', revision: 1 }
+    const found = await wordsFor({ ai: { ask }, once: (key, work) => work(), me, ledger, db, report, today })
+    return found.findings.map((x) => plain(x))
+  }
+  const gap = [{ id: 'gap', about: 'difference', op: 'subtract', a: id(middle), b: id(cheap) }]
+  // The first one is what the real AI wrote about the second most expensive month.
+  const wrong = [
+    `${nameOf(middle)} spending was {${id(middle)}} making it the costliest month, which was {gap} more than the cheapest month, ${nameOf(cheap)}.`,
+    `The cheapest month was ${nameOf(middle)} with {${id(middle)}}.`,
+    `The most expensive month was ${nameOf(cheap)} with {${id(cheap)}}.`,
+    'The largest category was {c2}.',
+    `{c${rises === 0 ? 2 : 1}Change} was the largest rise.`,
+    'Most of the money was earned: {earned}.',
+  ]
+  assert.deepEqual(await write(wrong.slice(0, 5), gap), [])
+  assert.deepEqual(await write(wrong.slice(5)), [])
+  const right = [
+    `The most expensive month was ${nameOf(dear)} with {${id(dear)}}.`,
+    `${nameOf(cheap)} was the cheapest month at {${id(cheap)}}.`,
+    '{c1} went to the largest category, {c1Share} of all spending.',
+    'At least {invested} was invested.',
+    `${nameOf(middle)} cost {${id(middle)}}.`,
+  ]
+  assert.equal((await write(right)).length, right.length)
+})
+
 test('one after the other, and not too many in line', async () => {
   const inLine = createQueue(3)
   const steps = []
@@ -349,6 +398,10 @@ test('the request', async (t) => {
     assert.ok(!lines.some((line) => /5000|nothing/.test(line)))
     assert.ok(spent.expense > 0)
     const sent = JSON.stringify(groq.calls[0].input)
+    // What AI compares with is what the tables compare with, and nothing in it is only for today.
+    const { before } = reportOf(twoYears(), month.from, month.to)
+    assert.ok(sent.includes(`spentBefore=${Math.round(before.spent / 100)} before`))
+    assert.ok(!/until the month ends|next salary|days left|usual day/.test(sent))
     for (const secret of ['Sunita', owner.name, 'Lunch', 'HYPERLINK', 'किराने', 'Petrol'])
       assert.ok(!sent.includes(secret), secret)
     // Both files say the same, and AI is asked once.

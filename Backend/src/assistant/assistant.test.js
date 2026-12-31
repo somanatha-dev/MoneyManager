@@ -602,7 +602,10 @@ test('the assistant on a real server', async (t) => {
       [turn.state, turn.answer, turn.question, turn.conversation],
       ['stopped', undefined, undefined, undefined]
     )
-    assert.ok(!(await store.conversations.exists({ title: 'whatever flibber zork' })))
+    // The chat that was begun for it goes a moment later.
+    const begun = () => store.conversations.exists({ title: 'whatever flibber zork' })
+    for (let i = 0; i < 100 && (await begun()); i++) await new Promise((resolve) => setTimeout(resolve, 50))
+    assert.ok(!(await begun()))
     await store.aibudget.deleteMany({})
     good()
   })
