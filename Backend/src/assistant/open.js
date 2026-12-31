@@ -75,7 +75,7 @@ const reportTask = {
   system: `${shared}
 Write the words of a printed report about "now". It is read on paper, maybe months later, so write in the past tense, as about a time that is over: "Dining was {c5Change} higher than before." Never say "today", "currently", "this month", "this year" or "so far". Name months as "June", without a year.
 opening: two or three sentences that sum up how the time went, the most important first.
-findings: three to five single sentences, each about something else, and only what is large. Look for these, in this order: the category with the largest change, a second one that also changed a lot, the most expensive month and how it compares with the cheapest, borrowed money, investments. Leave out what did not change. Do not repeat the opening.
+findings: three to five single sentences, each about something else, and only what is large. Look for these, in this order: the category with the largest change, a second one that also changed a lot, the most expensive month and how it compares with the cheapest, borrowed money, investments. "ranks" says what is the first or the last of its kind. Never say so about anything else. Leave out what did not change. Do not repeat the opening.
 ideas: one to three everyday saving ideas for the categories that cost or rose the most, each with the effect as a calculation. Say "trip", "meal" or "purchase", never "entry". Leave it empty if nothing fits.
 Every sentence of opening and findings needs at least one id.`,
   answer: z.strictObject({
@@ -191,11 +191,32 @@ function insightsFrom({ calculations, items }, facts) {
     }))
 }
 
+const highest =
+  /\b(?:most|highest|largest|biggest|greatest|costliest|dearest|priciest|top|main|peak\w*|maximum|record)\b/i
+const lowest = /(?<!\bat )\bleast\b|\b(?:lowest|smallest|cheapest|minimum)\b/i
+/**
+ * Whether "the most" and "the cheapest" are true. Our own code has worked out which figure is the first or the last of its
+ * kind, as `rank`. The AI compares many figures at once, and has called the second most expensive month the first one.
+ */
+function ranksHold(parts, ids, known) {
+  const text = parts.filter((part) => typeof part === 'string').join(' ')
+  const [high, low] = [highest.test(text), lowest.test(text)]
+  if (!high && !low) return true
+  const ranked = ids
+    .map((id) => known.get(id))
+    .flatMap((fact) => fact.terms ?? [fact])
+    .filter((fact) => fact.kind)
+  return (
+    ranked.length > 0 && ranked.every(({ rank }) => (high && rank === 'first') || (low && rank === 'last'))
+  )
+}
+
 /** What a report may say, or nothing when no sentence of the opening could be checked. */
 function reportFrom({ calculations, opening, findings, ideas }, facts) {
   const known = calculate(calculations, facts)
   const read = (list, most) =>
     readSentences(list, known)
+      .filter(({ parts, ids }) => ranksHold(parts, ids, known))
       .slice(0, most)
       .map(({ parts, ids, possible }) => ({ parts, ids, possible }))
   // On paper nobody can ask what a guess means, so only ideas may be one.
