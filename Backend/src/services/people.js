@@ -31,6 +31,8 @@ const bodies = {
   access: z.strictObject({ on: z.boolean() }),
   password: z.strictObject({ password }).partial(),
 }
+/** The day a deleted account is erased for good. */
+const erasedOn = (removed) => clock(removed.getTime() + keptFor * 86400000).slice(0, 10)
 const person = (u) => ({
   id: String(u._id),
   name: u.name,
@@ -44,8 +46,7 @@ const person = (u) => ({
   role: u.role,
   tint: u.tint,
   revision: u.revision,
-  // The day a deleted account is erased for good.
-  ...(u.removed ? { erasedOn: clock(u.removed.getTime() + keptFor * 86400000).slice(0, 10) } : {}),
+  ...(u.removed ? { erasedOn: erasedOn(u.removed) } : {}),
 })
 const only = 'Only the super admin can do this.'
 const unknown = 'No such account.'
@@ -91,11 +92,14 @@ async function read(s, me, req) {
   check(reaches(me, u), unknown, 404, 'NOT_FOUND')
   return person(u)
 }
-/** What admins did, newest first. What people do with their own account is not here. */
+/** What admins did, newest first. Of what people do with their own account, only that they deleted it is here. */
 async function history(s, me, req) {
   const target = req.params.id && new Types.ObjectId((await read(s, me, req)).id)
   const events = await s.audit
-    .find({ ...(target ? { target } : {}), $expr: { $ne: ['$actor', '$target'] } })
+    .find({
+      ...(target ? { target } : {}),
+      $or: [{ $expr: { $ne: ['$actor', '$target'] } }, { action: 'left' }],
+    })
     .sort({ at: -1 })
     .limit(60)
     .lean()
@@ -226,4 +230,4 @@ async function change(s, req, action) {
   if (action === 'erase') await eraseAccount(s, id)
   return result
 }
-module.exports = { bodies, change, create, history, list, read }
+module.exports = { bodies, change, create, erasedOn, history, list, read }

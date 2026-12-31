@@ -212,6 +212,7 @@ function Account() {
         <Switch on={isSent} label="Send error reports" change={() => changePrefs({ reports: !isSent })} />
       </Setting>
       <Setting icon="shield" name="Your privacy" text="What is kept, and who sees it" onClick={() => open('privacy')} />
+      <Setting icon="trash" name="Delete my account" text="With everything in it" onClick={() => open('leave')} />
     </section>
   )
 }

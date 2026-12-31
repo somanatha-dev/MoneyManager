@@ -13,6 +13,7 @@ import { Devices } from '../features/profile/Devices.jsx'
 import { RecoveryCodes } from '../features/profile/RecoveryCodes.jsx'
 import { ErrorReport, ErrorReports } from '../features/profile/ErrorReports.jsx'
 import { History } from '../features/profile/History.jsx'
+import { Leave } from '../features/profile/Leave.jsx'
 import { ConfirmEmail, ConfirmMe, EditMe, PasswordForm } from '../features/profile/me.jsx'
 import { PersonDetails, PersonPassword, RemovePerson } from '../features/profile/personForms.jsx'
 import { PersonSheet } from '../features/profile/PersonSheet.jsx'
@@ -81,6 +82,7 @@ const contents = {
   devices: ['Your devices', Devices],
   export: ['Export', Export],
   history: ['Changes', History],
+  leave: ['Delete my account', Leave],
   list: [(app, modal) => modal.title || 'Entries', EntryList, true],
   loan: [loanTitle, Loan],
   me: ['Your details', EditMe],

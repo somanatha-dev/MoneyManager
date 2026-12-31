@@ -80,7 +80,7 @@ export const personHint = (person) =>
         ? `${person.email} is not confirmed yet. ${firstName(person.name)} does that in Profile.`
         : ''
 
-/** What an admin did to an account, by the name the server keeps it under. */
+/** What an admin did to an account, by the name the server keeps it under. `left` is what its owner did. */
 export const historyWords = {
   create: 'Account created',
   details: 'Details changed',
@@ -94,6 +94,7 @@ export const historyWords = {
   remove: 'Account deleted',
   restore: 'Account restored',
   erase: 'Erased for good',
+  left: 'Deleted their own account',
   super: 'Super admin handed over',
   // Kept from before there was a super admin.
   invite: 'Account created',
@@ -115,5 +116,6 @@ export const historyIcons = {
   remove: 'trash',
   restore: 'repeat',
   erase: 'trash',
+  left: 'trash',
   super: 'shield',
 }

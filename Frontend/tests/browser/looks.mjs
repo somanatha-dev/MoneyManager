@@ -249,6 +249,7 @@ const sheets = {
   password: ['Profile', /^Password/],
   devices: ['Profile', /^Your devices/],
   privacy: ['Profile', /^Your privacy/],
+  leave: ['Profile', /^Delete my account/],
   export: ['Profile', /^Export/],
   recoveryCodes: ['Profile', /^Recovery codes/],
   reports: ['Profile', 'Open', '.profile-reports'],

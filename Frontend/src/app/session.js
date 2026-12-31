@@ -75,10 +75,18 @@ export async function start() {
     return new Promise(() => {})
   }
   account.subscribe(() => {
-    if (!account.get().me) show('/account/login')
+    const { me, closed } = account.get()
+    if (!me) show('/account/login' + (closed ? '?closed' : ''))
   })
   // Ready before the first save, which then also arrives when the tab is closed right after it.
   readGuard().catch(() => {})
+}
+
+/** Deletes the account. Gives back something when that also takes a code. */
+export async function closeAccount(password, code) {
+  const step = await account.closeAccount(password, code)
+  if (!step) tabs.postMessage('logout')
+  return step
 }
 
 export async function signOut() {

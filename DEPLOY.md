@@ -151,7 +151,7 @@ A build in the cloud is one of 15 free ones a month. Most changes do not need on
 **What the stores ask for:**
 
 - A privacy policy at a public address. It should say that entries are kept in your database, that accounts are made by an admin, and that questions go to Groq only for people who have switched AI on.
-- How someone gets their account deleted. In MoneyManager an admin does that, so give an address to write to.
+- How someone gets their account deleted: **Profile → Delete my account**, in the app and on the website. After 30 days everything is erased.
 - An account for the reviewer, because nobody can sign up in the app. Make a new member for it, never your own.
 - Android asks for no more than internet, whether there is a connection, vibration, notifications, and fingerprint or face for the app lock. What packages would like on top of that, such as looking at photos, is blocked in `app.json`. Backup of the app's data to Google is off, because it holds money records.
 

@@ -1,4 +1,5 @@
 // Everything the server says to people outside the app: codes for a forgotten password, and links that confirm an address.
+const { label } = require('../../../Frontend/src/domain/model.js')
 const { showMobile } = require('../../../Frontend/src/domain/people.js')
 const { createMailer } = require('./email')
 
@@ -22,6 +23,22 @@ It works for 10 minutes. Type it only where you are signing in now. We never ask
 
 Somebody has just entered your password on ${where}. If that was not you, do not give this code to anybody, and choose a
 new password with "Forgot your password?" on the sign-in page.
+`
+const leavingEmail = (code, where) => `Your MoneyManager code is
+
+    ${code}
+
+It works for 10 minutes, and it deletes your account. We never ask for it by phone or message.
+
+Somebody who knows your password wants to delete your MoneyManager account on ${where}. If that was not you, do not give
+this code to anybody, and choose a new password.
+`
+/** Goes out when somebody has deleted their own account. `day` is the last one on which it is still there. */
+const goodbyeEmail = (day) => `Your MoneyManager account is closed, and you are signed out everywhere.
+
+It will be erased for good on ${label(day, { day: 'numeric', month: 'long', year: 'numeric' })}, with every entry in it. Until then the person who runs MoneyManager can bring it back.
+
+If this was not you, tell that person before then, and choose a new password when the account is back.
 `
 const linkEmail = (
   link
@@ -86,6 +103,20 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
     email &&
     ((to, code, where) =>
       email({ kind: 'code', to, subject: 'Your code to sign in', text: signInEmail(code, where) }))
+  /** For somebody who deletes their own account, see services/leaving.js. */
+  const leavingCode =
+    email &&
+    ((to, code, where) =>
+      email({
+        kind: 'code',
+        to,
+        subject: 'Your code to delete your account',
+        text: leavingEmail(code, where),
+      }))
+  const goodbye =
+    email &&
+    ((to, day) =>
+      email({ kind: 'notice', to, subject: 'Your MoneyManager account is closed', text: goodbyeEmail(day) }))
   /** For the super admin only, see services/watch.js. */
   const notify =
     email &&
@@ -114,6 +145,8 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
     }
   return {
     deliver,
+    goodbye,
+    leavingCode,
     notify,
     signInCode,
     codes,

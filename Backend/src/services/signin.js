@@ -24,18 +24,21 @@ function readLoginCodes(env, { signInCode } = {}) {
   return { needsCode: groups[chosen] ?? undefined, chosen, warning: '' }
 }
 
-/** Sends a code, and says how that went. The code before it still works if it is too soon for another. */
-async function sendTo(s, config, req, u) {
+/**
+ * Sends a code, and says how that went. The code before it still works if it is too soon for another. `send` has the words
+ * of the email.
+ */
+async function sendTo(s, config, req, u, send = config.signInCode) {
   const { code, wait, problem } = await makeCode(s, 'signincodes', u._id, { perDay, eager: true })
   const about = { to: hiddenEmail(u.email), wait, ...(problem ? { problem } : {}) }
   if (!code) return about
   const where = req.native ? 'a phone' : browserOf(req.get('user-agent')) || 'a browser'
   try {
-    await config.signInCode(u.email, code, where)
+    await send(u.email, code, where)
     return about
   } catch ({ name, message }) {
     // A message from the database can hold its address.
-    console.error('Sign-in code not sent.', name.startsWith('Mongo') ? name : message)
+    console.error('Code not sent.', name.startsWith('Mongo') ? name : message)
     await forgetCode(s, 'signincodes', u._id)
     return { ...about, wait: 0, problem: 'mail' }
   }
@@ -111,4 +114,4 @@ async function finish(s, { ticket: raw, code }) {
   })
 }
 
-module.exports = { again, begin, finish, makeRecoveryCodes, readLoginCodes, recoveryCodesLeft }
+module.exports = { again, begin, finish, makeRecoveryCodes, readLoginCodes, recoveryCodesLeft, sendTo }

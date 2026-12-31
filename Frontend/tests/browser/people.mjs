@@ -394,6 +394,88 @@ run({
     },
   },
 
+  'delete-my-account': {
+    as: { ...member, password },
+    hash: '#Profile',
+    async run(page) {
+      const { p, tap, click, fill, sheet, see, server } = page
+      const { store, config } = server
+      const before = { ...config }
+      const readEmail = pretendInbox(server)
+      const mira = await store.users.findOne({ email: member.email }).lean()
+      // Both themes run side by side, and there is only one inbox.
+      const email = `mira-${page.theme}@example.test`
+      await store.users.updateOne({ _id: mira._id }, { $set: { verified: true, email } })
+      // The entries here are theirs from now on, so that there is something to lose.
+      await store.ledgers.updateOne({}, { $set: { owner: mira._id } })
+      await p.reload()
+      await p.locator('.app').waitFor()
+      const other = await elsewhere(page)
+      try {
+        await other.signIn(email, password)
+        await other.p.locator('.app').waitFor()
+        await click(/^Delete my account/)
+        await sheet().getByText('erased for good').waitFor()
+        await sheet().getByText('still hold a copy for up to a year').waitFor()
+        // Saving a backup comes back to this page.
+        await tap('Save a backup first')
+        const file = p.waitForEvent('download')
+        await tap(/^Save a file/)
+        assert.match((await file).suggestedFilename(), /^moneymanager-.*\.json$/)
+        await p.keyboard.press('Escape')
+        await sheet().getByText('erased for good').waitFor()
+        await fill('Password', 'not-the-password')
+        await tap('Delete my account')
+        await sheet().getByText('Check your current password.').waitFor()
+
+        // Whoever needs a code to sign in needs one here as well.
+        config.needsCode = () => true
+        await fill('Password', password)
+        await tap('Delete my account')
+        await sheet().getByText('m•••@example.test').waitFor()
+        const { subject, text } = await readEmail(email)
+        assert.equal(subject, 'Your code to delete your account')
+        const [, code] = /^ {4}(\d{6})$/m.exec(text)
+        await fill('Code', String((Number(code) + 1) % 1000000).padStart(6, '0'))
+        await tap('Delete my account')
+        await sheet().getByText('That code is wrong or too old').waitFor()
+        assert.equal((await store.users.findById(mira._id).lean()).removed, undefined)
+        await fill('Code', code)
+        await tap('Delete my account')
+        await p.waitForURL('**/account/login?closed')
+        await see('Your account is deleted. For 30 days the person who runs MoneyManager can bring it back.')
+        assert.ok((await store.users.findById(mira._id).lean()).removed)
+        assert.match((await readEmail(email)).text, /will be erased for good on \d+ \w+ 20\d\d/)
+
+        // The other browser is out as well, and nobody gets in again.
+        await other.p.reload()
+        await other.p.waitForURL('**/account/login')
+        await other.signIn(email, password)
+        await other.p.getByText('Email or password is incorrect.').waitFor()
+
+        // The super admin cannot do it, but sees who did.
+        config.needsCode = undefined
+        await other.signIn(owner.email, owner.password)
+        await other.p.locator('.app').waitFor()
+        const button = (name) => other.p.getByRole('button', { name }).filter({ visible: true }).first()
+        // Nothing was ever entered here. That is no reason to ask for the numbers first.
+        await other.p.goto(page.origin + '/#Profile')
+        await other.p.reload()
+        await button('Fill this in later').waitFor()
+        await other.p.keyboard.press('Escape')
+        await button(/^Delete my account/).click()
+        const note = other.p.locator('dialog[open]').last()
+        await note.getByText('MoneyManager always needs a super admin').waitFor()
+        assert.equal(await note.getByLabel('Password').count(), 0)
+        const events = (await (await other.p.request.get(page.origin + '/api/v1/admin/history')).json()).data.events
+        assert.deepEqual([events[0].action, events[0].name], ['left', member.name])
+      } finally {
+        Object.assign(config, { needsCode: undefined }, before)
+        await other.close()
+      }
+    },
+  },
+
   'first-sign-in': {
     as: null,
     start: '/account/login',

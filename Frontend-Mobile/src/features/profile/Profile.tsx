@@ -278,6 +278,7 @@ function Account() {
         <ReportsSwitch />
       </Setting>
       <Setting icon="shield" name="Your privacy" text="What is kept, and who sees it" onPress={() => open('privacy')} />
+      <Setting icon="trash" name="Delete my account" text="With everything in it" onPress={() => open('leave')} />
     </Card>
   )
 }

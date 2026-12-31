@@ -167,6 +167,8 @@ document.addEventListener('DOMContentLoaded', () => {
   }
 
   if (location.search === '?changed') say('Your password is changed. Sign in with the new one.', true)
+  if (location.search === '?closed')
+    say('Your account is deleted. For 30 days the person who runs MoneyManager can bring it back.', true)
   if (location.search === '?ready') say('Your email is confirmed. Sign in to continue.', true)
   if (email) {
     email.value = typed.get()

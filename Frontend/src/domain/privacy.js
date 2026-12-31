@@ -30,7 +30,7 @@ export const privacy = [
   {
     icon: 'download',
     title: 'How to leave',
-    text: `Save your records under “Backup” first. Then ask the person who runs MoneyManager to delete your account. It can be brought back for ${keptFor} days. After that everything is erased for good, and the encrypted backups lose it within a year.`,
+    text: `Save your records under “Backup” first. Then choose “Delete my account” in your profile. The person who runs MoneyManager can bring it back for ${keptFor} days. After that everything is erased for good, and the encrypted backups lose it within a year.`,
   },
 ]
 export const reportsPromise = 'What broke, never your money'

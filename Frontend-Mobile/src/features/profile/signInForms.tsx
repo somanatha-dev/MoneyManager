@@ -5,6 +5,7 @@ import { Note } from '@/components/cards'
 import { Field, Form, Input, Message } from '@/components/fields'
 import { Text } from '@/components/Text'
 import type { CodeStep } from '@/domain/account.js'
+import { leftText } from '@/domain/leaving.js'
 import { validEmail } from '@/domain/people.js'
 import { ApiError, request } from '@/lib/api'
 import { feel } from '@/lib/haptics'
@@ -69,6 +70,7 @@ export function Login({ progress, go }: StepProps) {
   const [missing, setMissing] = useState('')
   const { busy, message, setMessage, run } = useTask()
   const [told, setTold] = useState(progress.told)
+  const { closed } = account.get()
   const second = useRef<ComponentRef<typeof TextInput>>(null)
 
   function fail(field: string, text: string) {
@@ -115,6 +117,7 @@ export function Login({ progress, go }: StepProps) {
         />
       </Field>
       <Message>{message || told}</Message>
+      {!!closed && !message && !told && <Message tone="good">{leftText(closed)}</Message>}
       <Button tone="primary" size="large" disabled={busy} onPress={submit}>
         {busy ? 'Signing in' : 'Sign in'}
       </Button>
@@ -193,10 +196,12 @@ type CodeFormProps = {
   sendAgain: () => Promise<unknown>
   /** What is wrong before anybody has typed anything. */
   problem?: string
-  children: ReactNode
+  /** The words of a button that cannot be taken back. It always has to be pressed. */
+  forGood?: string
+  children?: ReactNode
 }
 /** Six digits from an email or a text message, and a way to get new ones. */
-function CodeForm({ hint, again, check, sendAgain, problem, children }: CodeFormProps) {
+export function CodeForm({ hint, again, check, sendAgain, problem, forGood, children }: CodeFormProps) {
   const [code, setCode] = useState('')
   const { busy, message, setMessage, run } = useTask()
   const wait = useSecondsUntil(again)
@@ -232,13 +237,13 @@ function CodeForm({ hint, again, check, sendAgain, problem, children }: CodeForm
             setCode(digits)
             setMessage('')
             // The last digit is as good as pressing the button.
-            if (digits.length === 6) submit(digits)
+            if (digits.length === 6 && !forGood) submit(digits)
           }}
         />
       </Field>
       <Message>{message || problem}</Message>
-      <Button tone="primary" size="large" disabled={busy} onPress={() => submit(code)}>
-        {busy ? 'Checking' : 'Continue'}
+      <Button tone={forGood ? 'danger' : 'primary'} size="large" disabled={busy} onPress={() => submit(code)}>
+        {busy ? 'Checking' : (forGood ?? 'Continue')}
       </Button>
       <View>
         <TextButton
