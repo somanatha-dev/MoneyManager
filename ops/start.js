@@ -142,7 +142,8 @@ async function use(apk) {
       await tap('App lock')
       await digits()
       await digits()
-      await see('App lock is on.')
+      // In the list, where it stays. The message at the bottom is gone after a few seconds, and this phone is slow.
+      await see('App lock, Password only')
     })
     await step('It starts again, locked, without a connection', async () => {
       adb('reverse', '--remove-all')
