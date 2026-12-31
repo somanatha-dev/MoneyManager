@@ -212,14 +212,17 @@ async function use(apk) {
 module.exports = { seen }
 if (require.main === module) {
   const [what] = process.argv.slice(2)
-  /** The machine may be slow or stuck, and then the whole journey starts over once. A mistake of the app never does. */
-  const twice = () =>
-    use(path.resolve(what)).catch((error) => {
-      if (error.ofTheApp) throw error
-      console.log(`Once more, because the first time got stuck. ${error.message}`)
-      return use(path.resolve(what))
-    })
-  const task = what === 'prepare' ? async () => prepare() : twice
+  /** The machine may be slow or stuck. Then the whole journey starts over, twice at most. A mistake of the app never does. */
+  async function patiently() {
+    for (let tries = 1; ; tries++)
+      try {
+        return await use(path.resolve(what))
+      } catch (error) {
+        if (error.ofTheApp || tries === 3) throw error
+        console.log(`Once more, because it got stuck. ${error.message}`)
+      }
+  }
+  const task = what === 'prepare' ? async () => prepare() : patiently
   task().then(
     () => process.exit(0),
     (error) => {
