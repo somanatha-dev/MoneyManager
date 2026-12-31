@@ -80,10 +80,21 @@ async function see(words, seconds = 90) {
   const there = [...new Set(shown)].join(' | ').slice(0, 900) || `nothing that can be read (${trouble})`
   throw Error(`"${words}" did not appear. There is: ${there}`)
 }
-async function tap(words) {
-  const { at } = await see(words)
+const press = async ({ at }) => {
   shell('input', 'tap', ...at.map(String))
   await sleep(500)
+}
+const tap = async (words) => press(await see(words))
+/** For something in a page that may still be scrolling. Like a person, it taps again when nothing happens. */
+async function open(words, expected) {
+  for (let i = 0; i < 4; i++) {
+    let [before, now] = [null, await see(words)]
+    for (let j = 0; j < 5 && String(before?.at) !== String(now.at); j++)
+      [before, now] = [now, await see(words)]
+    await press(now)
+    if (await see(expected, 12).catch((error) => error.ofTheApp && Promise.reject(error))) return
+  }
+  throw Error(`"${words}" was tapped, and "${expected}" did not come.`)
 }
 async function type(words, text) {
   await tap(words)
@@ -91,8 +102,12 @@ async function type(words, text) {
   shell('input', 'keyevent', 'KEYCODE_ENTER')
   await sleep(500)
 }
-const digits = async () => {
-  for (const digit of pin) await tap(digit)
+/** The keys stay where they are, so looking once is enough. */
+async function digits() {
+  await see('1')
+  await sleep(600)
+  const keys = look()
+  for (const digit of pin) await press(keys.find(seen(digit)) ?? (await see(digit)))
 }
 const begin = () => shell('am', 'start', '-W', '-n', name + '/.MainActivity')
 const end = () => shell('am', 'force-stop', name)
@@ -157,8 +172,9 @@ async function use(apk) {
         shell('input', 'swipe', '500', '1500', '500', '900', '300')
         await sleep(600)
       }
-      await tap('App lock')
+      await open('App lock', '1')
       await digits()
+      await see(/again/i, 15).catch(() => {})
       await digits()
       // In the list, where it stays. The message at the bottom is gone after a few seconds, and this phone is slow.
       await see('App lock, Password only')
