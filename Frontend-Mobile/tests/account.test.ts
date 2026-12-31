@@ -28,6 +28,8 @@ function createServer(db: LedgerData | null = blank()) {
     /** Holds back the answers to changes. */
     slowly: Promise.resolve() as Promise<void>,
     tokens: new Set<string>(),
+    /** Deleting the account also takes a code. */
+    needsCode: false,
     write: (next: LedgerData) => record(next),
     request,
   }
@@ -68,6 +70,13 @@ function createServer(db: LedgerData | null = blank()) {
       return { data: { me: server.person, token: made }, meta: meta() }
     }
     if (!server.tokens.has(token!)) throw new ApiError('Sign in again.', 401)
+    if (path === '/me' && method === 'DELETE') {
+      const { password, code } = body as any
+      if (password !== 'right') throw new ApiError('Check your current password.', 403, 'REAUTH')
+      if (server.needsCode && !code) return { data: { step: 'code', to: 'a•••@example.com', wait: 60 }, meta: meta() }
+      server.tokens.clear()
+      return { data: { erasedOn: '2027-01-30' }, meta: meta() }
+    }
     if (path.startsWith('/ledger/changes')) return { data: {}, meta: meta() }
     if (path.startsWith('/bootstrap')) {
       const since = Number(path.split('.')[1] ?? -1)
@@ -357,6 +366,37 @@ test('signing out leaves nothing of theirs on the phone', async () => {
   expect(localStorage.getItem('moneymanager:salary:1:account:u1')).toBeNull()
   expect(phone(server, vault).get().me).toBeNull()
   expect(account.lastEmail()).toBe(owner.email)
+})
+
+test('deleting the account sends what waits first, and leaves nothing on the phone', async () => {
+  const server = createServer()
+  const vault = vaultOf()
+  const account = await signedIn(server, vault)
+  // Without a connection nothing happens, because what waits would be lost.
+  server.online = false
+  add(account, entry('a'))
+  await expect(account.closeAccount('right')).rejects.toThrow('No connection.')
+  expect(account.get().me?.id).toBe('u1')
+  server.online = true
+  await expect(account.closeAccount('wrong')).rejects.toThrow('Check your current password.')
+  expect(account.get().me?.id).toBe('u1')
+  expect(amounts(server.db)).toEqual([100])
+  server.needsCode = true
+  expect(await account.closeAccount('right')).toEqual({ step: 'code', to: 'a•••@example.com', wait: 60 })
+  expect(account.get().me?.id).toBe('u1')
+
+  account.flush()
+  expect(await account.closeAccount('right', '123456')).toBeUndefined()
+  expect([account.get().me, account.get().db, account.get().closed]).toEqual([null, null, '2027-01-30'])
+  await jest.advanceTimersByTimeAsync(5000)
+  const left = Object.keys(localStorage).filter((name) => /account|waiting|owner/.test(name))
+  expect(left).toEqual([])
+  expect(vault.read()).toBeNull()
+  expect(account.lastEmail()).toBe('')
+  expect(phone(server, vault).get().me).toBeNull()
+  // Whoever signs in next hears nothing about it.
+  await account.signIn(owner.email, 'right')
+  expect(account.get().closed).toBe('')
 })
 
 test('an answer that comes after signing out never reaches the next person', async () => {

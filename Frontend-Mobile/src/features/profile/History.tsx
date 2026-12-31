@@ -31,7 +31,9 @@ export function History({ id }: { id?: string }) {
   return (
     <Sheet title="Changes">
       <Form>
-        <Text kind="sub">Kept for a year. It never shows what people do with their own account or money.</Text>
+        <Text kind="sub">
+          Kept for a year. It never shows what people do with their own money or account, only when they delete it.
+        </Text>
         <Message>{message}</Message>
         {!!events?.length && (
           <View>
@@ -41,7 +43,9 @@ export function History({ id }: { id?: string }) {
                 first={!i}
                 lead={<Tile icon={historyIcons[action] ?? 'user'} />}
                 title={historyWords[action] ?? 'Account changed'}
-                text={[person ? '' : name, by ? 'by ' + by : 'by you', moment(at)].filter(Boolean).join(' · ')}
+                text={[person ? '' : name, action === 'left' ? '' : by ? 'by ' + by : 'by you', moment(at)]
+                  .filter(Boolean)
+                  .join(' · ')}
               />
             ))}
           </View>

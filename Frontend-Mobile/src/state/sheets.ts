@@ -66,6 +66,7 @@ export type SheetOptions = {
   /** What admins did with one person, or with everyone. */
   history: { id?: string }
   invite: object
+  leave: object
   list: Dates & { title: string; type?: string; addType?: string; fixed?: boolean }
   loan: { id: string }
   /** `off` goes straight to switching it off. */

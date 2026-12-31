@@ -32,6 +32,8 @@ export type AccountState = {
   offline: boolean
   /** Why a change was not saved after all. */
   problem: string
+  /** Whoever was here has just deleted their account. It is the day on which it is erased for good. */
+  closed: string
 }
 
 type Request = <T = any>(path: string, options?: Options) => Promise<Answer<T>>
@@ -71,6 +73,8 @@ export type Account = {
   /** Takes the place of the password that an admin gave. */
   choosePassword: (password: string) => Promise<void>
   changePassword: (password: string, currentPassword: string) => Promise<void>
+  /** Deletes the account. Gives back something when that also takes a code. */
+  closeAccount: (password: string, code?: string) => Promise<CodeSent | undefined>
   loadPeople: () => Promise<void>
   /** Gives back the key of the change, or nothing if this device is full. */
   save: (command: Command, next: LedgerData, message?: string, undone?: () => void) => string

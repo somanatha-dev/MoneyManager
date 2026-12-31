@@ -16,6 +16,7 @@ const signedOut = {
   waiting: [],
   offline: false,
   problem: '',
+  closed: '',
 }
 const isKept = (value) => typeof value?.me?.id === 'string' && typeof value.revision === 'number'
 /** The server has decided, so sending the same again would not help. */
@@ -301,7 +302,7 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
    * Access has ended, maybe because the phone was lost. The copy of the ledger goes, and the server still has it. What
    * waits is nowhere else, so it stays until the same person signs in again.
    */
-  function leave() {
+  function leave(closed = '') {
     if (!state.me) return
     clearTimeout(writing)
     writing = undefined
@@ -312,7 +313,7 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     prefsToSend = {}
     takenBack.clear()
     clearTimeout(retry)
-    set(signedOut)
+    set({ ...signedOut, closed })
   }
   function signOut() {
     const old = token
@@ -354,6 +355,23 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
       leave()
       throw problem('Your password is changed. Sign in with the new one.')
     })
+
+  /**
+   * Deletes the account. Gives back what the next step needs when that also takes a `code`, and the first time sends one.
+   * Afterwards nothing of it is left on this device, not even the address for the next time.
+   */
+  async function closeAccount(password, code) {
+    // For 30 days it can come back, and then with everything that was changed here.
+    await sync()
+    if (state.waiting.length) throw problem('No connection. Check your internet and try again.')
+    return alone(async () => {
+      const { data } = await call('/me', { method: 'DELETE', body: { password, ...(code ? { code } : {}) } })
+      if (data.step) return data
+      queue.remove(place('waiting'))
+      disk.remove('owner')
+      leave(data.erasedOn)
+    })
+  }
 
   // ---- Changing the ledger
 
@@ -433,6 +451,7 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     startAgain,
     choosePassword,
     changePassword,
+    closeAccount,
     loadPeople,
     save,
     undo,

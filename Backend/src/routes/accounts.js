@@ -30,6 +30,7 @@ const {
 const { text } = require('../services/validation')
 const { isSuper } = require('../../../Frontend/src/domain/people.js')
 const devices = require('../services/devices')
+const { leave } = require('../services/leaving')
 const people = require('../services/people')
 const reports = require('../services/reports')
 const { spaceOf } = require('../services/space')
@@ -61,6 +62,13 @@ const bodies = {
   firstPassword: z.strictObject({ password }),
   newPassword: z.strictObject({ password, currentPassword: password }),
   me: z.strictObject({ name, phone }).partial(),
+  leave: z.strictObject({
+    password,
+    code: z
+      .string()
+      .regex(/^\d{6}$/)
+      .optional(),
+  }),
   address: z.strictObject({ email, currentPassword: password }),
   preferences: z
     .strictObject({
@@ -281,6 +289,13 @@ function routes(r, s, config, p) {
     if (!me) conflict()
     if (moved) await cancelCode(s, me._id)
     send(req, profile(me))
+  })
+  /** Deletes their own account. Every device is signed out, and for 30 days it can be brought back. */
+  r.delete('/me', sensitive, async (req) => {
+    const answer = await leave(s, config, req, bodies.leave.parse(req.body))
+    if (answer.step) return send(req, answer, {}, 202)
+    clear(req)
+    send(req, answer)
   })
   const forSuper = (req, res, next) => {
     check(isSuper(req.me), 'Only the super admin can do this.', 403, 'NOT_ALLOWED')

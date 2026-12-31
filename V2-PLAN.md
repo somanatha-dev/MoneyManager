@@ -636,7 +636,21 @@ email + password ──► right? ──► known device? ──yes──► sig
 
 **Tests:** wrong password, super admin refused, all devices out, restore within 30 days brings everything back, after 30 days nothing is left in any collection.
 
-**Done when** a test account closed itself, came back, closed again and was erased completely.
+**Done when** a test account closed itself, came back, closed again and was erased completely. That happened in the tests, with made-up accounts only.
+
+**How it was built** (`Backend/src/services/leaving.js`, `Frontend/src/domain/leaving.js` with its copy, a sheet `Leave` in both apps)
+
+- `DELETE /me` takes the password. For whoever needs a code to sign in (`LOGIN_CODES`), the first request answers `202` and sends one, and the second one has it. There is a separate email for it, which says that this code deletes the account.
+- `eraseAccount` already covered every collection. The new test writes something into each of them and names what is left. It was tried by forgetting three on purpose.
+- What was not sent yet is sent first, so that an account which comes back is complete. Without a connection nothing is deleted.
+- On the phone the copy of the entries, the app lock and the stored address go too.
+
+What turned out different from the first plan:
+
+- **The email names nobody to contact.** It says "the person who runs MoneyManager". The address of the super admin is not given out.
+- **Only confirmed addresses get that email,** like everything else.
+- **The history shows it,** although it never shows anything else that people do with their own account. Otherwise the super admin would wonder where somebody went.
+- **After restoring a backup** somebody who left since then is there again. [RESTORE.md](ops/RESTORE.md) says so.
 
 ---
 
@@ -768,7 +782,8 @@ Things you did not ask for. In order of how much they help.
 - [x] F12a Try-outs for Indian scripts and memory, then the export
 - [x] F12a A report with words of the real AI
 - [ ] F12a A report shared from a real phone
-- [ ] F12b Delete my account, `eraseAccount` covers every collection
+- [x] F12b Delete my account, `eraseAccount` covers every collection
+- [ ] F12b A test account on the real server closed itself, came back and was closed again
 
 **Phase 6: release**
 - [ ] The one new app is built, has the right certificate, and was installed over version 1

@@ -33,6 +33,8 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
     codes: { by: 'mobile', send: async (to, code) => messages.push({ to, code }) },
     // Nobody needs one, unless a test sets `needsCode`.
     signInCode: async (to, code, where) => messages.push({ to, code, where }),
+    leavingCode: async (to, code, where) => messages.push({ to, code, where, leaving: true }),
+    goodbye: async (to, day) => messages.push({ to, day }),
     ...extra,
   }
   const groq = answers && fake.fakeGroq(answers)

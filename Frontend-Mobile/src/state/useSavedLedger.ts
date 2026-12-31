@@ -12,6 +12,7 @@ import type { LedgerData, Preferences } from '@/types'
 import { account } from './account'
 import { accountsOf } from './accounts'
 import { homeDefaults, type AppState, type SaveLedger, type Toast } from './app'
+import { lock } from './lock'
 import type { AnySheet, SheetKind, SheetStack } from './sheets'
 import { loadPhone, store, type ReminderState } from './store'
 import { useClock } from './useClock'
@@ -22,8 +23,8 @@ import { useNightlyReminder } from './useNightlyReminder'
 const needsAmounts: SheetKind[] = ['salary', 'budget', 'opening', 'setup', 'payment', 'editBill', 'resume', 'begin']
 // These work before an account has a ledger. Everything else first asks for the starting numbers.
 const needsNothing: SheetKind[] = [
-  ...(['begin', 'backup', 'choice', 'confirm', 'confirmEmail', 'custom', 'devices', 'invite', 'lock'] as const),
-  ...(['me', 'password', 'privacy', 'recoveryCodes', 'report', 'reports', 'reveal', 'signOut'] as const),
+  ...(['begin', 'backup', 'choice', 'confirm', 'confirmEmail', 'custom', 'devices', 'invite', 'leave'] as const),
+  ...(['lock', 'me', 'password', 'privacy', 'recoveryCodes', 'report', 'reports', 'reveal', 'signOut'] as const),
   ...(['history', 'person', 'personDetails', 'personPassword', 'removePerson'] as const),
 ]
 const notSaved = 'Could not save. What you typed is still here. Free up some space on your phone, then try again.'
@@ -249,6 +250,16 @@ export function useSavedLedger(
       applyFilters(filters)
       popAll()
       goTo('Activity')
+    },
+    async leave(password, code) {
+      const step = await account.closeAccount(password, code)
+      if (step) return step
+      // The lock of this app belonged to them as well.
+      if (lock.get().kept?.who === accounts.me.id) lock.turnOff()
+      clear()
+      setToast(null)
+      startOver()
+      goTo('Home')
     },
     signOut() {
       clear()

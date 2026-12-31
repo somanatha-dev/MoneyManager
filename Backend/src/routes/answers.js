@@ -173,6 +173,10 @@ const others = {
     /** The password is right, and this device still needs a code. `spare` says whether there are codes on paper. */
     202: strict({ step: z.literal('code'), ticket: secret, ...codeSent, spare: z.boolean() }),
   },
+  'delete /me': {
+    /** The password is right, and nothing has happened yet. It also takes the code that was just sent. */
+    202: strict({ step: z.literal('code'), ...codeSent }),
+  },
 }
 /** The `data` of each answer. Everything that changes a ledger answers with `News`. */
 const answers = {
@@ -212,6 +216,8 @@ const answers = {
   'post /auth/email/confirm': done,
   'get /me': Me,
   'patch /me': Me,
+  /** The day on which everything is erased for good. */
+  'delete /me': strict({ erasedOn: day }),
   'put /me/first-password': strict({ me: Me }),
   'put /me/password': done,
   'post /me/email-verifications': strict({ pending: z.literal(true) }),

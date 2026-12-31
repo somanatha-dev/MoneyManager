@@ -1,4 +1,5 @@
 import { createContext, use, type ReactNode } from 'react'
+import type { CodeSent } from '@/domain/account.js'
 import type { Command } from '@/domain/commands.js'
 import type { EvidenceFilter } from '@/domain/evidence.js'
 import type { searchFor } from '@/domain/filters.js'
@@ -106,6 +107,8 @@ export type AppState = {
   /** No theme follows the phone. `from` is where on the screen it was pressed: the colours spread from there. */
   setTheme: (theme: Scheme | undefined, from?: Point) => void
   signOut: () => void
+  /** Deletes the account of whoever is signed in. Gives back something when that also takes a code. */
+  leave: (password: string, code?: string) => Promise<CodeSent | undefined>
   goMonth: (month: string) => void
   selectDay: (day: string) => void
   navigate: (view: View, source?: string | null) => void

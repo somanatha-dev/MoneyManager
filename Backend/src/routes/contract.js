@@ -27,6 +27,7 @@ const bodies = {
   'put /me/first-password': accounts.firstPassword,
   'put /me/password': accounts.newPassword,
   'patch /me': accounts.me,
+  'delete /me': accounts.leave,
   'patch /me/preferences': accounts.preferences,
   'post /admin/people': people.create,
   'patch /admin/people/:id': people.edit,

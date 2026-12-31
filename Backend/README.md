@@ -147,6 +147,7 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 | Makes a member an admin, or an admin a member                                                           | Yes                      | –                    | –      |
 | Changes someone's email                                                                                 | Yes                      | –                    | –      |
 | Deletes, restores and erases accounts                                                                   | Yes                      | –                    | –      |
+| Deletes their own account | After handing that role over | Yes | Yes |
 | Sees everything that admins did                                                                         | Yes                      | One member at a time | –      |
 | Reads error reports | Yes | – | – |
 | Sees other people's money                                                                               | Never                    | Never                | Never  |
@@ -156,6 +157,8 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 - Nobody can change, demote or delete the super admin in the apps. Only the command above can make one, and the database itself refuses a second one.
 - **A password from an admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored.
 - **A deleted account is closed at once** and can be restored for 30 days. Then the clean-up of the server erases it with everything in it. The super admin can also erase it earlier.
+- **Everybody can delete their own account** under **Profile → Delete my account** (`DELETE /me`, `src/services/leaving.js`). It takes the password, and for those who need a code to sign in also a code. Every device is signed out, an email says until when it can come back, and the history has it. From there on it is the same as above.
+- **What erasing removes** is in `eraseAccount` in `src/db/cleaner.js`. A test goes through all collections, so whoever adds one with something personal in it is told by its name. Only the list of who changed whose access stays for its year, with an id instead of a name.
 - **What this cannot prevent:** an admin who gives someone a new password could sign in with it first, choose another one and see that person's entries. The person would notice, because their own password stops working, and the change is listed under **Changes** for a year. So only make people admins whom you trust.
 
 ### Codes at sign-in

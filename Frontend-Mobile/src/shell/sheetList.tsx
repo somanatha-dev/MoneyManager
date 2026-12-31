@@ -21,6 +21,7 @@ import { Devices } from '@/features/profile/Devices'
 import { EditMe } from '@/features/profile/EditMe'
 import { ErrorReport, ErrorReports } from '@/features/profile/ErrorReports'
 import { History } from '@/features/profile/History'
+import { Leave } from '@/features/profile/Leave'
 import { PasswordForm } from '@/features/profile/PasswordForm'
 import { PersonDetails } from '@/features/profile/PersonDetails'
 import { PersonPassword } from '@/features/profile/PersonPassword'
@@ -67,6 +68,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   filters: () => <Filters />,
   history: (options) => <History {...options} />,
   invite: () => <CreateAccount />,
+  leave: () => <Leave />,
   list: ({ kind, ...options }) => <EntryList {...options} />,
   loan: (options) => <Loan {...options} />,
   lock: (options) => <LockSheet {...options} />,

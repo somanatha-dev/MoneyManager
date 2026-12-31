@@ -24,7 +24,9 @@ export function History({ modal }) {
   }, [])
   return (
     <div className="history">
-      <p className="sub">Kept for a year. It never shows what people do with their own account or money.</p>
+      <p className="sub">
+        Kept for a year. It never shows what people do with their own money or account, only when they delete it.
+      </p>
       <FormError>{message}</FormError>
       {events?.map(({ id, by, name, action, at }) => (
         <div className="row" key={id}>
@@ -36,7 +38,7 @@ export function History({ modal }) {
             <small>
               {[
                 person ? '' : name,
-                by ? 'by ' + by : 'by you',
+                action === 'left' ? '' : by ? 'by ' + by : 'by you',
                 label(at.slice(0, 10), { day: 'numeric', month: 'short' }) + ', ' + twelve(at.slice(11)),
               ]
                 .filter(Boolean)
