@@ -284,7 +284,7 @@ test('without an answer it only counts when nobody uses the account', async (t) 
     await moveAll(store)
     assert.equal(await email(), mira)
   })
-  await t.test('after three quiet days somebody who lost phone, inbox and password is back', async () => {
+  await t.test('after seven quiet days somebody who lost phone, inbox and password is back', async () => {
     await earlier(wait - minute)
     await moveAll(store)
     assert.equal(await email(), mira)

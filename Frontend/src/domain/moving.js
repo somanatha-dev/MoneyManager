@@ -4,7 +4,7 @@ import { label, twelve } from './model.js'
 import { firstName } from './people.js'
 
 /** So many days in a row nobody may have used the account before a new address counts without an answer. */
-export const quietDays = 3
+export const quietDays = 7
 
 /** Whether codes shall go to the address that is there already, which nobody has confirmed. */
 const isSame = ({ email, moving }) => email === moving.email

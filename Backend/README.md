@@ -167,12 +167,12 @@ Whoever knows somebody's password, or reads the inbox that codes go to, can see 
 
 - **Password:** after the first sign-in only its owner can choose one, with the old one or with a code. `PUT /admin/people/:id/password` then answers `409` with `IN_USE`.
 - **Email:** a new address from the super admin waits (`moving` in `users`, `src/services/moving.js`). Every device that is signed in asks the owner, who says yes or no (`PUT /me/address`). The old inbox gets an email, if it was confirmed. A new password with a code from the old inbox stops it.
-- **Without an answer** it counts after three days in which nobody used the account. Every use starts the three days again, with every version of the app. So does switching sign-in on again, signing somebody out and restoring an account, so nobody can be kept out until the time is over. This is for people who have lost their phone, their inbox and their password.
+- **Without an answer** it counts after seven days in which nobody used the account. Every use starts the seven days again, with every version of the app. So does switching sign-in on again, signing somebody out and restoring an account, so nobody can be kept out until the time is over. This is for people who have lost their phone, their inbox and their password.
 - **The same address** can be entered as well, for somebody who never confirmed theirs. Afterwards codes go there.
 - **On a server that sends text messages,** only the owner changes the mobile number, because codes go to it.
 - **Everybody can look it up:** **Your privacy → What was done with your account** (`GET /me/history`) lists what admins did, for a year.
 - `src/services/moving.test.js` tries every request about a person, alone, in pairs and in long rows, and then tries to get in. A new request has to be added there, or the test fails.
-- **What this cannot prevent:** the super admin could wait until somebody has not used the app for three days, and nobody read the email. Whoever makes an account could also use it first and pass on a password of their own: the app then does not ask for a new one at the first sign-in, and that is the sign. And whoever has the database and the settings of the server needs no password at all.
+- **What this cannot prevent:** the super admin could wait until somebody has not used the app for seven days, and nobody read the email. Whoever makes an account could also use it first and pass on a password of their own: the app then does not ask for a new one at the first sign-in, and that is the sign. And whoever has the database and the settings of the server needs no password at all.
 
 ### Codes at sign-in
 
