@@ -2,15 +2,13 @@ import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { useTask } from '../../app/hooks.js'
 import { Dialog } from '../../components/Dialog.jsx'
-import { Segments } from '../../components/controls.jsx'
 import { Field, FormError } from '../../components/fields.jsx'
-import { firstName, personProblem, roleNotes, rolesFor } from '../../domain/people.js'
+import { firstName, personProblem } from '../../domain/people.js'
 import { Given, OwnPassword } from './Given.jsx'
 
 export function CreateAccount({ back }) {
   const { accounts } = useApp()
-  const choices = rolesFor(accounts.me)
-  const [draft, setDraft] = useState({ name: '', email: '', phone: '', role: choices[0] })
+  const [draft, setDraft] = useState({ name: '', email: '', phone: '' })
   const [password, setPassword] = useState(null)
   const [made, setMade] = useState(null)
   const { busy, message, setMessage, run } = useTask()
@@ -61,12 +59,6 @@ export function CreateAccount({ back }) {
             onChange={(event) => change({ phone: event.target.value })}
           />
         </Field>
-        {choices.length > 1 && (
-          <>
-            <Segments label="Role" values={choices} value={draft.role} select={(role) => change({ role })} />
-            <p>{roleNotes[draft.role]}</p>
-          </>
-        )}
         <OwnPassword
           value={password}
           change={(text) => {

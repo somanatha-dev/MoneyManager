@@ -25,7 +25,7 @@ export function appScreen(Screen: ComponentType, turn = 0) {
     if (!ready) return null
     return (
       <AppContext value={shown}>
-        <ThemeProvider scheme={shown.scheme}>
+        <ThemeProvider scheme={shown.scheme} control={shown.control}>
           <Screen key={shown.accounts.me.id} />
         </ThemeProvider>
       </AppContext>

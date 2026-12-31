@@ -200,7 +200,7 @@ function describe() {
       title: 'MoneyManager REST API',
       version: '1.0.0',
       description:
-        'Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native, and X-App says which app it is, such as "android 2.0.0 (12)". Admin routes require an admin, and some of them the super admin. See Backend/README.md for permissions and retry rules.',
+        'Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native, and X-App says which app it is, such as "android 2.0.0 (12)". Routes under /admin are only for the super admin, whose account has no money in it, and the routes about money are for everybody else. See Backend/README.md for permissions and retry rules.',
     },
     servers: [{ url: '/api/v1' }],
     components: {

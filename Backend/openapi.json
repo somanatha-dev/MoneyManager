@@ -3,7 +3,7 @@
   "info": {
     "title": "MoneyManager REST API",
     "version": "1.0.0",
-    "description": "Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native, and X-App says which app it is, such as \"android 2.0.0 (12)\". Admin routes require an admin, and some of them the super admin. See Backend/README.md for permissions and retry rules."
+    "description": "Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native, and X-App says which app it is, such as \"android 2.0.0 (12)\". Routes under /admin are only for the super admin, whose account has no money in it, and the routes about money are for everybody else. See Backend/README.md for permissions and retry rules."
   },
   "servers": [
     {
@@ -6720,6 +6720,127 @@
                       },
                       "required": [
                         "events"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/admin/server": {
+      "get": {
+        "tags": [
+          "admin"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [],
+        "responses": {
+          "200": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "version": {
+                          "type": "string"
+                        },
+                        "started": {
+                          "type": "string",
+                          "pattern": "^\\d{4}-\\d\\d-\\d\\dT\\d\\d:\\d\\d$"
+                        },
+                        "email": {
+                          "type": "string",
+                          "enum": [
+                            "ok",
+                            "off",
+                            "failing",
+                            "checking"
+                          ]
+                        },
+                        "codes": {
+                          "type": "string",
+                          "enum": [
+                            "email",
+                            "mobile",
+                            ""
+                          ]
+                        },
+                        "codesFor": {
+                          "type": "string"
+                        },
+                        "ai": {
+                          "type": "object",
+                          "properties": {
+                            "ready": {
+                              "type": "boolean"
+                            },
+                            "reason": {
+                              "type": "string"
+                            },
+                            "hint": {
+                              "type": "string"
+                            }
+                          },
+                          "required": [
+                            "ready",
+                            "reason"
+                          ],
+                          "additionalProperties": false
+                        },
+                        "app": {
+                          "type": "string"
+                        }
+                      },
+                      "required": [
+                        "version",
+                        "started",
+                        "email",
+                        "codes",
+                        "codesFor",
+                        "ai",
+                        "app"
                       ],
                       "additionalProperties": false
                     },

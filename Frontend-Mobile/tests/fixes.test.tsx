@@ -102,7 +102,7 @@ test('Profile says which version runs, and the super admin can get fixes first',
 })
 
 test('nobody else can choose that', async () => {
-  role = 'Admin'
+  role = 'Member'
   await openProfile()
   expect(screen.getAllByText('Version 2.0.0').length).toBeGreaterThan(0)
   expect(screen.queryAllByLabelText('Get fixes first')).toHaveLength(0)

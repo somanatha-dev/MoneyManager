@@ -4,7 +4,7 @@ import { Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { allowText, forgotText, lostText } from '@/domain/moving.js'
-import { can, firstName } from '@/domain/people.js'
+import { firstName } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
 import type { Person } from '@/types'
@@ -18,7 +18,7 @@ function Forgotten({ person }: { person: Person }) {
   const { busy, message, run } = useTask()
   const { verified, moving, email } = person
   const unconfirmed = verified === false
-  const mayAllow = unconfirmed && !moving && can(accounts.me, person, 'address')
+  const mayAllow = unconfirmed && !moving
   const allow = () =>
     run(async () => {
       await accounts.setAddress(person, email)

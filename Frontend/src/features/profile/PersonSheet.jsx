@@ -2,21 +2,12 @@ import { useApp } from '../../app/context.js'
 import { useTask } from '../../app/hooks.js'
 import { CloseButton, Dialog } from '../../components/Dialog.jsx'
 import { Avatar } from '../../components/cards.jsx'
-import { Empty, Segments, Switch } from '../../components/controls.jsx'
+import { Empty, Switch } from '../../components/controls.jsx'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { label } from '../../domain/model.js'
 import { waitingText, waitingTitle } from '../../domain/moving.js'
-import {
-  can,
-  firstName,
-  initials,
-  personHint,
-  personStatus,
-  roleNotes,
-  rolesFor,
-  showMobile,
-} from '../../domain/people.js'
+import { firstName, initials, personHint, personStatus, showMobile } from '../../domain/people.js'
 import { useAccess } from './useAccess.js'
 
 function Action({ icon, name, text, onClick, children }) {
@@ -90,28 +81,25 @@ export function Waiting({ person }) {
       <strong>{person.moving.email}</strong>
       <p>{waitingText(person)}</p>
       <FormError>{message}</FormError>
-      {can(accounts.me, person, 'keepAddress') && (
-        <button
-          type="button"
-          className="btn small"
-          disabled={busy}
-          onClick={() =>
-            run(async () => {
-              await accounts.keepAddress(person)
-              setToast({ message: `${firstName(person.name)}’s address stays ${person.email}.` })
-            })
-          }
-        >
-          Take back
-        </button>
-      )}
+      <button
+        type="button"
+        className="btn small"
+        disabled={busy}
+        onClick={() =>
+          run(async () => {
+            await accounts.keepAddress(person)
+            setToast({ message: `${firstName(person.name)}’s address stays ${person.email}.` })
+          })
+        }
+      >
+        Take back
+      </button>
     </div>
   )
 }
 
 function Controls({ person }) {
   const { accounts, open, setToast } = useApp()
-  const { me } = accounts
   const toggle = useAccess()
   const { busy, message, run } = useTask()
   const name = firstName(person.name)
@@ -159,28 +147,15 @@ function Controls({ person }) {
             </button>
           </Action>
         )}
-        <Action icon="clock" name="Changes" text="What admins did with this account" onClick={to('history')} />
+        <Action icon="clock" name="Changes" text="What was done with this account" onClick={to('history')} />
       </div>
-      {can(me, person, 'role') && (
-        <>
-          <Segments
-            label="Role"
-            values={rolesFor(me)}
-            value={person.role}
-            select={(role) => role !== person.role && run(() => accounts.setRole(person, role))}
-          />
-          <p>{roleNotes[person.role]}</p>
-        </>
-      )}
       <FormError>{message}</FormError>
-      {can(me, person, 'remove') && (
-        <div className="start-other">
-          <button type="button" className="text-button danger-text" onClick={to('removePerson')}>
-            <Icon name="trash" size={18} />
-            Delete account
-          </button>
-        </div>
-      )}
+      <div className="start-other">
+        <button type="button" className="text-button danger-text" onClick={to('removePerson')}>
+          <Icon name="trash" size={18} />
+          Delete account
+        </button>
+      </div>
     </div>
   )
 }

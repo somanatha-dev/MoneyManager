@@ -31,12 +31,12 @@ export const account = createAccount({ request, queue })
 export const assistantHttp = httpFor(account)
 export const reports = createReports(account)
 
-/** Tells the super admin what broke. The address has the page, and the open sheet is noted beside it. */
+/** Tells the super admin what broke. The open page and the open sheet are noted beside the address, see hooks.js. */
 export const reporter = createReporter({
   account,
   kept: queue,
   about: () => ({
-    screen: [location.hash.slice(1).split('/')[0] || 'Home', history.state?.sheet].filter(Boolean).join(', '),
+    screen: [history.state?.page ?? 'Home', history.state?.sheet].filter(Boolean).join(', '),
   }),
 })
 window.addEventListener('error', ({ error }) => reporter.tell('error', error))
@@ -69,7 +69,7 @@ export async function start() {
   try {
     await account.begin(await opening())
   } catch (error) {
-    // Someone who signed in with the password of an admin chooses their own first.
+    // Someone who signed in with a password that somebody else chose picks their own first.
     if (error.code !== 'NEW_PASSWORD' && error.status !== 401) throw error
     show(error.status === 401 ? '/account/login' : '/account/choose')
     return new Promise(() => {})

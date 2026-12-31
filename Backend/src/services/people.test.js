@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const { startTest, createClient, join } = require('../db/testStore')
 const { eraseAccounts } = require('../db/cleaner')
-const { makeSuperAdmin } = require('./identity')
+const { endAdmins, makeSuperAdmin } = require('./identity')
 const { createMessages } = require('./messages')
 const { sample } = require('../../../Frontend/tests/fixtures/ledger.js')
 
@@ -12,38 +12,33 @@ const password = 'Test-' + randomUUID()
 const at = (name) => name.toLowerCase() + '@example.test'
 const base = 'admin/people'
 
-/** Every request about one person who uses their account, with what it says and whether an admin may do it with a member. */
+/** Every request about one person who uses their account, with what it says. */
 const requests = [
-  ['PATCH', '', { name: 'New Name', phone: '98765 43210' }, true],
-  ['PATCH', '', { email: 'moved@example.test' }, false],
-  ['PUT', '/role', { role: 'Admin' }, false],
-  ['PUT', '/access', { on: false }, true],
-  ['PUT', '/access', { on: true }, true],
-  ['DELETE', '/sessions', null, true],
-  ['PUT', '/address', { email: 'other@example.test' }, false],
-  ['DELETE', '/address', null, false],
-  ['DELETE', '', null, false],
-  ['POST', '/restore', {}, false],
-  ['POST', '/erase', {}, false],
+  ['PATCH', '', { name: 'New Name', phone: '98765 43210' }],
+  ['PATCH', '', { email: 'moved@example.test' }],
+  ['PUT', '/role', { role: 'Member' }],
+  ['PUT', '/access', { on: false }],
+  ['PUT', '/access', { on: true }],
+  ['DELETE', '/sessions', null],
+  ['PUT', '/address', { email: 'other@example.test' }],
+  ['DELETE', '/address', null],
+  ['DELETE', '', null],
+  ['POST', '/restore', {}],
+  ['POST', '/erase', {}],
 ]
 
 async function team(t, options) {
   const stage = await startTest(options)
   t.after(stage.close)
-  const { config, owner } = stage
+  const { config } = stage
   const client = () => createClient(config)
   const boss = client()
-  await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
+  await boss('auth/sessions', { email: stage.boss.email, password: stage.boss.password }, { status: 201 })
   const people = { boss }
   const ids = {}
-  for (const [name, role] of [
-    ['Anil', 'Admin'],
-    ['Bela', 'Admin'],
-    ['Mira', 'Member'],
-    ['Noor', 'Member'],
-  ]) {
+  for (const name of ['Anil', 'Mira', 'Noor']) {
     people[name] = client()
-    ids[name] = (await join(boss, people[name], { name, email: at(name), role, password })).id
+    ids[name] = (await join(boss, people[name], { name, email: at(name), password })).id
   }
   const read = async (name) => (await boss(`${base}/${ids[name]}`)).data
   /** Does something with a person, and says how it went. */
@@ -62,48 +57,33 @@ async function team(t, options) {
 const codes = { by: 'email', send: async () => {} }
 
 test('roles', async (t) => {
-  const { store, people, ids, read, act, signIn, client } = await team(t, { codes })
-  const { boss, Anil, Mira } = people
+  const stage = await team(t, { codes })
+  const { store, people, ids, read, act, signIn, client } = stage
+  const { boss, Mira } = people
   const names = async (person) => (await person(base)).data.people.map((x) => x.name).sort()
 
-  await t.test('everyone sees only the accounts below their own', async () => {
-    assert.deepEqual(await names(boss), ['Anil', 'Bela', 'Mira', 'Noor'])
-    assert.deepEqual(await names(Anil), ['Mira', 'Noor'])
-    await Mira(base, null, { status: 403 })
-    // To an admin, other admins and the super admin do not exist.
-    for (const name of ['Bela', 'boss', 'Anil']) await Anil(`${base}/${ids[name]}`, null, { status: 404 })
-    await Anil('admin/history', null, { status: 403 })
-    await Anil(`${base}/${ids.Mira}/history`)
+  await t.test('only the super admin sees other accounts', async () => {
+    assert.deepEqual(await names(boss), ['Anil', 'Mira', 'Noor', 'Test owner'])
+    for (const path of [base, `${base}/${ids.Anil}`, `${base}/${ids.Anil}/history`, 'admin/history'])
+      assert.equal((await Mira(path, null, { status: 403 })).error.code, 'ADMIN_ONLY')
   })
 
-  await t.test('a member can do nothing to anyone, and an admin nothing to admins', async () => {
+  await t.test('nobody else can do anything to anyone, and nobody anything to the super admin', async () => {
     const before = await store.users.find().sort({ _id: 1 }).lean()
     for (const [method, path, body] of requests) {
-      for (const name of ['Anil', 'Noor', 'boss'])
+      for (const name of ['Anil', 'Mira', 'boss'])
         await act('Mira', name, method, path, body, { version: 1, status: 403 })
-      for (const [name, status] of [
-        ['Bela', 404],
-        ['boss', 404],
-        ['Anil', 403],
-      ])
-        await act('Anil', name, method, path, body, { version: 1, status })
-      // Nobody changes the super admin, not even the super admin.
       await act('boss', 'boss', method, path, body, { version: 1, status: 403 })
     }
     assert.deepEqual(await store.users.find().sort({ _id: 1 }).lean(), before)
   })
 
-  await t.test('an admin can do some things to a member, and never the rest', async () => {
-    for (const [method, path, body, allowed] of requests)
-      if (!allowed) {
-        const { revision } = await read('Noor')
-        const error = await act('Anil', 'Noor', method, path, body, { status: 403 })
-        assert.equal(error.code, 'NOT_ALLOWED')
-        assert.equal((await read('Noor')).revision, revision)
-      } else await act('Anil', 'Noor', method, path, body)
-    // Nobody can do this once somebody uses the account.
-    for (const who of ['Anil', 'boss'])
-      assert.equal((await act(who, 'Noor', 'PUT', '/password', {}, { status: 409 })).code, 'IN_USE')
+  await t.test('what the super admin can do with an account that is in use', async () => {
+    await act('boss', 'Noor', 'PATCH', '', { name: 'New Name', phone: '98765 43210' })
+    for (const on of [false, true]) await act('boss', 'Noor', 'PUT', '/access', { on })
+    await act('boss', 'Noor', 'DELETE', '/sessions')
+    // Never this, once somebody uses it.
+    assert.equal((await act('boss', 'Noor', 'PUT', '/password', {}, { status: 409 })).code, 'IN_USE')
     const { name, phone, on, temporary } = await read('Noor')
     assert.deepEqual(
       { name, phone, on, temporary },
@@ -111,37 +91,68 @@ test('roles', async (t) => {
     )
   })
 
-  await t.test('who may create whom', async () => {
+  await t.test('there are no admins any more, and the apps of version 2 are told so', async () => {
     const add = (who, role, status) =>
       people[who](base, { name: 'X', email: randomUUID() + '@example.test', role }, { status })
     await add('boss', 'Super admin', 422)
-    await add('Anil', 'Admin', 403)
-    await add('Anil', 'Member', 201)
+    const { error } = await add('boss', 'Admin', 409)
+    assert.equal(error.code, 'NO_ADMINS')
+    await add('boss', 'Member', 201)
     await add('Mira', 'Member', 403)
-    await boss(
-      `${base}/${ids.Mira}/role`,
-      { role: 'Super admin' },
-      { method: 'PUT', version: 1, status: 422 }
+    assert.equal(
+      (await act('boss', 'Mira', 'PUT', '/role', { role: 'Admin' }, { status: 409 })).code,
+      'NO_ADMINS'
     )
+    await act('boss', 'Mira', 'PUT', '/role', { role: 'Super admin' }, { status: 422 })
+    assert.equal((await act('boss', 'Mira', 'PUT', '/role', { role: 'Member' })).person.role, 'Member')
     const again = await boss(base, { name: 'X', email: at('MIRA') }, { status: 409 })
     assert.equal(again.error.code, 'EMAIL_TAKEN')
   })
 
-  await t.test('promoting and demoting work at once, without signing in again', async () => {
-    await act('boss', 'Mira', 'PUT', '/role', { role: 'Admin' })
-    assert.equal((await Mira('auth/session')).data.me.role, 'Admin')
-    assert.ok(!(await names(Mira)).includes('Anil'))
-    await act('boss', 'Mira', 'PUT', '/role', { role: 'Member' })
-    await Mira(base, null, { status: 403 })
+  await t.test('whoever was an admin has an ordinary account now, and keeps everything', async () => {
+    await people.Anil('ledger', {}, { status: 201, version: 0 })
+    await store.users.updateOne({ _id: ids.Anil }, { $set: { role: 'Admin' } })
+    // Also before the clean-up has seen it.
+    for (const path of [base, 'admin/history', 'admin/reports'])
+      await people.Anil(path, null, { status: 403 })
+    const { revision } = await store.users.findById(ids.Anil).lean()
+    await endAdmins(store)
+    await endAdmins(store)
+    const now = await store.users.findById(ids.Anil).lean()
+    assert.deepEqual([now.role, now.revision], ['Member', revision + 1])
+    assert.ok((await people.Anil('bootstrap')).data.ledger)
+    const { events } = (await people.Anil('me/history')).data
+    assert.deepEqual(
+      events.map(({ action }) => action),
+      ['demote', 'create']
+    )
   })
 
   await t.test('two changes at once: one wins, and the other is told', async () => {
     const { revision } = await read('Mira')
+    const tablet = client()
+    await tablet('auth/sessions', { email: stage.boss.email, password: stage.boss.password }, { status: 201 })
+    people.tablet = tablet
     const change = (who, body) =>
       act(who, 'Mira', 'PATCH', '', body, { version: revision, status: [200, 412] })
-    const [one, two] = await Promise.all([change('boss', { name: 'A' }), change('Anil', { name: 'B' })])
+    const [one, two] = await Promise.all([change('boss', { name: 'A' }), change('tablet', { name: 'B' })])
     assert.equal([one, two].filter((x) => x.code === 'STALE').length, 1)
     await act('boss', 'Mira', 'PATCH', '', { name: 'Mira' })
+  })
+
+  await t.test('whoever stops being the super admin in the middle of it changes nothing', async () => {
+    const { transaction } = store
+    const role = (role) => store.users.updateOne({ _id: ids.boss }, { $set: { role } })
+    // The door has let them in already.
+    store.transaction = async (work) => {
+      store.transaction = transaction
+      await role('Member')
+      return transaction(work)
+    }
+    const error = await act('boss', 'Mira', 'PUT', '/access', { on: false }, { status: 403 })
+    assert.equal(error.code, 'ADMIN_ONLY')
+    await role('Super admin')
+    assert.equal((await read('Mira')).on, true)
   })
 
   await t.test('a password that was typed long ago is not enough', async () => {
@@ -150,7 +161,7 @@ test('roles', async (t) => {
     await store.sessions.updateOne({ _id: session._id }, { $set: { created } })
     const error = await act('boss', 'Mira', 'PUT', '/access', { on: false }, { status: 403 })
     assert.equal(error.code, 'REAUTH')
-    await boss('me', { phone: '9000000002' }, { method: 'PATCH', status: 403 })
+    await boss('me', { phone: '9000000009' }, { method: 'PATCH', status: 403 })
     await store.sessions.updateOne({ _id: session._id }, { $set: { created: session.created } })
   })
 
@@ -158,24 +169,24 @@ test('roles', async (t) => {
     await assert.rejects(store.users.updateOne({ _id: ids.Anil }, { $set: { role: 'Super admin' } }), {
       code: 11000,
     })
-    const next = { email: at('Bela'), name: 'Bela', phone: '9000000003', password }
+    const next = { email: at('Noor'), name: 'Noor', phone: '9000000003', password }
     const { isNew } = await makeSuperAdmin(store, next)
     assert.equal(isNew, false)
-    const roles = await store.users.find({ role: { $ne: 'Member' } }).lean()
-    assert.deepEqual(Object.fromEntries(roles.map((u) => [u.name, u.role])), {
-      Bela: 'Super admin',
-      Anil: 'Admin',
-      'Test owner': 'Admin',
-    })
-    // Their own sign-in goes on, with less to see.
-    assert.deepEqual((await names(boss)).includes('Anil'), false)
-    const bela = client()
-    await signIn(bela, 'Bela')
-    assert.ok((await names(bela)).includes('Test owner'))
-    // The same command brings back an account that is locked out, with everything in it.
+    const roles = Object.fromEntries((await store.users.find().lean()).map((u) => [u.email, u.role]))
+    assert.deepEqual(
+      Object.keys(roles).filter((email) => roles[email] !== 'Member'),
+      [at('Noor')]
+    )
+    // Their own sign-in goes on, with nobody to look after.
+    await boss(base, null, { status: 403 })
+    assert.equal((await boss('me')).data.role, 'Member')
+    const noor = client()
+    await signIn(noor, 'Noor')
+    assert.ok((await names(noor)).includes('Test boss'))
+    // The same command brings back an account that is locked out.
     await makeSuperAdmin(store, { ...next, password: 'Another-' + password })
-    await bela('auth/session', null, { status: 401 })
-    await signIn(bela, 'Bela', 'Another-' + password)
+    await noor('auth/session', null, { status: 401 })
+    await signIn(noor, 'Noor', 'Another-' + password)
   })
 })
 
@@ -185,13 +196,13 @@ test('the accounts themselves', async (t) => {
   })
   const { boss, Mira, Noor } = people
 
-  await t.test('a password from an admin only opens the page to choose another one', async () => {
+  await t.test('a password from the super admin only opens the page to choose another one', async () => {
     await Mira('ledger', {}, { status: 201, version: 0 })
     const made = (await boss(base, { name: 'Tara', email: at('Tara') }, { status: 201 })).data
     ids.Tara = made.person.id
     const Tara = client()
     const lost = made.password
-    const given = await act('Anil', 'Tara', 'PUT', '/password', {})
+    const given = await act('boss', 'Tara', 'PUT', '/password', {})
     assert.match(given.password, /^[a-z]+-[a-z]+-\d{4}$/)
     // The first one got lost, and does not work any more.
     await signIn(Tara, 'Tara', lost, 401)
@@ -214,12 +225,11 @@ test('the accounts themselves', async (t) => {
     await choose('Something-else-1', 409)
     // Whoever knew the given one is out, and nobody can give another.
     await signIn(client(), 'Tara', 'Chosen-by-boss', 401)
-    for (const who of ['Anil', 'boss'])
-      for (const body of [{}, { password: 'Chosen-by-boss' }]) {
-        const { code, message } = await act(who, 'Tara', 'PUT', '/password', body, { status: 409 })
-        assert.equal(code, 'IN_USE')
-        assert.match(message, /^Only Tara can choose a new password/)
-      }
+    for (const body of [{}, { password: 'Chosen-by-boss' }]) {
+      const { code, message } = await act('boss', 'Tara', 'PUT', '/password', body, { status: 409 })
+      assert.equal(code, 'IN_USE')
+      assert.match(message, /^Only Tara can choose a new password/)
+    }
     await Tara('auth/session')
     const stored = JSON.stringify([
       await store.users.find().select('+password').lean(),
@@ -231,13 +241,13 @@ test('the accounts themselves', async (t) => {
   await t.test('switching off and signing out everywhere end every session', async () => {
     const second = client()
     await signIn(second, 'Mira')
-    await act('Anil', 'Mira', 'DELETE', '/sessions')
+    await act('boss', 'Mira', 'DELETE', '/sessions')
     for (const device of [Mira, second]) await device('auth/session', null, { status: 401 })
     await signIn(Mira, 'Mira')
-    await act('Anil', 'Mira', 'PUT', '/access', { on: false })
+    await act('boss', 'Mira', 'PUT', '/access', { on: false })
     await Mira('auth/session', null, { status: 401 })
     await signIn(Mira, 'Mira', password, 401)
-    await act('Anil', 'Mira', 'PUT', '/access', { on: true })
+    await act('boss', 'Mira', 'PUT', '/access', { on: true })
     await signIn(Mira, 'Mira')
   })
 
@@ -253,8 +263,6 @@ test('the accounts themselves', async (t) => {
       const { person } = await act('boss', 'Noor', 'DELETE', '')
       assert.match(person.erasedOn, /^\d{4}-\d\d-\d\d$/)
       await signIn(Noor, 'Noor', password, 401)
-      assert.ok(!(await people.Anil(base)).data.people.some((x) => x.id === ids.Noor))
-      await act('Anil', 'Noor', 'PUT', '/access', { on: true }, { status: 404 })
       await act('boss', 'Noor', 'PUT', '/access', { on: true }, { status: 409 })
       // Nothing of a deleted account is erased early.
       await eraseAccounts(store)
@@ -296,7 +304,7 @@ test('the accounts themselves', async (t) => {
       events.map(({ action }) => action),
       ['access-on', 'access-off', 'devices', 'create']
     )
-    assert.deepEqual([events[0].by, events.at(-1).by, events[0].name], ['Anil', '', 'Mira'])
+    assert.deepEqual([events[0].by, events.at(-1).by, events[0].name], ['', '', 'Mira'])
     // Their owner reads the same, without names.
     assert.deepEqual(
       (await Mira('me/history')).data.events,
@@ -328,11 +336,8 @@ test('the accounts themselves', async (t) => {
       assert.equal(await forgot(at('Mira'), false), null, 'there is no number yet')
       assert.equal(await forgot('nobody@example.test', false), null)
       // On a server that sends text messages, the number opens the account. So only its owner may change it.
-      for (const who of ['Anil', 'boss'])
-        assert.equal(
-          (await act(who, 'Mira', 'PATCH', '', { phone: '9876543210' }, { status: 409 })).code,
-          'IN_USE'
-        )
+      const change = await act('boss', 'Mira', 'PATCH', '', { phone: '9876543210' }, { status: 409 })
+      assert.equal(change.code, 'IN_USE')
       await number('+91 98765-43210')
       const { to, code } = await forgot(at('Mira'))
       assert.equal(to, '9876543210')

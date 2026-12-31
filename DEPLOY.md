@@ -109,16 +109,15 @@ With them, somebody who knows a password still cannot sign in on a new device: a
 | Step | `LOGIN_CODES` | Who needs a code | Go on when |
 | --- | --- | --- | --- |
 | 0 | `off`, or empty | Nobody | Everybody has version 2 of the phone app. **People** shows "Has version 1 of the app" for those who do not, once `APP_LATEST` is set |
-| 1 | `super` | You | You have tried it for a week, also on another phone |
-| 2 | `admins` | You and all admins | A week without trouble |
-| 3 | `everyone` | All | |
+| 1 | `super` | Only the account that runs MoneyManager. Your own money counts as everybody else's | You have tried it for a week, also on another phone |
+| 2 | `everyone` | All | |
 
 **Before step 1:**
 
-1. Open **Profile → Recovery codes** on the website, make ten, print the file and delete it. Put the paper where the key for the backups is.
-2. Look whether **Profile** still says "Email, not confirmed yet". Then confirm it first, so that you know that emails arrive.
+1. Sign in to the control centre on the website, open **You → Recovery codes**, make ten, print the file and delete it. Put the paper where the key for the backups is.
+2. Look whether **You** still says "Email, not confirmed yet". Then confirm it first, so that you know that emails arrive.
 
-**To change a step:** Render → the service → **Environment** → `LOGIN_CODES` → **Save, rebuild, and deploy**. The log then says "Codes at sign-in: super". A word that it does not know counts as `off`.
+**To change a step:** Render → the service → **Environment** → `LOGIN_CODES` → **Save, rebuild, and deploy**. The log then says "Codes at sign-in: super". A word that it does not know counts as `off`. In the control centre, **Health** says for whom it is.
 
 **If somebody cannot get in:**
 
@@ -150,7 +149,7 @@ A build in the cloud is one of 15 free ones a month. Most changes do not need on
 
 **What the stores ask for:**
 
-- A privacy policy at a public address. It should say that entries are kept in your database, that accounts are made by an admin, and that questions go to Groq only for people who have switched AI on.
+- A privacy policy at a public address. It should say that entries are kept in your database, that you make the accounts, and that questions go to Groq only for people who have switched AI on.
 - How someone gets their account deleted: **Profile → Delete my account**, in the app and on the website. After 30 days everything is erased.
 - An account for the reviewer, because nobody can sign up in the app. Make a new member for it, never your own.
 - Android asks for no more than internet, whether there is a connection, vibration, notifications, fingerprint or face for the app lock, and since Android 14 whether a screenshot was taken. What packages would like on top of that, such as looking at photos, is blocked in `app.json`. Backup of the app's data to Google is off, because it holds money records.
@@ -164,7 +163,7 @@ A corrected word or a repaired mistake reaches the phones without a new app. Eve
 3. **On your phone,** close the app and open it twice. The first time it loads the fix, the second time it uses it. **Profile → This app** says when the running fix was made.
 4. **When it works, send it to everybody:** the same page, **2. Send that fix to everybody**. They get exactly the files that you tried. Each phone uses them from the second start on, and nobody has to do anything.
 
-Your phone gets fixes first once you switch on **Profile → This app → Get fixes first**. Only the super admin sees that.
+Your phone gets fixes first once **Get fixes first** is on, under **This app**. Only the super admin can switch that on, in **You**. It belongs to the phone and stays on when somebody else signs in there, who then also sees the switch.
 
 - **Something is wrong with it?** Choose **Take the last fix back from everybody**. The phones go back to the fix before it, or to the app as it was installed. That also works while checks are red. Used twice, it goes back twice.
 - **An app that no longer starts** goes back by itself to the last version that did, as long as it breaks right at the start. Do not rely on it, and try every fix on your own phone.
@@ -193,7 +192,7 @@ Phones do not get a new app by themselves. These four settings on the host tell 
 
 ### Error reports
 
-**Profile → Error reports** shows the super admin what broke, for whom, on which page and in which version. **Solved** ticks it off. If the same thing happens again, it is new again.
+In the control centre, **Health** shows what broke, for whom, on which page and in which version. **Solved** ticks it off. If the same thing happens again, it is new again.
 
 - **On the website and the server** "The way to the mistake" names the file and the line, such as `features/reports/Reports.jsx:120`. A tab that was open since before the last change shows `index-….js` instead.
 - **A phone** runs a finished file, so its report says `index.android.bundle:1:568081`. The map of that version knows which line that was:
@@ -207,13 +206,13 @@ Get-Clipboard | node ops/where.js C:\Users\you\Downloads\map-of-the-fix
 
 ### When the database fills up
 
-The free database holds 512 MB, records and indexes together. **Profile → Error reports → Open** shows how much is used. From 70 % on there is a warning on the card and an email once a week. When it is full, nobody can save any more, and what people change waits on their phones.
+The free database holds 512 MB, records and indexes together. In the control centre, **Health** shows how much is used. From 70 % on there is a warning and an email once a week. When it is full, nobody can save any more, and what people change waits on their phones.
 
 An entry takes about 320 bytes, so the warning comes after roughly a million entries of all people together. If it comes much earlier, something else is wrong:
 
 1. In Atlas, open **Browse Collections** and look which collection is the largest. Only look, and change nothing there.
 2. `turns` and `conversations` are chats. Everyone can delete their own under **Assistant**, and switch **Save my chats** off.
-3. **Profile → People** lists deleted accounts. **Erase** frees their room at once instead of after 30 days.
+3. **People** in the control centre lists deleted accounts. **Erase** frees their room at once instead of after 30 days.
 4. Anything beyond that needs a larger database, and that costs money. Make a backup before you move.
 
 ## From a change to the real server
@@ -260,17 +259,38 @@ Once, in this order:
 
 ## Commands for the real server
 
-The commands in `Backend` only use the database on this computer. In the two cases below they have to reach the real one. Open a new PowerShell window in `Backend` and type these two lines first. The second one asks for the address of the Atlas database, which you find in the settings of the host:
+The commands in `Backend` only use the database on this computer. In the cases below they have to reach the real one. Open a new PowerShell window in `Backend` and type these two lines first. The second one asks for the address of the Atlas database, which you find in the settings of the host:
 
 ```powershell
 $env:NODE_ENV = 'production'
 $env:MONGODB_URI = Read-Host 'Address of the database'
 ```
 
+- **You want an account that only runs MoneyManager,** apart from your money: see [below](#an-account-that-only-runs-moneymanager).
 - **You are locked out:** `npm.cmd run superadmin name@example.com 9876543210 "Your name"` gives the super admin a new password, and prints ten recovery codes for the case that no email comes.
 - **AI has to stop at once:** `npm.cmd run ai -- off`, and later `on`.
 
 Close the window afterwards. It forgets both, so nothing that you try out later can reach the real records.
+
+## An account that only runs MoneyManager
+
+Until version 3, one account did both: it ran MoneyManager and had your own money in it. Now they live apart. Whoever ever gets into one of them does not have the other as well, and the control centre has room of its own. Your entries stay where they are.
+
+1. **Put the new version online first,** the website and the fix for the phones. An older app has no control centre.
+2. **Make a backup:** `ops\Run-Backup.ps1`.
+3. **Choose a second email address of yours.** A mailbox of its own is best. If you have none, Gmail also delivers what is sent to `you+control@gmail.com` to `you@gmail.com`.
+4. Open a PowerShell window in `Backend`, type the two lines [above](#commands-for-the-real-server), and then this, with the second address:
+
+   ```powershell
+   npm.cmd run superadmin you+control@gmail.com 9876543210 "Your name"
+   ```
+
+   It says "IN THE REAL DATABASE" and which account is the super admin now. Type `yes`, and choose a new password that is used nowhere else.
+5. **Write down the ten codes** that it prints. The old ones no longer work. Close the window.
+6. **On the website,** sign in with the second address. The control centre opens. Confirm the address under **You → Confirm your email**, because codes and notices about errors only go to a confirmed one.
+7. **On your phone** nothing changes, and you stay signed in. People and error reports are gone from your Profile.
+
+**If you changed your mind,** the same command with the first address does not work, because there is money in that account. Keep the second one, or make another.
 
 ## Later
 

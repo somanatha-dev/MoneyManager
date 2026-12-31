@@ -35,7 +35,7 @@ test('a browser is named in a few words, and nothing else of what it says is kep
 })
 
 test('your devices', async (t) => {
-  const { config, owner, store, close } = await startTest()
+  const { config, owner, boss: chief, store, close } = await startTest()
   t.after(close)
   const { email, password } = owner
   const phone = (app = 'android 2.0.0 (12)') => createClient(config, { app })
@@ -121,11 +121,10 @@ test('your devices', async (t) => {
     const people = {
       email: 'ravi@example.test',
       name: 'Ravi',
-      role: 'Member',
       password: 'Test-' + randomUUID(),
     }
     const boss = phone()
-    await enter(boss)
+    await enter(boss, undefined, chief)
     const other = phone()
     await join(boss, other, people)
     await enter(other, { name: 'Google Pixel 8', key: next }, people)
@@ -186,11 +185,10 @@ test('your devices', async (t) => {
 
   await t.test('nobody can sign out a device of somebody else, not even the super admin', async () => {
     const boss = phone()
-    await enter(boss, { name: 'Boss' })
+    await enter(boss, { name: 'Boss' }, chief)
     const details = {
       email: 'meena@example.test',
       name: 'Meena',
-      role: 'Member',
       password: 'Test-' + randomUUID(),
     }
     const member = phone()

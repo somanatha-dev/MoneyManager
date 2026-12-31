@@ -2,7 +2,7 @@
 // adds what was changed on this device and is still on its way.
 import { changesBetween, isSame } from './changes.js'
 import { uid } from './model.js'
-import { isAdmin } from './people.js'
+import { isSuper } from './people.js'
 import { follow } from './sync.js'
 
 const nothing = { db: null, revision: 0, mark: '' }
@@ -142,8 +142,8 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
       for (const item of state.waiting)
         if (isTouched(item.command, news)) refuse(item, 'It was changed on another device first.')
     // Nothing else waits for these. If it does not work, the list stays as it is until the next time.
-    if (!isAdmin(me)) {
-      // Whoever is no longer an admin keeps nothing about the others.
+    if (!isSuper(me)) {
+      // Whoever is no longer the super admin keeps nothing about the others.
       if (state.people.length) set({ people: [] })
     } else if (Date.now() - peopleSeen > 60000) loadPeople().catch(() => {})
   }
@@ -331,7 +331,7 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     set({ db: together(), loaded: false, revision: 0 })
     void sync(true)
   }
-  /** Takes the place of the password that an admin gave. This device stays signed in. */
+  /** Takes the place of the password that somebody else chose. This device stays signed in. */
   async function choosePassword(password) {
     const { data } = await call('/me/first-password', { method: 'PUT', body: { password } })
     disk.write('owner', data.me)
@@ -431,14 +431,18 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     /** Who signed in last, to fill in the address next time. */
     lastEmail: () => disk.read('owner')?.email ?? '',
     call,
-    /** For everything around the ledger: who this is, and the people an admin sees. */
+    /** For everything around the ledger: who this is, and the people the super admin sees. */
     update(change) {
       set(change)
       if (change.me) keep()
     },
     sync,
     /** Asks what is new. Under an open sheet nothing moves, so asking then only notices when access has ended. */
-    look: (still) => (still ? call('/ledger/changes?since=' + held.mark).catch(() => {}) : sync(true)),
+    look(still) {
+      if (!still) return sync(true)
+      // Without a ledger there is only the sign-in itself to ask about.
+      return call(held.db ? '/ledger/changes?since=' + held.mark : '/auth/session').catch(() => {})
+    },
     /** Before the app goes to the background, where it may be closed at any time. */
     flush: () => void (writing && flush()),
     signIn,

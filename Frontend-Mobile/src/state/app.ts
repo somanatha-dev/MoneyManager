@@ -21,7 +21,7 @@ import type {
   Summary,
 } from '@/types'
 
-export type View = 'Home' | 'Activity' | 'Plan' | 'Reports' | 'Bills' | 'Profile' | 'People'
+export type View = 'Home' | 'Activity' | 'Plan' | 'Reports' | 'Bills' | 'Profile' | 'People' | 'Health' | 'You'
 export type Toast = {
   message: string
   /** Shows a button that takes it back. */
@@ -88,6 +88,8 @@ export type AppState = {
   payDate: string
   salaryDue: boolean
   accounts: Accounts
+  /** The account that runs MoneyManager is signed in. It has pages of its own, and no money. */
+  control: boolean
   /** False for an account that has not entered its first numbers. */
   started: boolean
   /** Changes that have not reached the server yet. */

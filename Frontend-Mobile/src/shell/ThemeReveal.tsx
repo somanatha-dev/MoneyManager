@@ -9,7 +9,6 @@ import Animated, {
   withTiming,
 } from 'react-native-reanimated'
 import { useScreen } from '@/lib/useScreen'
-import { palette } from '@/theme/palette'
 import { onDrawn, onTurn, type Turn } from '@/theme/turn'
 
 const spread = 430
@@ -25,7 +24,7 @@ function Spread({ turn, done }: { turn: Turn; done: () => void }) {
   const y = turn.from?.absoluteY ?? height / 2
   // Far enough to reach the corner that is furthest away.
   const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + 24
-  const { canvas, accent } = palette[turn.to].page
+  const { canvas, accent } = turn.page
   const open = useSharedValue(0)
   const cover = useSharedValue(1)
   const disc = useAnimatedStyle(() => ({ transform: [{ scale: open.get() }] }))

@@ -36,7 +36,7 @@ npm.cmd run fast
 | Folder | Contents |
 | --- | --- |
 | `src/app` | One file for each screen address (Expo Router). They only point to a screen in `features` |
-| `src/features` | One folder for each area: home, entry, activity, plan, bills, reports, profile, settings, assistant |
+| `src/features` | One folder for each area: home, entry, activity, plan, bills, reports, profile, settings, assistant, and `control` for the super admin |
 | `src/components` | Parts used on more than one screen: buttons, fields, sheets, cards, pickers, charts, and wording that repeats |
 | `src/shell` | What surrounds every screen: the bottom bar or side rail, sheets and messages |
 | `src/state` | The signed-in account and its waiting changes, the ledger in use, preferences, open sheets, and what each screen can read and change |
@@ -51,9 +51,13 @@ npm.cmd run fast
 
 ## Themes and sizes
 
-Colours live only in `src/theme/palette.ts`. The app follows the phone's light or dark setting until one is chosen in Profile. `npm test` fails if a theme misses a colour or if text is too faint to read.
+Colours live only in `src/theme/palette.ts`: `palette`, and `slate` for the control centre. The app follows the phone's light or dark setting until one is chosen in Profile. `npm test` fails if a theme misses a colour or if text is too faint to read.
 
 Screens have one column on phones, two from 700 points, and a side rail from 960. They work from 320 points up, upright or on their side. People who ask their phone for less movement get none.
+
+## Two sides
+
+The account that runs MoneyManager has no money in it and opens other pages: `src/app/control`. `src/app/_layout.tsx` lets nobody reach the pages of the other side, not even with an old link. `control` in `useApp()` says which side is open.
 
 ## Keeping it quick
 
@@ -74,7 +78,7 @@ The phone keeps a copy of the signed-in person's ledger, so the app opens at onc
 
 **The app lock** is off until somebody wants it: **Profile → App lock**. It has a password of its own, with or without the fingerprint, only for opening the app on this phone. The rules are in `src/state/lock.ts`. The page lies over everything and leaves what is open below as it was. A window of the phone that the app opens itself, such as the one for sharing a file, belongs into `lock.outside()`, or coming back from it would lock the app.
 
-The key of the session is in the phone's encrypted storage. The password is never stored. Signing out removes the ledger from the phone, and warns first if something was not sent yet. When an admin ends the access, or someone signs out everywhere because a phone is lost, the ledger also goes from that phone as soon as it is online, together with any backup file that was made there to be shared. Only changes that were never sent stay, for the same person.
+The key of the session is in the phone's encrypted storage. The password is never stored. Signing out removes the ledger from the phone, and warns first if something was not sent yet. When the super admin ends the access, or someone signs out everywhere because a phone is lost, the ledger also goes from that phone as soon as it is online, together with any backup file that was made there to be shared. Only changes that were never sent stay, for the same person.
 
 **A new account is empty.** Home then shows three first steps. **Profile → Backup** saves or restores a file, and can erase everything to start again. **Undo** in the message afterwards takes either back.
 

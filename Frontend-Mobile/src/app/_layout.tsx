@@ -10,6 +10,7 @@ import { useEffect } from 'react'
 import { GestureHandlerRootView } from 'react-native-gesture-handler'
 import { Crash } from '@/shell/Crash'
 import { ThemeReveal } from '@/shell/ThemeReveal'
+import { useApp } from '@/state/app'
 import { listenForErrors } from '@/state/reporter'
 import { SavedApp } from '@/state/SavedApp'
 
@@ -19,6 +20,24 @@ listenForErrors()
 export { Crash as ErrorBoundary }
 
 export const unstable_settings = { anchor: '(tabs)' }
+
+/** The pages with money, or those of the control centre. The others are not even there. */
+function Pages() {
+  const { control } = useApp()
+  return (
+    <Stack screenOptions={{ headerShown: false }}>
+      <Stack.Protected guard={!control}>
+        <Stack.Screen name="(tabs)" />
+        <Stack.Screen name="ask" />
+        <Stack.Screen name="profile" />
+        <Stack.Screen name="people" />
+      </Stack.Protected>
+      <Stack.Protected guard={control}>
+        <Stack.Screen name="control" />
+      </Stack.Protected>
+    </Stack>
+  )
+}
 
 export default function RootLayout() {
   const [loaded, failed] = useFonts({ DMSans_400Regular, DMSans_500Medium, DMSans_600SemiBold, Manrope_600SemiBold })
@@ -30,7 +49,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1 }}>
       <SavedApp>
-        <Stack screenOptions={{ headerShown: false }} />
+        <Pages />
       </SavedApp>
       <ThemeReveal />
     </GestureHandlerRootView>

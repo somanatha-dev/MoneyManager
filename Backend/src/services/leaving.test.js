@@ -16,9 +16,9 @@ const day = 86400000
 async function stage(t, more) {
   const test = await startTest(more)
   t.after(test.close)
-  const { config, owner, store } = test
+  const { config, store } = test
   const boss = createClient(config)
-  await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
+  await boss('auth/sessions', { email: test.boss.email, password: test.boss.password }, { status: 201 })
   const mira = { name: 'Mira', email: 'mira@example.test', password: 'Test-' + randomUUID() }
   const phone = createClient(config)
   mira.id = (await join(boss, phone, mira)).id
@@ -34,7 +34,7 @@ async function stage(t, more) {
     const { revision } = await theirs()
     return boss(`${base}/${mira.id}${path}`, method === 'POST' ? {} : null, { method, version: revision })
   }
-  return { ...test, boss, mira, phone, signIn, leave, theirs, act }
+  return { ...test, chief: test.boss, boss, mira, phone, signIn, leave, theirs, act }
 }
 const fill = async (person) => {
   const { data } = await person('imports/validate', { ledger: sample() }, { version: 0 })
@@ -42,7 +42,7 @@ const fill = async (person) => {
 }
 
 test('somebody deletes their own account, comes back, and leaves for good', async (t) => {
-  const { store, boss, mira, phone, signIn, leave, theirs, act, messages, owner } = await stage(t)
+  const { store, boss, mira, phone, signIn, leave, theirs, act, messages, chief } = await stage(t)
   await store.users.updateOne({ _id: mira.id }, { $set: { verified: true } })
   await fill(phone)
   const tablet = await signIn()
@@ -57,7 +57,7 @@ test('somebody deletes their own account, comes back, and leaves for good', asyn
   })
 
   await t.test('the super admin cannot, because there must always be one', async () => {
-    const { error } = await leave(boss, { password: owner.password }, 403)
+    const { error } = await leave(boss, { password: chief.password }, 403)
     assert.equal(error.code, 'SUPER_ADMIN')
     assert.equal((await store.users.findOne({ role: 'Super admin' }).lean()).removed, undefined)
     await boss('me')
@@ -120,13 +120,8 @@ test('two devices at once: one closes it, and the other hears that it is over', 
   assert.equal(await store.audit.countDocuments({ action: 'left', target: mira.id }), 1)
 })
 
-test('an admin can leave too, and an address that nobody has confirmed gets no email', async (t) => {
-  const { boss, mira, phone, leave, theirs, messages } = await stage(t)
-  await boss(
-    `${base}/${mira.id}/role`,
-    { role: 'Admin' },
-    { method: 'PUT', version: (await theirs()).revision }
-  )
+test('an address that nobody has confirmed gets no email', async (t) => {
+  const { phone, leave, theirs, messages } = await stage(t)
   await leave(phone)
   assert.ok((await theirs()).removed)
   assert.ok(!messages.some(({ day }) => day))
@@ -180,7 +175,7 @@ test('whoever needs a code to sign in needs one for this as well', async (t) => 
 /** Collections that belong to nobody, and why nothing in them has to go. */
 const shared = {
   audit: 'says who changed whose access, only with numbers instead of names, for a year',
-  locks: 'one document for all changes of administrators',
+  locks: 'one document for all changes of the super admin',
   aibudget: 'how much of the free allowance is used, by everybody together',
   emailbudget: 'when emails were sent, never to whom',
 }

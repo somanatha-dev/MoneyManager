@@ -464,7 +464,108 @@ const navyCard: Backdrop = {
   glows: [{ x: 0.96, y: 1, rx: 0.9, ry: 0.9, color: '#2f97e658' }],
 }
 
-export const palette = {
+/** The colours of one theme. */
+export type Palette = { page: Tokens; standout: Tokens; hero: Hero; standoutBackdrop: Backdrop | null }
+
+export const palette: Record<Scheme, Palette> = {
   light: { page: lightPage, standout: lightStandout, hero: lightHero, standoutBackdrop: navyCard },
   dark: { page: darkPage, standout: darkStandout, hero: darkHero, standoutBackdrop: null },
 }
+
+// ---- The control centre. It is slate grey in both themes, so that nobody mixes it up with their own money, which is
+// blue or orange. Everything that is not here is the same as above.
+
+const slateLight: Tokens = {
+  ...lightPage,
+  canvas: '#e7eaef',
+  raised: '#f1f3f6',
+  raisedMore: '#e1e5eb',
+  line: '#dde1e7',
+  ink: '#171d26',
+  muted: '#555f6e',
+  edge: '#1c25330d',
+  accent: '#46566e',
+  accentText: '#3d4c62',
+  accentSoft: '#e6eaf0',
+  action: '#2b3442',
+  select: '#2b3442',
+  bill: '#3d4c62',
+  billSoft: '#e6eaf0',
+  key: '#f1f3f6',
+  strip: { ground: '#e7eaef', button: '#2b3442', ink: '#ffffff', muted: '#ccd4df', on: '#dfe5ee', onInk: '#171d26' },
+  dockLine: '#d3d9e1',
+}
+const slateDark: Tokens = {
+  ...darkPage,
+  canvas: '#10141a',
+  sheet: '#1a2029',
+  card: '#1c222c',
+  raised: '#272f3b',
+  raisedMore: '#36404e',
+  line: '#2b3340',
+  ink: '#f1f4f8',
+  muted: '#a5b0be',
+  accent: '#b9c6d8',
+  onAccent: '#10141a',
+  accentText: '#c3cfdf',
+  accentSoft: '#2b3646',
+  action: '#dfe5ee',
+  onAction: '#171d26',
+  select: '#f1f4f8',
+  onSelect: '#171d26',
+  bill: '#c3cfdf',
+  billSoft: '#2b3646',
+  navOn: '#2b3646',
+  key: '#1f2630',
+  strip: { ground: '#10141a', button: '#ffffff', ink: '#171d26', muted: '#555f6e', on: '#b9c6d8', onInk: '#10141a' },
+  dock: '#232b36',
+}
+/** Cards on paper are white in the dark as well. */
+const slatePaper: Tokens = {
+  ...darkStandout,
+  raised: '#f1f3f6',
+  raisedMore: '#e1e5eb',
+  line: '#dde1e7',
+  ink: '#171d26',
+  muted: '#555f6e',
+  accent: '#46566e',
+  accentText: '#3d4c62',
+  accentSoft: '#e6eaf0',
+  action: '#2b3442',
+  select: '#2b3442',
+  bill: '#3d4c62',
+  billSoft: '#e6eaf0',
+  strip: slateDark.strip,
+}
+const slateHero = (hero: Hero, from: string, to: string): Hero => ({
+  ...hero,
+  backdrop: {
+    angle: 172,
+    stops: [
+      [from, 0],
+      ['#2b3442', 0.6],
+      [to, 1],
+    ],
+    glows: [{ x: 0.92, y: 0.8, rx: 0.78, ry: 0.9, color: '#8fa3bf3d' }],
+  },
+  solid: '#2b3442',
+  ink: '#f1f4f8',
+  muted: '#ccd4df',
+  spend: ['#8796ab', '#b4c0cf', '#dfe5ee'],
+})
+export const slate: Record<Scheme, Palette> = {
+  light: {
+    page: slateLight,
+    standout: slatePaper,
+    hero: slateHero(lightHero, '#1b222c', '#42516a'),
+    standoutBackdrop: null,
+  },
+  dark: {
+    page: slateDark,
+    standout: slatePaper,
+    hero: slateHero(darkHero, '#1f2733', '#364153'),
+    standoutBackdrop: null,
+  },
+}
+/** `control` is for the control centre. */
+export const paletteFor = (scheme: Scheme, control: boolean) => (control ? slate : palette)[scheme]

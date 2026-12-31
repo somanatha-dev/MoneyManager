@@ -70,7 +70,7 @@ export type Account = {
   signOut: () => void
   /** Forgets the copy on this device and brings a new one. What waits is kept. */
   startAgain: () => void
-  /** Takes the place of the password that an admin gave. */
+  /** Takes the place of the password that somebody else chose. */
   choosePassword: (password: string) => Promise<void>
   changePassword: (password: string, currentPassword: string) => Promise<void>
   /** Deletes the account. Gives back something when that also takes a code. */

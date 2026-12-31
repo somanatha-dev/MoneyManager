@@ -1,10 +1,12 @@
-import type { Scheme } from './palette'
+import type { Scheme, Tokens } from './palette'
 
 /** A press on the screen, as buttons report it. */
 export type Point = { absoluteX: number; absoluteY: number }
 export type Turn = {
   now: Scheme
   to: Scheme
+  /** The new colours. */
+  page: Pick<Tokens, 'canvas' | 'accent'>
   from?: Point
   /** Switches the colours. It runs while the new ones cover the whole screen. */
   change: () => void

@@ -22,6 +22,10 @@ const blocks = (name) =>
   }))
 const tokens = (css) => new Map([...css.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]))
 const themes = ['light', 'dark']
+/** The colours of the control centre lie over those of a theme, on the page and on one kind of surface. */
+const control = [
+  ...themeCss('control').matchAll(/:root\[data-side='control'\]\[data-theme='(\w+)'\]([^{]*)\{([^}]*)\}/g),
+].map(([, theme, on, css]) => ({ theme, on: on.trim(), css }))
 
 function luminance(hex) {
   const full = hex.length === 4 ? hex.replace(/[^#]/g, '$&$&') : hex
@@ -57,33 +61,53 @@ test('layout files stay theme-neutral', () => {
   for (const { path, css } of layout) assert.doesNotMatch(css, /data-theme='(dark|light)'/, path)
 })
 
+const pairs = [
+  ['ink', 'canvas sheet raised raised-2'],
+  ['muted', 'canvas sheet raised'],
+  ['accent-text', 'sheet accent-soft'],
+  ['good', 'sheet good-soft'],
+  ['warn', 'sheet warn-soft'],
+  ['danger', 'sheet danger-soft'],
+  ['hero-ink', 'hero-solid'],
+  ['hero-muted', 'hero-solid'],
+  ['on-action', 'action'],
+  ['on-select', 'select'],
+  ['nbtn-i', 'nbtn'],
+  ...['dining', 'car', 'veg', 'fruit', 'rent', 'n1', 'n2', 'n3', 'n4'].map((c) => ['c-' + c, `c-${c}-s`]),
+  ...[0, 1, 2, 3, 4].map((n) => ['heat-i' + n, 'heat-' + n]),
+]
+function isReadable(all, place) {
+  for (const [text, grounds] of pairs)
+    for (const ground of grounds.split(' ')) {
+      const [a, b] = [all.get('--' + text), all.get('--' + ground)]
+      // Gradients and see-through colours are checked in the browser journeys.
+      if (![a, b].every((value) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(value))) continue
+      assert.ok(contrast(a, b) >= 4.5, `${place} ${text} on ${ground}: ${contrast(a, b).toFixed(2)}`)
+    }
+  // The knob of a switch is a shape, not text.
+  assert.ok(contrast(all.get('--on-accent'), all.get('--accent')) >= 3, `${place} switch`)
+}
+
 test('text colours keep readable contrast on every surface', () => {
-  const pairs = [
-    ['ink', 'canvas sheet raised raised-2'],
-    ['muted', 'canvas sheet raised'],
-    ['accent-text', 'sheet accent-soft'],
-    ['good', 'sheet good-soft'],
-    ['warn', 'sheet warn-soft'],
-    ['danger', 'sheet danger-soft'],
-    ['on-action', 'action'],
-    ['on-select', 'select'],
-    ...['dining', 'car', 'veg', 'fruit', 'rent', 'n1', 'n2', 'n3', 'n4'].map((c) => ['c-' + c, `c-${c}-s`]),
-    ...[0, 1, 2, 3, 4].map((n) => ['heat-i' + n, 'heat-' + n]),
-  ]
   for (const theme of themes) {
     const base = tokens(blocks(theme)[0].css)
-    for (const { on, css } of blocks(theme)) {
-      const all = new Map([...base, ...tokens(css)])
-      for (const [text, grounds] of pairs)
-        for (const ground of grounds.split(' ')) {
-          const [a, b] = [all.get('--' + text), all.get('--' + ground)]
-          // Gradients and see-through colours are checked in the browser journeys.
-          if (![a, b].every((value) => /^#([0-9a-f]{3}|[0-9a-f]{6})$/.test(value))) continue
-          assert.ok(contrast(a, b) >= 4.5, `${theme} ${on} ${text} on ${ground}: ${contrast(a, b).toFixed(2)}`)
-        }
-      // The knob of a switch is a shape, not text.
-      assert.ok(contrast(all.get('--on-accent'), all.get('--accent')) >= 3, `${theme} ${on} switch`)
-    }
+    for (const { on, css } of blocks(theme)) isReadable(new Map([...base, ...tokens(css)]), `${theme} ${on}`)
+  }
+})
+
+test('the control centre has colours of its own, for things that both themes have', () => {
+  assert.deepEqual(new Set(control.map(({ theme }) => theme)), new Set(themes))
+  for (const { theme, on, css } of control) {
+    const base = blocks(theme)
+    const own = tokens(css)
+    const page = tokens(control.find((x) => x.theme === theme && !x.on).css)
+    for (const name of own.keys()) assert.ok(tokens(base[0].css).has(name), `${theme} ${name}`)
+    const under = base.find((block) => block.on === on)
+    // The browser reads them in this order, because a longer rule wins.
+    isReadable(new Map([...tokens(base[0].css), ...page, ...tokens(under.css), ...own]), `control ${theme} ${on}`)
+    if (!on)
+      for (const name of ['--canvas', '--accent', '--hero'])
+        assert.notEqual(own.get(name), tokens(base[0].css).get(name))
   }
 })
 

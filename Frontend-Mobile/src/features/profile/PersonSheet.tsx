@@ -1,12 +1,12 @@
 import { StyleSheet, View } from 'react-native'
 import { Button, IconButton, TextButton } from '@/components/buttons'
 import { Avatar, Empty, Note, RowItem, Tile } from '@/components/cards'
-import { Segments, Switch } from '@/components/controls'
+import { Switch } from '@/components/controls'
 import { Form, Message } from '@/components/fields'
 import { Sheet, useSlot } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { label } from '@/domain/model.js'
-import { can, firstName, initials, personHint, personStatus, roleNotes, rolesFor, showMobile } from '@/domain/people.js'
+import { firstName, initials, personHint, personStatus, showMobile } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
 import { useColors } from '@/theme/ThemeProvider'
@@ -68,7 +68,6 @@ function Deleted({ person }: { person: Person }) {
 
 function Controls({ person }: { person: Person }) {
   const { accounts, open, setToast } = useApp()
-  const { me } = accounts
   const { danger } = useColors()
   const toggle = useAccess()
   const { busy, message, run } = useTask()
@@ -126,28 +125,15 @@ function Controls({ person }: { person: Person }) {
         <RowItem
           lead={<Tile icon="clock" />}
           title="Changes"
-          text="What admins did with this account"
+          text="What was done with this account"
           arrow
           onPress={() => open('history', { id })}
         />
       </View>
-      {can(me, person, 'role') && (
-        <>
-          <Segments
-            label="Role"
-            values={rolesFor(me)}
-            value={person.role}
-            select={(role) => role !== person.role && run(() => accounts.setRole(person, role))}
-          />
-          <Text color="muted">{roleNotes[person.role]}</Text>
-        </>
-      )}
       <Message>{message}</Message>
-      {can(me, person, 'remove') && (
-        <TextButton icon="trash" color={danger} style={styles.remove} onPress={() => open('removePerson', { id })}>
-          Delete account
-        </TextButton>
-      )}
+      <TextButton icon="trash" color={danger} style={styles.remove} onPress={() => open('removePerson', { id })}>
+        Delete account
+      </TextButton>
     </Form>
   )
 }

@@ -80,7 +80,7 @@ document.addEventListener('DOMContentLoaded', () => {
       by === 'mobile' ? ['mobile number', 'Ask'] : ['email address', 'Look into the spam folder too, or ask']
     $('#sent').textContent =
       `If ${typed.get()} has an account, the code is on its way to its ${place}. ` +
-      `Nothing after a minute? ${help} your admin for a new password.`
+      `Nothing after a minute? ${help} the person who runs MoneyManager.`
     wait(seconds)
   }
 
@@ -99,7 +99,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('#sent').textContent = problem
       ? ''
       : `It is on its way to ${to} and works for 10 minutes. Nothing after a minute? Look into the spam folder too. ` +
-        'If that is not your address, ask your admin.'
+        'If that is not your address, ask the person who runs MoneyManager.'
     if (problem) say(problems[problem])
     wait(seconds)
   }

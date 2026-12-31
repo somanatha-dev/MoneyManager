@@ -198,7 +198,7 @@ test('months of use in any order stay correct on every device', async (t) => {
 })
 
 test('of several things at the same moment, exactly one happens', async (t) => {
-  const { config, owner, store, messages, close } = await startTest({ codesPerAddress: 100 })
+  const { config, owner, boss, store, messages, close } = await startTest({ codesPerAddress: 100 })
   t.after(close)
   const client = await signedIn(config, owner)
   await client('ledger', {}, { status: 201 })
@@ -266,7 +266,9 @@ test('of several things at the same moment, exactly one happens', async (t) => {
     assert.equal(await store.categories.countDocuments({ ledger: { $nin: known } }), 0)
   })
   await t.test('accounts for one address', async () => {
-    const { good, bad } = await together(6, 'admin/people', { name: 'Twin', email: 'twin@example.test' })
+    const as = (await signedIn(config, boss)).headers()
+    const details = { name: 'Twin', email: 'twin@example.test' }
+    const { good, bad } = await together(6, 'admin/people', details, { as })
     assert.deepEqual([good.length, new Set(bad)], [1, new Set([409])])
     const { person, password } = good[0].data
     const twin = await signedIn(config, { email: person.email, password })
@@ -275,16 +277,17 @@ test('of several things at the same moment, exactly one happens', async (t) => {
       as: twin.headers(),
     })
     assert.equal(first.good.length, 1)
-    const promoted = await together(
+    const changed = await together(
       5,
-      `admin/people/${person.id}/role`,
-      { role: 'Admin' },
+      `admin/people/${person.id}/access`,
+      { on: false },
       {
+        as,
         method: 'PUT',
         version: first.good[0].data.me.revision,
       }
     )
-    assert.equal(promoted.good.length, 1)
+    assert.equal(changed.good.length, 1)
   })
   await t.test('codes for a forgotten password, the right code, and what it opens', async () => {
     const as = { 'X-Client': 'native' }

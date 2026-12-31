@@ -1,11 +1,15 @@
 // What must hold on every screen: both themes, every size, hidden amounts, readable text.
 import assert from 'node:assert/strict'
-import { book, desktop, phone, run } from './harness.mjs'
+import { createRequire } from 'node:module'
+import { book, boss, desktop, owner, phone, run } from './harness.mjs'
 
-const screens = ['Home', 'Activity', 'Plan', 'Reports', 'Bills', 'Profile', 'People', 'Ask']
+const { createClient } = createRequire(import.meta.url)('../../../Backend/src/db/testStore.js')
+const screens = ['Home', 'Activity', 'Plan', 'Reports', 'Bills', 'Profile', 'Ask']
+/** The pages of the super admin. */
+const control = ['People', 'Health', 'You']
 const people = [
-  { name: 'Ravi Kumar', email: 'ravi@example.test', role: 'Member' },
-  { name: 'Meenakshi Sundaram Venkataraman', email: 'meenakshi.sundaram@example.test', role: 'Admin' },
+  { name: 'Ravi Kumar', email: 'ravi@example.test' },
+  { name: 'Meenakshi Sundaram Venkataraman', email: 'meenakshi.sundaram@example.test' },
 ]
 const widths = [320, 360, 390, 430, 560, 699, 700, 820, 959, 960, 1100, 1199, 1200, 1440, 1639, 1640, 1920]
 
@@ -219,10 +223,24 @@ async function lookEverywhere(p, name) {
   }
   return found
 }
-const everySize = (screen) => ({
+/** Something broke, so that there is something to read. */
+async function somethingBroke({ server, p }) {
+  const client = createClient(server.config)
+  await client('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
+  const what = "TypeError: Cannot read properties of undefined (reading 'rows')"
+  const place = ['at total (index.android.bundle:1:2345)', 'at draw (index.android.bundle:1:99)']
+  await client('reports', { kind: 'crash', what, place, screen: 'Reports, entry' }, { status: 202 })
+  await p.reload()
+  await p.locator('main').waitFor()
+}
+const everySize = (screen, options = {}) => ({
   hash: '#' + screen,
   people,
-  async run({ p }) {
+  ...options,
+  async run({ p, server }) {
+    if (options.as) await somethingBroke({ p, server })
+    // Everything that is asked for is there.
+    await p.waitForLoadState('networkidle')
     assert.deepEqual((await lookEverywhere(p, screen)).slice(0, 12), [])
   },
 })
@@ -239,28 +257,39 @@ const sheets = {
   edit: ['Bills', 'Edit'],
   history: ['Bills', 'History'],
   bill: ['Bills', 'Add a bill'],
-  invite: ['People', 'Create account'],
-  person: ['People', /./, '.person:visible'],
-  // The last word is tapped in the sheet that opens first.
-  details: ['People', /./, '.person:visible', /^Details/],
-  newPassword: ['People', /./, '.person:visible', /^New password/],
-  changes: ['People', /./, '.person:visible', /^Changes/],
-  remove: ['People', /./, '.person:visible', 'Delete account'],
   password: ['Profile', /^Password/],
   devices: ['Profile', /^Your devices/],
   privacy: ['Profile', /^Your privacy/],
   leave: ['Profile', /^Delete my account/],
   export: ['Profile', /^Export/],
-  recoveryCodes: ['Profile', /^Recovery codes/],
-  reports: ['Profile', 'Open', '.profile-reports'],
   categories: ['Profile', /^Categories/],
   backup: ['Profile', /^Backup/],
   review: ['Home', /^₹1,000$/, '.home-today'],
 }
-const sheetLooks = (size) => ({
+const controlSheets = {
+  invite: ['People', 'Create account'],
+  all: ['People', 'Changes'],
+  person: ['People', /./, '.person:visible'],
+  // The last word is tapped in the sheet that opens first.
+  used: ['People', /^Asha Rao/, '.people-list', /^Forgotten password/],
+  details: ['People', /./, '.person:visible', /^Details/],
+  newPassword: ['People', /^Ravi Kumar/, '.people-list', /^New password/],
+  changes: ['People', /./, '.person:visible', /^Changes/],
+  remove: ['People', /./, '.person:visible', 'Delete account'],
+  reports: ['Health', 'Open', '.profile-reports'],
+  report: ['Health', /^Asha Rao/, '.profile-reports'],
+  me: ['You', 'Edit'],
+  password: ['You', /^Password/],
+  devices: ['You', /^Your devices/],
+  recoveryCodes: ['You', /^Recovery codes/],
+  privacy: ['You', /^Your privacy/],
+}
+const sheetLooks = (size, sheets, options = {}) => ({
   size,
   people,
-  async run({ p, click, tap, sheet, closed }) {
+  ...options,
+  async run({ p, server, click, tap, sheet, closed }) {
+    if (options.as) await somethingBroke({ p, server })
     const found = []
     for (const [name, [screen, opener, area, inner]] of Object.entries(sheets)) {
       if (!p.url().endsWith('#' + screen)) await visit(p, screen)
@@ -282,64 +311,81 @@ const sheetLooks = (size) => ({
   },
 })
 
-run({
-  'long-names': {
-    ledger: longNames(),
-    people: [
-      {
-        name: sentence.slice(0, 58),
-        email: 'a.very.long.address.that.somebody.really.has@subdomain.example.test',
-        role: 'Member',
-      },
-      { name: oneWord, email: oneWord.toLowerCase() + '@example.test', role: 'Admin' },
-    ],
-    async run({ p, escape, closed }) {
-      const found = []
-      const look = async (place) => {
-        await p.waitForTimeout(250)
-        for (const text of await p.evaluate(outgrown, await p.evaluateHandle(() => document.body)))
-          found.push(place + ': ' + text)
+/** Goes to every page in several widths, and opens these sheets, all of them with names of any length. */
+const longLook = (screens, sheets, options) => ({
+  ledger: longNames(),
+  people: [
+    { name: sentence.slice(0, 58), email: 'a.very.long.address.that.somebody.really.has@subdomain.example.test' },
+    { name: oneWord, email: oneWord.toLowerCase() + '@example.test' },
+  ],
+  ...options,
+  async run({ p, escape, closed }) {
+    const found = []
+    const look = async (place) => {
+      await p.waitForTimeout(250)
+      for (const text of await p.evaluate(outgrown, await p.evaluateHandle(() => document.body)))
+        found.push(place + ': ' + text)
+    }
+    for (const width of [320, 390, 760, 1100, 1440]) {
+      await p.setViewportSize({ width, height: 900 })
+      for (const name of screens) {
+        await visit(p, name)
+        await look(`${width} ${name}`)
       }
-      for (const width of [320, 390, 760, 1100, 1440]) {
-        await p.setViewportSize({ width, height: 900 })
-        for (const name of screens) {
-          await visit(p, name)
-          await look(`${width} ${name}`)
+    }
+    for (const width of [320, 1440]) {
+      await p.setViewportSize({ width, height: 900 })
+      for (const [name, button] of sheets) {
+        await visit(p, name)
+        const target = p.getByRole('button', { name: button }).filter({ visible: true }).first()
+        if (!(await target.count())) {
+          found.push(`${width} ${name}: no button ${button}`)
+          continue
         }
+        await target.click()
+        await p.locator('dialog[open]').first().waitFor()
+        await look(`${width} ${name} ${button}`)
+        await escape()
+        await closed()
       }
-      for (const width of [320, 1440]) {
-        await p.setViewportSize({ width, height: 900 })
-        for (const [name, button] of [
-          ['Home', /^How it works/],
-          ['Home', /^(?:Add|Add an entry)$/],
-          ['Profile', /^Categories/],
-          ['Profile', /^Edit$/],
-          ['Bills', /^Mark as paid/],
-          ['Bills', /^History/],
-          ['Bills', /^Edit$/],
-          ['People', /^Create account/],
-        ]) {
-          await visit(p, name)
-          const target = p.getByRole('button', { name: button }).filter({ visible: true }).first()
-          if (!(await target.count())) {
-            found.push(`${width} ${name}: no button ${button}`)
-            continue
-          }
-          await target.click()
-          await p.locator('dialog[open]').first().waitFor()
-          await look(`${width} ${name} ${button}`)
-          await escape()
-          await closed()
-        }
-      }
-      assert.deepEqual(found, [])
-    },
+    }
+    assert.deepEqual(found, [])
   },
+})
+
+run({
+  'long-names': longLook(screens, [
+    ['Home', /^How it works/],
+    ['Home', /^(?:Add|Add an entry)$/],
+    ['Profile', /^Categories/],
+    ['Profile', /^Edit$/],
+    ['Bills', /^Mark as paid/],
+    ['Bills', /^History/],
+    ['Bills', /^Edit$/],
+  ]),
+  'long-names-in-control': longLook(
+    control,
+    [
+      ['People', /^Create account/],
+      ['People', /^Changes/],
+      ['People', /^I bought/],
+      ['People', /^Krishna/],
+      ['You', /^Edit$/],
+    ],
+    { as: boss, ledger: null }
+  ),
 
   ...Object.fromEntries(screens.map((screen) => ['every-size-' + screen, everySize(screen)])),
-  'sheets-small': sheetLooks({ width: 320, height: 640 }),
-  'sheets-phone': sheetLooks(phone),
-  'sheets-desktop': sheetLooks(desktop),
+  ...Object.fromEntries(control.map((screen) => ['every-size-' + screen, everySize(screen, { as: boss })])),
+  // One account for both, as before version 3.
+  'every-size-Profile-of-both': everySize('Profile', { both: true }),
+  'every-size-People-of-both': everySize('People', { both: true }),
+  'sheets-small': sheetLooks({ width: 320, height: 640 }, sheets),
+  'sheets-phone': sheetLooks(phone, sheets),
+  'sheets-desktop': sheetLooks(desktop, sheets),
+  'control-sheets-small': sheetLooks({ width: 320, height: 640 }, controlSheets, { as: boss }),
+  'control-sheets-phone': sheetLooks(phone, controlSheets, { as: boss }),
+  'control-sheets-desktop': sheetLooks(desktop, controlSheets, { as: boss }),
 
   // Someone new sees empty pages first, and they have to look right as well.
   'every-size-of-a-new-account': {

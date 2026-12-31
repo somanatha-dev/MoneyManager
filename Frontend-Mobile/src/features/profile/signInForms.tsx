@@ -126,7 +126,7 @@ export function Login({ progress, go }: StepProps) {
           Forgot your password?
         </TextButton>
         <Text kind="sub" center>
-          New here? Ask your admin for an account.
+          New here? Ask the person who runs MoneyManager for an account.
         </Text>
       </View>
       {onPhone && (
@@ -267,8 +267,8 @@ export function EnterCode({ progress, go }: StepProps) {
       hint={
         `If ${email} has an account, the code is on its way to its ` +
         (by === 'email'
-          ? 'email address. Nothing after a minute? Look into the spam folder too, or ask your admin for a new password.'
-          : 'mobile number. Nothing after a minute? Ask your admin for a new password.')
+          ? 'email address. Nothing after a minute? Look into the spam folder too, or ask the person who runs MoneyManager.'
+          : 'mobile number. Nothing after a minute? Ask the person who runs MoneyManager.')
       }
       again={again}
       check={async (code) => {
@@ -306,7 +306,7 @@ export function ProveIt({ progress, go }: StepProps) {
       hint={
         problem
           ? ''
-          : `It is on its way to ${to} and works for 10 minutes. Nothing after a minute? Look into the spam folder too. If that is not your address, ask your admin.`
+          : `It is on its way to ${to} and works for 10 minutes. Nothing after a minute? Look into the spam folder too. If that is not your address, ask the person who runs MoneyManager.`
       }
       problem={problem && problems[problem]}
       again={again}

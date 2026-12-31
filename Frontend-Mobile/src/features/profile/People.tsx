@@ -1,5 +1,5 @@
 import { Redirect } from 'expo-router'
-import { useState } from 'react'
+import { useState, type ComponentProps } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button } from '@/components/buttons'
 import { Avatar, Between, Card, Empty, RowItem, Standout } from '@/components/cards'
@@ -7,17 +7,20 @@ import { FindField } from '@/components/fields'
 import { Columns, Page, PageHead } from '@/components/Page'
 import { Text } from '@/components/Text'
 import { label } from '@/domain/model.js'
-import { initials, isAdmin, isSuper } from '@/domain/people.js'
+import { accessText, initials, isSuper } from '@/domain/people.js'
+import { ControlPage } from '@/features/control/ControlPage'
+import { UpdateCard } from '@/features/home/UpdateCard'
 import { useApp } from '@/state/app'
+import { useRelease } from '@/state/release'
 import { display } from '@/theme/type'
 import type { Person } from '@/types'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow'
 
 function Summary() {
-  const { accounts, open } = useApp()
+  const { accounts, control, open } = useApp()
   const people = accounts.people.filter((person) => !person.erasedOn)
   return (
-    <Standout>
+    <Standout ground={control ? 'paper' : 'flip'}>
       <Between>
         <View>
           <Text kind="sub">Can sign in</Text>
@@ -37,11 +40,9 @@ function Summary() {
         <Button style={styles.button} tone="primary" size="large" icon="userPlus" onPress={() => open('invite')}>
           Create account
         </Button>
-        {isSuper(accounts.me) && (
-          <Button style={styles.button} size="large" icon="clock" onPress={() => open('history')}>
-            Changes
-          </Button>
-        )}
+        <Button style={styles.button} size="large" icon="clock" onPress={() => open('history')}>
+          Changes
+        </Button>
       </View>
     </Standout>
   )
@@ -86,10 +87,8 @@ function PeopleList() {
   const found = people.filter((person) =>
     `${person.name} ${person.email} ${person.phone}`.toLowerCase().includes(query.trim().toLowerCase())
   )
-  const here = found.filter((person) => !person.erasedOn)
   const groups: [string, Person[]][] = [
-    ['Admins', here.filter((person) => person.role === 'Admin')],
-    ['Members', here.filter((person) => person.role === 'Member')],
+    ['Accounts', found.filter((person) => !person.erasedOn)],
     ['Deleted', found.filter((person) => person.erasedOn)],
   ]
   return (
@@ -105,18 +104,27 @@ function PeopleList() {
   )
 }
 
+/** The first page of the control centre. For a super admin from before version 3 it opens over their Profile. */
 export function People() {
-  const { accounts } = useApp()
-  // Whoever is not an admin, or not any more, has nothing to do here.
-  if (!accounts.signedOut && !isAdmin(accounts.me)) return <Redirect href="/profile" />
+  const { accounts, control } = useApp()
+  const { newer } = useRelease()
+  const parts: ComponentProps<typeof Columns>['parts'] = [
+    { key: 'summary', node: <Summary /> },
+    { key: 'list', side: 'right', node: <PeopleList /> },
+  ]
+  if (control)
+    return (
+      <ControlPage
+        title="People"
+        text={accessText(accounts.people.filter((person) => !person.erasedOn))}
+        parts={[newer && { key: 'update', side: 'both', node: <UpdateCard release={newer} /> }, ...parts]}
+      />
+    )
+  // Whoever is not the super admin, or not any more, has nothing to do here.
+  if (!accounts.signedOut && !isSuper(accounts.me)) return <Redirect href="/profile" />
   return (
     <Page bare head={<PageHead plain title="People" back="Profile" />}>
-      <Columns
-        parts={[
-          { key: 'summary', node: <Summary /> },
-          { key: 'list', side: 'right', node: <PeopleList /> },
-        ]}
-      />
+      <Columns parts={parts} />
     </Page>
   )
 }

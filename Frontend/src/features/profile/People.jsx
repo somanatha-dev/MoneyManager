@@ -5,7 +5,8 @@ import { Empty } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { PageHead } from '../../components/PageHead.jsx'
 import { label } from '../../domain/model.js'
-import { initials, isSuper } from '../../domain/people.js'
+import { accessText, initials } from '../../domain/people.js'
+import { ControlHead } from '../control/ControlHead.jsx'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow.jsx'
 
 /** Someone whose account was deleted, until it is erased. */
@@ -39,21 +40,24 @@ function Group({ title, people }) {
 }
 
 export function People() {
-  const { accounts, open } = useApp()
+  const { accounts, control, open } = useApp()
   const [query, setQuery] = useState('')
   const people = accounts.people.filter((person) => !person.erasedOn)
   const found = accounts.people.filter((person) =>
     `${person.name} ${person.email} ${person.phone}`.toLowerCase().includes(query.trim().toLowerCase())
   )
   const groups = [
-    ['Admins', found.filter((person) => !person.erasedOn && person.role === 'Admin')],
-    ['Members', found.filter((person) => !person.erasedOn && person.role === 'Member')],
+    ['Accounts', found.filter((person) => !person.erasedOn)],
     ['Deleted', found.filter((person) => person.erasedOn)],
   ].filter(([, members]) => members.length)
   return (
     <>
-      <PageHead title="People" back="Profile" />
-      <Standout className="people-summary">
+      {control ? (
+        <ControlHead title="People">{accessText(people)}</ControlHead>
+      ) : (
+        <PageHead title="People" back="Profile" />
+      )}
+      <Standout ground={control ? 'paper' : 'flip'} className="people-summary">
         <div className="between">
           <span>
             <span className="sub">Can sign in</span>
@@ -69,12 +73,10 @@ export function People() {
             <Icon name="userPlus" />
             Create account
           </button>
-          {isSuper(accounts.me) && (
-            <button type="button" className="btn large" onClick={() => open('history')}>
-              <Icon name="clock" />
-              Changes
-            </button>
-          )}
+          <button type="button" className="btn large" onClick={() => open('history')}>
+            <Icon name="clock" />
+            Changes
+          </button>
         </div>
       </Standout>
       <div className="people-groups">

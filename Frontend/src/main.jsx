@@ -1,6 +1,6 @@
 import { createRoot } from 'react-dom/client'
 import './styles/index.css'
-import { Ledger } from './app/Ledger.jsx'
+import { App } from './app/App.jsx'
 import { start } from './app/session.js'
 import { Safe, Trouble } from './app/Trouble.jsx'
 
@@ -9,7 +9,7 @@ start().then(
   () =>
     root.render(
       <Safe>
-        <Ledger />
+        <App />
       </Safe>
     ),
   (error) => root.render(<Trouble title="Not connected">{error.message}</Trouble>)

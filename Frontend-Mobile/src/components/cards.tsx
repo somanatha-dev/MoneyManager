@@ -1,7 +1,6 @@
 import type { ReactNode } from 'react'
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native'
 import { label } from '@/domain/model.js'
-import { palette } from '@/theme/palette'
 import type { Point } from '@/theme/turn'
 import { createStyles, PaperColors, StandoutColors, useColors, useTheme } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
@@ -19,8 +18,7 @@ export function Card({ children, style }: Box) {
 
 function StarCard({ children, style, joined }: Box & { joined: boolean }) {
   const styles = useStyles()
-  const { scheme, colors } = useTheme()
-  const backdrop = colors === palette[scheme].standout ? palette[scheme].standoutBackdrop : null
+  const { backdrop } = useTheme()
   return (
     <View style={[styles.card, styles.star, joined && styles.joined, style]}>
       {backdrop && (

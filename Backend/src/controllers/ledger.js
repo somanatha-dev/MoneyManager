@@ -21,11 +21,16 @@ module.exports = function ledger(r, s, p) {
       return { meta: { revision: ledger.revision, mark } }
     return read(s, req.me._id, req.today, mark)
   }
-  /** Everything an app needs to start: who is signed in, their ledger if there is one, and the Home page settings. */
+  /**
+   * Everything an app needs to start: who is signed in, their ledger if there is one, and the Home page settings. An app
+   * that hears of the account that runs MoneyManager opens the control centre instead.
+   */
   r.get('/bootstrap', async (req) => {
     const { meta, ...found } = (await news(req)) || { meta: { revision: 0 }, ledger: null }
     send(req, { me: profile(req.me), preferences: req.me.prefs || {}, ...found }, meta)
   })
+  // From here on everything is about money, also in the files that follow in ../app.js.
+  r.use(p.money)
   r.get('/ledger/changes', async (req) => {
     const found = await news(req)
     check(found, 'Start a ledger first.', 404, 'NO_LEDGER')

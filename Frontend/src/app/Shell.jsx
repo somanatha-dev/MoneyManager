@@ -1,11 +1,12 @@
 import { Activity as Keep, memo, startTransition, useEffect, useState } from 'react'
 import { AppContext, ChatContext, useApp } from './context.js'
 import { Dialogs } from './dialogs.jsx'
+import { NavLink, SkipLink, Toast } from './parts.jsx'
 import { Avatar } from '../components/cards.jsx'
 import { IconButton } from '../components/controls.jsx'
 import { FormError } from '../components/fields.jsx'
 import { BrandMark, Icon } from '../components/icons.jsx'
-import { initials, isAdmin } from '../domain/people.js'
+import { initials, isSuper } from '../domain/people.js'
 import { Activity } from '../features/activity/Activity.jsx'
 import { prepareChat } from '../features/assistant/load.js'
 import { LazyChat } from '../features/assistant/parts.jsx'
@@ -31,16 +32,7 @@ function NavLinks({ page }) {
   const { navigate } = useApp()
   const active = tabOf(page)
   return tabs.map(([name, icon], index) => (
-    <button
-      key={name}
-      type="button"
-      className="nav-link"
-      aria-current={index === active ? 'page' : undefined}
-      onClick={() => navigate(name)}
-    >
-      <Icon name={icon} size={22} weight={index === active ? 2.1 : 1.75} />
-      {name}
-    </button>
+    <NavLink key={name} name={name} icon={icon} on={index === active} onClick={() => navigate(name)} />
   ))
 }
 
@@ -105,26 +97,6 @@ function Dock({ page }) {
   )
 }
 
-function Toast({ toast }) {
-  const { setToast, prefs } = useApp()
-  const { message, undo, problem } = toast
-  return (
-    <div className="toast" role="status" key={message}>
-      <span className={problem ? 'tile warn round' : 'tile good round'}>
-        <Icon name={problem ? 'info' : 'check'} size={18} weight={2.4} />
-      </span>
-      <span>{prefs.hidden ? message.replace(/₹[\d,.]+/g, '••••') : message}</span>
-      {undo ? (
-        <button type="button" className="btn small outline" onClick={undo}>
-          Undo
-        </button>
-      ) : (
-        <IconButton icon="close" label="Dismiss message" onClick={() => setToast(null)} />
-      )}
-    </div>
-  )
-}
-
 /** One page. It is drawn again when the ledger changes, but not when another page opens. */
 const Page = memo(function Page({ name, seen }) {
   const { date } = useApp()
@@ -153,7 +125,7 @@ function Pages({ page, seen }) {
   }, [])
   return Object.keys(screens).map((name) => {
     const open = name === page
-    const wanted = ready && (name !== 'People' || isAdmin(accounts.me))
+    const wanted = ready && (name !== 'People' || isSuper(accounts.me))
     return (
       (open || wanted || seen.includes(name)) && (
         <Keep key={name} mode={open ? 'visible' : 'hidden'}>
@@ -169,17 +141,7 @@ export function Shell({ context, chat, page, seen, stack, toast, warning, notice
   return (
     <AppContext.Provider value={context}>
       <ChatContext.Provider value={chat}>
-        <a
-          className="skip"
-          href="#main"
-          onClick={(event) => {
-            // The address already names the current page, so move focus without changing it.
-            event.preventDefault()
-            document.getElementById('main').focus()
-          }}
-        >
-          Skip to content
-        </a>
+        <SkipLink />
         <div className="app" data-page={page}>
           <Rail page={page} />
           <main

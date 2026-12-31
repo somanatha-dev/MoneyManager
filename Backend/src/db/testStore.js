@@ -5,24 +5,38 @@ const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const { createApp } = require('../app')
 const { checkAnswer } = require('../routes/contract')
-const { makeSuperAdmin } = require('../services/identity')
+const { hash, makeSuperAdmin, newAccount } = require('../services/identity')
 const { createGroq } = require('../ai/groq')
 const fake = require('../ai/fake')
 const { follow } = require('../../../Frontend/src/domain/sync.js')
 
-/** Who can sign in from the start. The password is a different one in every run. */
+/** Who can sign in from the start: somebody with money of their own, and the super admin, who has none. */
 const owner = {
   email: 'owner@example.test',
   name: 'Test owner',
   phone: '9000000001',
+  // A different one in every run.
   password: 'Test-' + randomUUID(),
+}
+const boss = {
+  email: 'boss@example.test',
+  name: 'Test boss',
+  phone: '9000000002',
+  password: 'Test-' + randomUUID(),
+}
+/** An account that is in use already, without the first sign-in that a new person has to go through. */
+async function addAccount(store, { password, ...details }) {
+  const known = { role: 'Member', invited: false, temporary: false, password: await hash(password) }
+  const [{ _id }] = await store.users.create([newAccount({ ...details, ...known })])
+  return String(_id)
 }
 
 /**
- * A private set of collections and a server for them. With `answers`, a pretend Groq gives those. Nothing is ever sent:
+ * A private set of collections and a server for them. `who` and `chief` say more about the owner and the super admin. With
+ * `answers`, a pretend Groq gives those. Nothing is ever sent:
  * emails and codes end up in `messages`.
  */
-async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
+async function startTest({ answers, env = {}, who = {}, chief = {}, ...extra } = {}) {
   const prefix = 'test_' + randomUUID().replaceAll('-', '') + '_'
   const store = await connect(testAddress(), { prefix })
   const messages = []
@@ -45,10 +59,14 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
   server.keepAliveTimeout = 65000
   await require('node:events').once(server, 'listening')
   config.origin += ':' + server.address().port
-  await makeSuperAdmin(store, { ...owner, ...who }).catch(async (error) => {
+  const people = { owner: { ...owner, ...who }, boss: { ...boss, ...chief } }
+  try {
+    await makeSuperAdmin(store, people.boss)
+    people.owner.id = await addAccount(store, people.owner)
+  } catch (error) {
     await close()
     throw error
-  })
+  }
   async function close() {
     await new Promise((resolve) => {
       server.close(resolve)
@@ -63,7 +81,7 @@ async function startTest({ answers, env = {}, who = {}, ...extra } = {}) {
     }
     await store.db.close()
   }
-  return { store, owner: { ...owner, ...who }, config, messages, groq, close }
+  return { store, ...people, config, messages, groq, close }
 }
 /**
  * An app in a test. It follows every answer the way the real ones do, and checks that nothing is missed and that the
@@ -117,11 +135,11 @@ function createClient(config, { app } = {}) {
   request.headers = () => ({ 'X-Client': 'native', Authorization: 'Bearer ' + auth })
   return request
 }
-/** Creates an account, and lets its owner sign in for the first time like a new person would. */
-async function join(admin, person, { password, ...details }) {
-  const { data } = await admin('admin/people', details, { status: 201 })
+/** The super admin creates an account, and its owner signs in for the first time like a new person would. */
+async function join(boss, person, { password, ...details }) {
+  const { data } = await boss('admin/people', details, { status: 201 })
   await person('auth/sessions', { email: details.email, password: data.password }, { status: 201 })
   await person('me/first-password', { password }, { method: 'PUT' })
   return data.person
 }
-module.exports = { startTest, createClient, join }
+module.exports = { addAccount, createClient, join, startTest }

@@ -12,7 +12,8 @@ import { reminderCommand } from '@/domain/commands.js'
 import { clock, effective, label, twelve } from '@/domain/model.js'
 import { askShort, askTitle } from '@/domain/moving.js'
 import { ordinal } from '@/domain/observe.js'
-import { accessText, initials, isAdmin, isSuper, showMobile } from '@/domain/people.js'
+import { apartCommand, apartHow, apartNote, apartText, apartTitle } from '@/domain/control.js'
+import { accessText, initials, isSuper, showMobile } from '@/domain/people.js'
 import { build, fix, version } from '@/lib/version'
 import { reportsPromise } from '@/domain/privacy.js'
 import { useApp } from '@/state/app'
@@ -76,11 +77,17 @@ function Detail({ icon, name, value, first }: { icon: string; name: string; valu
   )
 }
 
-function Contact() {
-  const { accounts, db, month, prefs, changePrefs, scheme, setTheme, open } = useApp()
+function Payday() {
+  const { db, month } = useApp()
+  const { payday } = effective(db.rates, month)
+  return <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
+}
+
+/** Also in the control centre, which has no amounts to hide and no payday. */
+export function Contact() {
+  const { accounts, control, prefs, changePrefs, scheme, setTheme, open } = useApp()
   const { me } = accounts
   const dark = scheme === 'dark'
-  const { payday } = effective(db.rates, month)
   return (
     <Standout
       ground="paper"
@@ -97,13 +104,17 @@ function Contact() {
               icon: dark ? 'sun' : 'moon',
               onPress: (at) => setTheme(dark ? 'light' : 'dark', at),
             },
-            {
-              key: 'hide',
-              title: prefs.hidden ? 'Show ₹' : 'Hide ₹',
-              icon: prefs.hidden ? 'eyeOff' : 'eye',
-              on: prefs.hidden,
-              onPress: () => changePrefs({ hidden: !prefs.hidden }),
-            },
+            ...(control
+              ? []
+              : [
+                  {
+                    key: 'hide',
+                    title: prefs.hidden ? 'Show ₹' : 'Hide ₹',
+                    icon: prefs.hidden ? 'eyeOff' : 'eye',
+                    on: prefs.hidden,
+                    onPress: () => changePrefs({ hidden: !prefs.hidden }),
+                  },
+                ]),
             { title: 'Sign out', icon: 'signout', onPress: () => open('signOut') },
           ]}
         />
@@ -111,7 +122,7 @@ function Contact() {
     >
       <Detail first icon="mail" name={me.verified === false ? 'Email, not confirmed yet' : 'Email'} value={me.email} />
       <Detail icon="phone" name="Mobile number" value={showMobile(me.phone) || 'Not added'} />
-      <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
+      {!control && <Payday />}
     </Standout>
   )
 }
@@ -183,11 +194,58 @@ const themes = [
   { value: 'dark', title: 'Dark' },
 ]
 
-function Setup() {
-  const { accounts, db, prefs, setTheme, open, save } = useApp()
+function AppLock({ first }: { first?: boolean }) {
+  const { accounts, open } = useApp()
   const { mine } = useLock(accounts.me.id)
-  const categories = rankCategories(db)
+  return (
+    <Setting
+      first={first}
+      icon="finger"
+      name="App lock"
+      text={mine ? waysOf(mine.finger) : 'Off'}
+      onPress={() => open('lock')}
+    >
+      <Switch on={!!mine} label="App lock" change={() => open('lock', { off: !!mine })} />
+    </Setting>
+  )
+}
+
+function Appearance() {
+  const { prefs, setTheme, open } = useApp()
   const theme = prefs.theme || ''
+  return (
+    <Setting
+      icon="moon"
+      name="Appearance"
+      text={themes.find((item) => item.value === theme)!.title}
+      onPress={() =>
+        open('choice', {
+          title: 'Appearance',
+          value: theme,
+          options: themes,
+          choose: (value) => setTheme((value || undefined) as 'light' | 'dark' | undefined),
+        })
+      }
+    />
+  )
+}
+
+/** In the control centre. In the app with money both are among the rest of its setup. */
+export function ThisPhone() {
+  return (
+    <Card>
+      <Text kind="heading" accessibilityRole="header">
+        This phone
+      </Text>
+      <AppLock first />
+      <Appearance />
+    </Card>
+  )
+}
+
+function Setup() {
+  const { db, open, save } = useApp()
+  const categories = rankCategories(db)
   return (
     <Card>
       <Text kind="heading" accessibilityRole="header">
@@ -215,31 +273,18 @@ function Setup() {
           }}
         />
       </Setting>
-      <Setting icon="finger" name="App lock" text={mine ? waysOf(mine.finger) : 'Off'} onPress={() => open('lock')}>
-        <Switch on={!!mine} label="App lock" change={() => open('lock', { off: !!mine })} />
-      </Setting>
+      <AppLock />
       <Setting icon="sliders" name="Home page" text="Choose what it shows" onPress={() => open('custom')} />
-      <Setting
-        icon="moon"
-        name="Appearance"
-        text={themes.find((item) => item.value === theme)!.title}
-        onPress={() =>
-          open('choice', {
-            title: 'Appearance',
-            value: theme,
-            options: themes,
-            choose: (value) => setTheme((value || undefined) as 'light' | 'dark' | undefined),
-          })
-        }
-      />
+      <Appearance />
       <Setting icon="bars" name="Export" text="A report as PDF or Excel" onPress={() => open('export')} />
       <Setting icon="download" name="Backup" text="Save, restore or start again" onPress={() => open('backup')} />
     </Card>
   )
 }
 
-function Account() {
-  const { accounts, assist, open } = useApp()
+/** Also in the control centre. Its account has no plan and no assistant, and can only be handed over. */
+export function Account() {
+  const { accounts, control, assist, open } = useApp()
   const { me } = accounts
   const { moving } = me
   const unconfirmed = me.verified === false
@@ -282,15 +327,19 @@ function Account() {
           onPress={() => open('recoveryCodes')}
         />
       )}
-      <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onPress={() => open('setup')} />
-      {assist?.settings && (
+      {!control && (
+        <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onPress={() => open('setup')} />
+      )}
+      {!control && assist?.settings && (
         <Setting icon="spark" name="Assistant" text="Chat, suggestions and privacy" onPress={assist.settings} />
       )}
       <Setting icon="alert" name="Send error reports" text={reportsPromise} onPress={() => open('privacy')}>
         <ReportsSwitch />
       </Setting>
       <Setting icon="shield" name="Your privacy" text="What is kept, and who sees it" onPress={() => open('privacy')} />
-      <Setting icon="trash" name="Delete my account" text="With everything in it" onPress={() => open('leave')} />
+      {!control && (
+        <Setting icon="trash" name="Delete my account" text="With everything in it" onPress={() => open('leave')} />
+      )}
     </Card>
   )
 }
@@ -302,7 +351,7 @@ function madeAt(date: Date) {
 }
 
 /** Which version is running. Whoever has a question about the app is asked for this first. */
-function ThisApp() {
+export function ThisApp() {
   const { accounts, setToast } = useApp()
   const { on } = firstToTry
   const latest = fix && `, fixed ${fix.made ? madeAt(fix.made) : fix.id}`
@@ -317,7 +366,8 @@ function ThisApp() {
         title={'Version ' + version}
         text={build ? `Build ${build}${latest ?? ''}` : 'Only for trying things out'}
       />
-      {isSuper(accounts.me) && on !== null && (
+      {/* Whoever has it on already can also switch it off. The super admin may use this phone for their own money. */}
+      {on !== null && (on || isSuper(accounts.me)) && (
         <RowItem
           lead={<Tile icon="download" />}
           title="Get fixes first"
@@ -337,6 +387,26 @@ function ThisApp() {
   )
 }
 
+/** For a super admin from before version 3, until they have made an account of its own for that. */
+function Apart() {
+  const { raised } = useTheme().colors
+  return (
+    <Card style={{ gap: 10 }}>
+      <Text kind="heading" accessibilityRole="header">
+        {apartTitle}
+      </Text>
+      <Text>{apartText}</Text>
+      <Text>{apartHow}</Text>
+      <View style={[styles.command, { backgroundColor: raised }]}>
+        <Text selectable kind="small">
+          {apartCommand}
+        </Text>
+      </View>
+      <Text kind="sub">{apartNote}</Text>
+    </Card>
+  )
+}
+
 export function Profile() {
   const { accounts } = useApp()
   const { columns, insets } = useLayout()
@@ -349,7 +419,8 @@ export function Profile() {
           parts={[
             panel && { key: 'hero', node: <ProfileHero /> },
             { key: 'contact', node: <Contact /> },
-            isAdmin(accounts.me) && { key: 'people', side: 'right', node: <PeopleCard /> },
+            isSuper(accounts.me) && { key: 'apart', side: 'right', node: <Apart /> },
+            isSuper(accounts.me) && { key: 'people', side: 'right', node: <PeopleCard /> },
             isSuper(accounts.me) && { key: 'reports', side: 'right', node: <ReportsCard /> },
             { key: 'setup', side: 'right', node: <Setup /> },
             { key: 'account', side: 'right', node: <Account /> },
@@ -377,5 +448,6 @@ const styles = StyleSheet.create({
     borderRadius: 17,
   },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 63, paddingVertical: 9 },
+  command: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16 },
   short: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10, marginBottom: 16 },
 })

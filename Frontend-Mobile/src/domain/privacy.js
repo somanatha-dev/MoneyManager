@@ -10,7 +10,7 @@ export const privacy = [
   {
     icon: 'user',
     title: 'Who sees what',
-    text: 'Nobody sees your money in the app, not even an admin. Admins see your name, email and mobile number, and whether you can sign in. Nobody else can choose your password or put another email address into your account. Only the person who runs MoneyManager could open its database and the encrypted backups.',
+    text: 'Nobody sees your money in the app, not even the person who runs MoneyManager. That person sees your name, email and mobile number, whether you can sign in and what broke for you. Nobody else can choose your password or put another email address into your account. Only the person who runs MoneyManager could open its database and the encrypted backups.',
   },
   {
     icon: 'phone',
@@ -34,8 +34,8 @@ export const privacy = [
   },
 ]
 export const reportsPromise = 'What broke, never your money'
-/** Leads to the list of what admins did with one's own account. */
+/** Leads to the list of what was done with one's own account. */
 export const historyName = 'What was done with your account'
-export const historyText = 'Everything an admin changed, for a year'
+export const historyText = 'Everything somebody else changed, for a year'
 export const historyNote =
-  'What admins did with your account, kept for a year. Your entries and what you do with them are never in such a list, and nobody can delete a line from it.'
+  'What the person who runs MoneyManager did with your account, kept for a year. Your entries and what you do with them are never in such a list, and nobody can delete a line from it.'

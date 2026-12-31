@@ -16,7 +16,7 @@ export const leavingNotes = [
 ]
 /** The one super admin has to hand that over first. */
 export const superNote =
-  'MoneyManager always needs a super admin, and that is you. So this account can’t be deleted here. Make somebody else the super admin first, with the command “npm.cmd run superadmin” on your computer. After that you are an admin, and can delete your account like everybody else.'
+  'MoneyManager always needs a super admin, and that is you. So this account can’t be deleted here. Make somebody else the super admin first, with the command “npm.cmd run superadmin” on your computer. After that this is an ordinary account, and you can delete it like everybody else.'
 
 const longDay = (day) => label(day, { day: 'numeric', month: 'long', year: 'numeric' })
 export const leftText = (erasedOn) =>

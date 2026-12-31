@@ -14,7 +14,7 @@ import type { PersonEvent } from '@/types'
 const moment = (at: string) =>
   label(at.slice(0, 10), { day: 'numeric', month: 'short' }) + ', ' + twelve(at.slice(11, 16))
 
-/** What admins did: with one person, with everyone, or with one's own account. */
+/** What the super admin did: with one person, with everyone, or with one's own account. */
 export function History({ id, mine }: { id?: string; mine?: boolean }) {
   const { accounts } = useApp()
   const person = accounts.people.find((item) => item.id === id)

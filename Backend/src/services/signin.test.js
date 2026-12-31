@@ -17,6 +17,7 @@ const chrome =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
 
 test('LOGIN_CODES says who needs a code, and a mistake in it keeps nobody out', () => {
+  // An admin of version 2 has an ordinary account now.
   const people = ['Super admin', 'Admin', 'Member'].map((role) => ({ role }))
   const asked = (LOGIN_CODES, signInCode = () => {}) => {
     const { needsCode, warning } = readLoginCodes({ LOGIN_CODES }, { signInCode })
@@ -28,7 +29,7 @@ test('LOGIN_CODES says who needs a code, and a mistake in it keeps nobody out', 
     ['', nobody, false],
     ['off', nobody, false],
     ['super', [true, false, false], false],
-    [' Admins ', [true, true, false], false],
+    [' Admins ', [true, false, false], false],
     ['everyone', [true, true, true], false],
     ['everybody', nobody, true],
     ['constructor', nobody, true],
@@ -76,12 +77,12 @@ async function stage(t) {
       { updatePipeline: true }
     )
   const boss = client()
-  await signIn(boss)
+  await signIn(boss, test.boss)
   const mira = { name: 'Mira', email: 'mira@example.test', password: 'Test-' + randomUUID() }
   const made = await boss('admin/people', { name: mira.name, email: mira.email }, { status: 201 })
   mira.id = made.data.person.id
   mira.given = made.data.password
-  return { ...test, boss, mira, client, login, enter, signIn, lastCode, later }
+  return { ...test, chief: test.boss, boss, mira, client, login, enter, signIn, lastCode, later }
 }
 
 test('a right password alone opens nothing', async (t) => {
@@ -309,7 +310,11 @@ function browser(config) {
 
 test('a device that has entered a code is known, for as long as it should be', async (t) => {
   const stageOf = await stage(t)
-  const { store, config, owner, messages, client, login, enter, signIn, lastCode, boss, mira } = stageOf
+  const { store, config, owner, chief, messages, client, login, enter, signIn, lastCode, boss, mira } =
+    stageOf
+  /** Another phone of the same person. */
+  const mine = client()
+  await signIn(mine)
   const credentials = () => ({ email: owner.email, password: owner.password })
   const fresh = () => store.signincodes.deleteMany({})
   async function known(remember = true) {
@@ -328,7 +333,7 @@ test('a device that has entered a code is known, for as long as it should be', a
     await ask('DELETE', '/auth/session')
     const key = jar.get('mm_device')
     // Signed out, it is still in the list, or nobody could make it forgotten.
-    const listed = async () => (await boss('auth/devices')).data.devices.filter((x) => x.knownUntil)
+    const listed = async () => (await mine('auth/devices')).data.devices.filter((x) => x.knownUntil)
     const [{ name, current, knownUntil, ...rest }] = await listed()
     assert.deepEqual([name, current, (await listed()).length], ['Chrome on Windows', false, 1])
     assert.ok(Math.abs(Date.parse(knownUntil) - Date.now() - 30 * day) < 2 * day)
@@ -351,9 +356,9 @@ test('a device that has entered a code is known, for as long as it should be', a
   await t.test('a remembered browser can be made forgotten from somewhere else', async () => {
     const { ask } = await known()
     await ask('DELETE', '/auth/session')
-    const { devices } = (await boss('auth/devices')).data
+    const { devices } = (await mine('auth/devices')).data
     const { id } = devices.find((x) => x.knownUntil)
-    await boss('auth/devices/' + id, null, { method: 'DELETE' })
+    await mine('auth/devices/' + id, null, { method: 'DELETE' })
     await ask('POST', '/auth/sessions', credentials(), 202)
   })
 
@@ -375,7 +380,7 @@ test('a device that has entered a code is known, for as long as it should be', a
     await login(phone, owner, { name: 'Pixel', key: data.device }, 202)
     // Its key does not help anybody with another account.
     await login(phone, { ...mira, password: mira.given }, { name: 'Pixel', key: data.device }, 202)
-    await signIn(boss)
+    await signIn(boss, chief)
   })
 
   await t.test('a new password: this device goes on, all others need a code', async () => {
@@ -431,7 +436,7 @@ test('a device that has entered a code is known, for as long as it should be', a
 
   await t.test('every way to end access ends the trust as well', async () => {
     await fresh()
-    await signIn(boss)
+    await signIn(boss, chief)
     const person = async () => (await boss('admin/people/' + mira.id)).data
     const act = async (path, body, method) =>
       boss('admin/people/' + mira.id + path, body, { method, version: (await person()).revision })
@@ -468,7 +473,7 @@ test('a device that has entered a code is known, for as long as it should be', a
     assert.equal(error.code, 'UPDATE_APP')
     await old('me')
     // Whoever does not need a code gets in with it, as before.
-    config.needsCode = (u) => u.role === 'Member'
+    config.needsCode = (u) => u.role === 'Super admin'
     await old('auth/sessions', credentials(), { status: 201 })
     config.needsCode = needsCode
   })
@@ -476,9 +481,8 @@ test('a device that has entered a code is known, for as long as it should be', a
   await t.test('the super admin sees who still has version 1, once there is a newer one', async () => {
     const { needsCode } = config
     config.needsCode = undefined
-    await signIn(boss).catch(() => {})
     const phone = client()
-    await phone('auth/sessions', { ...credentials(), device: { name: 'Pixel' } }, { status: 201 })
+    await login(phone, chief, { name: 'Pixel' }, 201)
     const [{ _id }] = await store.users.find({ _id: mira.id }).lean()
     const read = async () =>
       (await phone('admin/people')).data.people.find(({ id }) => id === String(_id)).oldApp
@@ -500,14 +504,14 @@ test('a device that has entered a code is known, for as long as it should be', a
 })
 
 test('confirming a password needs no code, and is no new sign-in', async (t) => {
-  const { store, owner, boss, messages } = await stage(t)
+  const { store, chief, boss, messages } = await stage(t)
   await store.sessions.updateMany({}, { $set: { created: new Date(Date.now() - 3600000) } })
   const details = { name: 'New', email: 'new@example.test' }
   await boss('admin/people', details, { status: 403 })
   const [sessions, count] = [await store.sessions.countDocuments(), messages.length]
   await boss('auth/confirm', { password: 'not-the-one' }, { status: 403 })
   await boss('admin/people', details, { status: 403 })
-  await boss('auth/confirm', { password: owner.password })
+  await boss('auth/confirm', { password: chief.password })
   await boss('admin/people', details, { status: 201 })
   assert.deepEqual([await store.sessions.countDocuments(), messages.length], [sessions, count])
   await store.sessions.updateMany({}, { $set: { confirmed: new Date(Date.now() - 16 * minute) } })
@@ -515,7 +519,7 @@ test('confirming a password needs no code, and is no new sign-in', async (t) => 
 })
 
 test('ten codes on paper open the account when no email comes', async (t) => {
-  const { store, owner, boss, client, login, enter, signIn, lastCode, mira, config } = await stage(t)
+  const { store, chief, boss, client, login, enter, signIn, lastCode, mira, config } = await stage(t)
   const make = async () => (await boss('me/recovery-codes', null, { method: 'POST', status: 201 })).data.codes
   const left = async () => (await boss('me/recovery-codes')).data.left
   assert.equal(await left(), 0)
@@ -532,14 +536,14 @@ test('ten codes on paper open the account when no email comes', async (t) => {
     throw Error('down')
   }
   const phone = client()
-  const { data } = await login(phone)
+  const { data } = await login(phone, chief)
   assert.deepEqual([data.problem, data.spare], ['mail', true])
   // The ones from before were replaced.
   await enter(phone, data.ticket, old[0], {}, 422)
   // However somebody types it from the paper.
   await enter(phone, data.ticket, ' ' + codes[0].toLowerCase().replaceAll('-', ' ') + ' ')
   assert.equal(await left(), 9)
-  const next = (await login(client())).data.ticket
+  const next = (await login(client(), chief)).data.ticket
   await enter(client(), next, codes[0], {}, 422)
   // At the same time, one opens it once.
   const both = await Promise.all([1, 2].map(() => enter(client(), next, codes[1], {}, [201, 422])))
@@ -563,8 +567,8 @@ test('ten codes on paper open the account when no email comes', async (t) => {
   await boss('me/recovery-codes', null, { method: 'POST', status: 403 })
 
   // The command on the server gives new ones. Whoever was super admin before has none any more.
-  const before = await store.users.findOne({ email: owner.email }).lean()
-  const details = { email: 'next@example.test', name: 'Next', phone: '9000000002', password: 'Test-next-1' }
+  const before = await store.users.findOne({ email: chief.email }).lean()
+  const details = { email: 'next@example.test', name: 'Next', phone: '9000000003', password: 'Test-next-1' }
   const { id } = await makeSuperAdmin(store, details)
   assert.equal(await recoveryCodesLeft(store, before._id), 0)
   const fromCommand = await makeRecoveryCodes(store, id)

@@ -3,7 +3,7 @@ import { Button } from '@/components/buttons'
 import { Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { moveHint } from '@/domain/moving.js'
-import { can, firstName, personProblem, showMobile } from '@/domain/people.js'
+import { firstName, personProblem, showMobile } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
 import { PersonFields } from './PersonFields'
@@ -14,14 +14,13 @@ export function PersonDetails({ id }: { id: string }) {
   const person = usePerson(id)
   const [draft, setDraft] = useState({ name: person.name, email: person.email, phone: showMobile(person.phone) })
   const { busy, message, setMessage, run } = useTask()
-  const mayMove = can(accounts.me, person, 'email')
   function submit() {
     const others = accounts.people.filter((item) => item.id !== id)
     const problem = personProblem(draft, others)
     if (problem) return setMessage(problem)
     const { name, phone, email } = draft
     run(async () => {
-      const { moving } = (await accounts.update(person, { name, phone, ...(mayMove ? { email } : {}) })).person
+      const { moving } = (await accounts.update(person, { name, phone, email })).person
       setToast({
         message:
           moving && moving.email !== person.moving?.email
@@ -46,13 +45,12 @@ export function PersonDetails({ id }: { id: string }) {
       <Form>
         <PersonFields
           value={draft}
-          fixedEmail={!mayMove}
           change={(patch) => {
             setDraft((old) => ({ ...old, ...patch }))
             setMessage('')
           }}
           hints={{
-            email: mayMove ? moveHint(person) : 'Only the super admin can change it.',
+            email: moveHint(person),
             phone: 'You can leave it empty.',
           }}
         />

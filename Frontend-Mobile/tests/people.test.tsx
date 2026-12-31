@@ -3,11 +3,11 @@ import { act, screen } from 'expo-router/testing-library'
 import { clock, fresh } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
 import { account } from '@/state/account'
-import type { Me, Moving, Person, Role } from '@/types'
+import type { Me, Moving, Person } from '@/types'
 import { open, pause, tap, type } from './phone'
 
-// Accounts: a forgotten password, a password from an admin, and what each role can do with other people. The real
-// server has its own tests. This one only remembers what it is told.
+// Accounts: a forgotten password, a password that somebody else chose, and what the super admin can do with other people.
+// The real server has its own tests. This one only remembers what it is told.
 let me: Me
 let people: Person[]
 let password: string
@@ -17,8 +17,14 @@ let refuse: Record<string, { status: number; code: string; message: string }>
 let by: 'email' | 'mobile'
 const ledger = migrateLedger(fresh('2026-12-27'))
 
-const someone = (id: string, name: string, role: Role): Person => ({
-  ...{ id, name, role, email: name.split(' ')[0].toLowerCase() + '@example.com', phone: '9876543210' },
+const someone = (id: string, name: string): Person => ({
+  ...{
+    id,
+    name,
+    role: 'Member' as const,
+    email: name.split(' ')[0].toLowerCase() + '@example.com',
+    phone: '9876543210',
+  },
   ...{ on: true, tint: 'violet', revision: 1 },
 })
 
@@ -26,7 +32,7 @@ const someone = (id: string, name: string, role: Role): Person => ({
 function manage(path: string, method: string, body: any) {
   const [, , , id, what] = path.split('/')
   if (!id) {
-    const made = { ...someone('new', body.name, body.role), email: body.email, phone: body.phone, invited: true }
+    const made = { ...someone('new', body.name), email: body.email, phone: body.phone, invited: true }
     people = [...people, made]
     return { person: made, password: body.password ?? 'maple-river-4821' }
   }
@@ -34,7 +40,7 @@ function manage(path: string, method: string, body: any) {
   const next = { ...person, revision: person.revision! + 1 }
   if (what === 'history')
     return { events: [{ id: 'e1', by: '', name: person.name, action: 'create', at: '2026-12-26T09:30:00+05:30' }] }
-  if (what === 'access' || what === 'role') Object.assign(next, body)
+  if (what === 'access') Object.assign(next, body)
   if (what === 'password') next.temporary = true
   if (what === 'address') {
     if (method === 'PUT') next.moving = { email: body.email, from: '2026-12-30T21:54' }
@@ -54,7 +60,7 @@ function manage(path: string, method: string, body: any) {
 
 beforeEach(() => {
   me = { id: 'u1', name: 'Asha Rao', email: 'asha@example.com', phone: '9000000001', role: 'Super admin', revision: 1 }
-  people = [someone('u2', 'Bela Shah', 'Admin'), someone('u3', 'Ravi Nair', 'Member')]
+  people = [someone('u2', 'Bela Shah'), someone('u3', 'Ravi Nair')]
   password = 'right'
   sent = []
   refuse = {}
@@ -73,10 +79,14 @@ beforeEach(() => {
     if (path === '/auth/session') return done({})
     if (me.temporary && path !== '/me/first-password')
       return answer({ error: { code: 'NEW_PASSWORD', message: 'Choose your own password first.' } }, 403)
-    if (path.startsWith('/bootstrap')) return done({ me, preferences: {}, ledger })
+    // The account that runs MoneyManager has no money in it.
+    if (path.startsWith('/bootstrap'))
+      return done({ me, preferences: {}, ledger: me.role === 'Super admin' ? null : ledger })
     if (path === '/admin/people' && method === 'GET')
       return me.role === 'Member' ? answer({ error: { code: 'FORBIDDEN', message: 'No.' } }, 403) : done({ people })
-    if (path === '/assistant') return answer({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404)
+    if (path === '/admin/reports') return done({ reports: [] })
+    if (['/assistant', '/admin/server'].includes(path))
+      return answer({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404)
     sent.push({ path, method, body })
     if (path === '/auth/recovery') return done({ by, wait: 60 })
     if (path === '/auth/recovery/check')
@@ -107,10 +117,10 @@ async function signIn(secret = password) {
   await type('Password', secret)
   await tap('Sign in')
 }
+/** The super admin begins with the people. */
 async function openPeople() {
   await open('/')
   await signIn()
-  await open('/people')
 }
 const shown = (text: string | RegExp) => screen.queryAllByText(text).length > 0
 
@@ -146,11 +156,13 @@ test('a server that sends text messages is believed too', async () => {
   await type('Email', me.email)
   await tap('Forgot your password?')
   await tap('Send code')
-  expect(shown(/^If asha@example.com has an account, .* to its mobile number\. .* Ask your admin/)).toBe(true)
+  expect(
+    shown(/^If asha@example.com has an account, .* to its mobile number\. .* Ask the person who runs MoneyManager/)
+  ).toBe(true)
 })
 
 test('an address that is not confirmed yet can be confirmed from the phone', async () => {
-  me = { ...me, verified: false }
+  me = { ...me, role: 'Member', verified: false }
   await open('/')
   await signIn()
   await open('/profile')
@@ -202,7 +214,7 @@ test('it says so when the server cannot send codes', async () => {
   expect(shown('Codes are not set up on this server yet.')).toBe(true)
 })
 
-test('with a password from an admin nothing opens until they chose their own', async () => {
+test('with a password that somebody else chose nothing opens until they chose their own', async () => {
   me = { ...me, role: 'Member', temporary: true }
   await open('/')
   await signIn()
@@ -217,7 +229,7 @@ test('with a password from an admin nothing opens until they chose their own', a
   expect(account.get().db).not.toBeNull()
 })
 
-test('the super admin creates an admin, and sees the password once', async () => {
+test('the super admin creates an account, and sees the password once', async () => {
   await openPeople()
   await tap('Create account')
   await type('Name', 'Test Person')
@@ -229,10 +241,11 @@ test('the super admin creates an admin, and sees the password once', async () =>
   await tap('Create account')
   expect(shown('Enter a mobile number with ten digits.')).toBe(true)
   await type('Mobile number', '+91 90000 00009')
-  await tap('Admin')
+  // There is nothing to choose. Everybody looks after their own money.
+  expect(screen.queryAllByLabelText('Role')).toHaveLength(0)
   await tap('Create account')
-  expect(sent).toMatchObject([{ path: '/admin/people', body: { email: 'test@example.com', role: 'Admin' } }])
-  expect(sent[0].body.password).toBeUndefined()
+  expect(sent).toMatchObject([{ path: '/admin/people', body: { email: 'test@example.com' } }])
+  expect(sent[0].body.password ?? sent[0].body.role).toBeUndefined()
   expect(shown('Test’s account is ready')).toBe(true)
   expect(shown('maple-river-4821')).toBe(true)
   await tap('Done')
@@ -241,11 +254,10 @@ test('the super admin creates an admin, and sees the password once', async () =>
   expect(shown('Has not signed in yet')).toBe(true)
 })
 
-test('the super admin changes a role, and signs someone out', async () => {
+test('the super admin signs someone out', async () => {
   await openPeople()
   await tap(/^Ravi Nair, /)
-  await tap('Admin')
-  expect(sent.at(-1)).toMatchObject({ path: '/admin/people/u3/role', method: 'PUT', body: { role: 'Admin' } })
+  expect(screen.queryAllByLabelText('Role')).toHaveLength(0)
   await tap('Sign out')
   expect(sent.at(-1)).toMatchObject({ path: '/admin/people/u3/sessions', method: 'DELETE' })
 })
@@ -353,7 +365,7 @@ describe('the owner of an account is asked about a new address', () => {
   })
 })
 
-test('everybody can look up what admins did with their account', async () => {
+test('everybody can look up what was done with their account', async () => {
   me = { ...me, role: 'Member' }
   await open('/')
   await signIn()
@@ -365,13 +377,12 @@ test('everybody can look up what admins did with their account', async () => {
   expect(shown('26 Dec, 9:30 am')).toBe(true)
 })
 
-test('a role that the server refuses goes back to what it was', async () => {
-  refuse['/admin/people/u3/role'] = { status: 403, code: 'FORBIDDEN', message: 'Only the super admin can do that.' }
+test('a switch that the server refuses goes back to what it was', async () => {
+  refuse['/admin/people/u3/access'] = { status: 403, code: 'FORBIDDEN', message: 'Not now.' }
   await openPeople()
-  await tap(/^Ravi Nair, /)
-  await tap('Admin')
-  expect(shown('Only the super admin can do that.')).toBe(true)
-  expect(account.get().people.find(({ id }) => id === 'u3')!.role).toBe('Member')
+  await tap('Ravi Nair can sign in')
+  expect(shown('Not now.')).toBe(true)
+  expect(account.get().people.find(({ id }) => id === 'u3')!.on).toBe(true)
 })
 
 test('deleting asks first, can be undone, and erasing is for good', async () => {
@@ -406,29 +417,11 @@ test('the changes say who did what', async () => {
   expect(shown(/^Ravi Nair · by Bela Shah · 27 Dec/)).toBe(true)
 })
 
-test('an admin looks after members, without the powers of the super admin', async () => {
-  me = { ...me, role: 'Admin' }
-  people = people.filter(({ role }) => role === 'Member')
-  await openPeople()
-  expect(shown('Changes')).toBe(false)
-  await tap(/^Ravi Nair, /)
-  expect(shown('Forgotten password')).toBe(true)
-  expect(shown('Sign out everywhere')).toBe(true)
-  expect(shown('Delete account')).toBe(false)
-  expect(screen.queryAllByLabelText('Role')).toHaveLength(0)
-  await tap(/^Details/)
-  expect(shown('Only the super admin can change it.')).toBe(true)
-  await type('Name', 'Ravi Kumar')
-  await tap('Save')
-  expect(sent.at(-1)).toEqual({
-    ...{ path: '/admin/people/u3', method: 'PATCH' },
-    body: { name: 'Ravi Kumar', phone: '+91 98765 43210' },
-  })
-})
-
 test('a member has no People page, not even by its address', async () => {
   me = { ...me, role: 'Member' }
-  await openPeople()
+  await open('/')
+  await signIn()
+  await open('/people')
   expect(screen).toHavePathname('/profile')
   expect(shown('Create account')).toBe(false)
   expect(account.get().people).toEqual([])

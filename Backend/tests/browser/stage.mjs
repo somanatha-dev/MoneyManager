@@ -19,7 +19,11 @@ export async function openStage(options) {
   const browser = await chromium.launch({ executablePath: process.env.CHROME_PATH || undefined })
   const password = randomUUID()
   const email = 'owner@example.test'
-  const test = await startTest({ ...options, who: { name: 'Test owner', email, password } })
+  const test = await startTest({
+    ...options,
+    who: { name: 'Test owner', email, password },
+    chief: { password },
+  })
   const { config } = test
   const vite = process.argv.includes('--vite') && (await devServer(config))
   const origin = config.origin
@@ -81,7 +85,7 @@ export async function openStage(options) {
         await p.goto(origin + '/?test=' + randomUUID() + '#' + name)
         await p.locator('.app[data-page="' + name.split('/')[0] + '"]').waitFor()
       },
-      /** `given` is the password from an admin. Whoever signs in with it chooses their own first. */
+      /** `given` is a password from the super admin. Whoever signs in with it chooses their own first. */
       async login(address, tab = p, given = '') {
         const type = (text) => tab.getByLabel('Password', { exact: true }).fill(text)
         await tab.goto(origin + '/account/login')

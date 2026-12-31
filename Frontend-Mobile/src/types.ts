@@ -194,6 +194,7 @@ export type Filters = Limits & {
 }
 /** The days a report covers, and the ones it compares them with. */
 export type Period = { from: string; to: string; length: number; prevFrom: string; prevTo: string }
+/** There were admins in version 2. A server that was not updated yet may still say so. */
 export type Role = 'Member' | 'Admin' | 'Super admin'
 /** Another email address that the super admin entered. Without an answer it counts from then on, if nobody uses the account. */
 export type Moving = { email: string; from: string }
@@ -206,7 +207,7 @@ export type Me = {
   revision?: number
   /** Whether they have opened the link that was sent to their address. */
   verified?: boolean
-  /** Signed in with a password from an admin. Nothing opens until they chose their own. */
+  /** Signed in with a password that somebody else chose. Nothing opens until they chose their own. */
   temporary?: boolean
   moving?: Moving
 }
@@ -230,5 +231,5 @@ export type Person = {
   erasedOn?: string
   revision?: number
 }
-/** Something an admin did with an account. Nobody in `by` means you did it. */
+/** Something the super admin did with an account. Nobody in `by` means you did it. */
 export type PersonEvent = { id: string; by: string; name: string; action: string; at: string }

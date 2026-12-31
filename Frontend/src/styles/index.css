@@ -3,6 +3,7 @@
 @import './fonts.css';
 @import './themes/dark.css';
 @import './themes/light.css';
+@import './themes/control.css';
 @import './base/foundation.css';
 @import './base/motion.css';
 @import './components/buttons.css';
@@ -19,4 +20,5 @@
 @import './screens/reports.css';
 @import './screens/plan.css';
 @import './screens/profile.css';
+@import './screens/control.css';
 @import './screens/review.css';

@@ -38,7 +38,7 @@ export const waitingTitle = ({ email, moving }) =>
 export const waitingText = ({ name, moving }) =>
   `Waits for a yes from ${firstName(name)}. If nobody uses the account until then, it counts from ${moment(moving.from)}.`
 
-/** What somebody can do who forgot their password, as an admin tells them. */
+/** What somebody can do who forgot their password, as the super admin tells them. */
 export function forgotText({ name, email, verified }) {
   const first = firstName(name)
   return verified === false
@@ -58,6 +58,6 @@ export const movingOf = (account) => ({
     const { data } = await account.call('/me/address', { method: 'PUT', body: { email, agree } })
     account.update({ me: data })
   },
-  /** What admins did with this account. */
+  /** What was done with this account. */
   history: async () => (await account.call('/me/history')).data.events,
 })

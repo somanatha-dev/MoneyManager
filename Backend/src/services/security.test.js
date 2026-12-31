@@ -54,7 +54,7 @@ for (const withCodes of [false, true])
   )
 
 async function whoMayAsk(t, withCodes) {
-  const { config, owner, store, messages, close } = await startTest({ questionsPerMinute: 1000 })
+  const { config, owner, boss: chief, store, messages, close } = await startTest({ questionsPerMinute: 1000 })
   t.after(close)
   const ask = caller(config)
   const signIn = async ({ email, password }, headers = native()) => {
@@ -72,10 +72,10 @@ async function whoMayAsk(t, withCodes) {
     return done
   }
   const boss = createClient(config)
-  await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
+  await boss('auth/sessions', { email: chief.email, password: chief.password }, { status: 201 })
   const people = {}
-  for (const [name, role] of Object.entries({ member: 'Member', admin: 'Admin', victim: 'Member' })) {
-    const details = { name, email: name + '@example.test', role, password: 'Test-' + randomUUID() }
+  for (const name of ['member', 'other', 'victim']) {
+    const details = { name, email: name + '@example.test', password: 'Test-' + randomUUID() }
     const client = createClient(config)
     const { id } = await join(boss, client, details)
     people[name] = { ...details, id, client, token: (await signIn(details)).answer.data.token }
@@ -190,23 +190,21 @@ async function whoMayAsk(t, withCodes) {
     assert.equal(signedIn.answer.data.token, undefined)
   })
 
-  await t.test('a member cannot do anything an admin can', async () => {
-    const forAdmins = requests.filter(({ path }) => path.startsWith('/admin'))
-    assert.ok(forAdmins.length >= 12)
+  await t.test('nobody else can do anything the super admin can', async () => {
+    const forSuper = requests.filter(({ path }) => path.startsWith('/admin'))
+    assert.ok(forSuper.length >= 18)
     const before = await everythingOf(store)
     everyone(
-      await askEverything(forAdmins, (x) =>
+      await askEverything(forSuper, (x) =>
         ask(x, { ...native(people.member.token), 'If-Match': '"1"' }, { id: people.victim.id })
       ),
       403,
       'ADMIN_ONLY'
     )
     assert.equal(await everythingOf(store), before)
-    const all = await ask(named('get /admin/history'), native(people.admin.token))
-    assert.deepEqual([all.status, all.code], [403, 'NOT_ALLOWED'])
   })
 
-  await t.test('a password from an admin opens one thing only', async () => {
+  await t.test('a password that somebody else chose opens one thing only', async () => {
     const { data } = await boss('admin/people', { name: 'New', email: 'new@example.test' }, { status: 201 })
     const { token } = (await signIn({ email: 'new@example.test', password: data.password })).answer.data
     const open = ['get /auth/session', 'delete /auth/session', 'put /me/first-password']
@@ -329,7 +327,7 @@ async function whoMayAsk(t, withCodes) {
   })
 
   await t.test('signing in says nothing about who has an account', async () => {
-    await store.users.updateOne({ _id: people.admin.id }, { $set: { on: false } })
+    await store.users.updateOne({ _id: people.other.id }, { $set: { on: false } })
     const wrong = async (email, password) => {
       const { status, answer } = await ask(named('post /auth/sessions'), native(), {}, { email, password })
       const { requestId: _, ...error } = answer.error
@@ -339,7 +337,7 @@ async function whoMayAsk(t, withCodes) {
     assert.equal(first.status, 401)
     assert.deepEqual(await wrong(owner.email, 'not-the-password'), first)
     // Switched off, although the password is right.
-    assert.deepEqual(await wrong(people.admin.email, people.admin.password), first)
+    assert.deepEqual(await wrong(people.other.email, people.other.password), first)
   })
 
   await t.test('every answer keeps itself out of caches, frames and other websites', async () => {

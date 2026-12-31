@@ -44,8 +44,8 @@ const steps = {
 } as const
 
 /**
- * The only way in. Accounts are created by an admin, so there is nothing to sign up for here. Whoever signs in with a
- * password from an admin chooses their own before anything opens.
+ * The only way in. The super admin creates the accounts, so there is nothing to sign up for here. Whoever signs in with
+ * a password that somebody else chose picks their own before anything opens.
  */
 export function SignIn() {
   const { accounts } = useApp()

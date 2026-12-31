@@ -49,6 +49,7 @@ async function main() {
   settings.email = emails ? emails.state : () => (settings.deliver ? 'ok' : 'off')
   const signIn = readLoginCodes(process.env, settings)
   settings.needsCode = signIn.needsCode
+  settings.codesFor = signIn.warning ? 'off' : signIn.chosen
   const stopTelling = keepTelling(store, settings)
   const { release, warning } = readRelease(process.env)
   settings.release = release

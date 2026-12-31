@@ -1,4 +1,4 @@
-// Your own details, and the people an admin looks after.
+// Your own details, and the people the super admin looks after.
 import { withPassword } from '../domain/account.js'
 import { peopleOf } from '../domain/accounts.js'
 import { devicesOf } from '../domain/devices.js'

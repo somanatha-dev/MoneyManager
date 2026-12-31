@@ -3,15 +3,7 @@ const { randomInt } = require('node:crypto')
 const { z } = require('zod')
 const { Types } = require('mongoose')
 const { clock } = require('../../../Frontend/src/domain/model.js')
-const {
-  byOwner,
-  can,
-  firstName,
-  isSuper,
-  keptFor,
-  leads,
-  rolesFor,
-} = require('../../../Frontend/src/domain/people.js')
+const { byOwner, firstName, isSuper, keptFor, leads } = require('../../../Frontend/src/domain/people.js')
 const { check, conflict, revision } = require('../middlewares/access')
 const { eraseAccount, gone } = require('../db/cleaner')
 const {
@@ -30,7 +22,15 @@ const {
 } = require('./identity')
 const { ask, forgetInbox, startAgain } = require('./moving')
 
+/** Version 2 had admins. Its apps still ask for them, and then the answer says why there are none. */
 const role = z.enum(['Admin', 'Member'])
+const noAdmins = ({ role }) =>
+  check(
+    role !== 'Admin',
+    'There are no admins any more. Only the super admin looks after accounts.',
+    409,
+    'NO_ADMINS'
+  )
 /** What each request may say. Without a password, one is made up and given back once. */
 const bodies = {
   create: z.strictObject({ name, email, phone: phone.default(''), role: role.default('Member') }).extend({
@@ -60,7 +60,6 @@ const person = (u) => ({
   ...movingOf(u),
   ...(u.removed ? { erasedOn: erasedOn(u.removed) } : {}),
 })
-const only = 'Only the super admin can do this.'
 const unknown = 'No such account.'
 const taken = 'Another account already uses that email.'
 
@@ -77,8 +76,7 @@ function personId(req) {
   check(/^[0-9a-f]{24}$/.test(req.params.id), unknown, 404, 'NOT_FOUND')
   return new Types.ObjectId(req.params.id)
 }
-/** Whether this admin may know about the account at all. */
-const reaches = (me, u) => u && leads(me, u) && (!u.removed || (isSuper(me) && !gone(u)))
+const reaches = (me, u) => u && leads(me, u) && !(u.removed && gone(u))
 
 /** Whoever still has a phone with version 1. Since there is a newer one, it matters: that one cannot enter codes. */
 const withOldApp = async (s, release) =>
@@ -106,8 +104,8 @@ async function read(s, me, req) {
 }
 const byOthers = { $expr: { $ne: ['$actor', '$target'] } }
 /**
- * What admins did, newest first. Of what people do with their own account, only that they deleted it is here, and what they
- * answered about a new address.
+ * What the super admin did, newest first. Of what people do with their own account, only that they deleted it is here,
+ * and what they answered about a new address.
  */
 async function history(s, me, req) {
   const target = req.params.id && new Types.ObjectId((await read(s, me, req)).id)
@@ -131,7 +129,7 @@ async function history(s, me, req) {
   }))
 }
 
-/** What admins did with one's own account. It does not say which of them. */
+/** What the super admin did with one's own account. */
 async function ownHistory(s, { _id }) {
   const events = await s.audit
     .find({ target: _id, ...byOthers })
@@ -145,15 +143,15 @@ async function ownHistory(s, { _id }) {
   }))
 }
 
-/** Reads the admin again inside the transaction. Their own access may have ended a moment ago. */
-async function asAdmin(s, session, req) {
+/** Reads the super admin again inside the transaction. It may have become somebody else a moment ago. */
+async function asSuper(s, session, req) {
   await lockAdmins(s, session)
   const { _id, epoch } = req.me
   const me = await s.users
     .findOne({ _id, epoch, ...active })
     .session(session)
     .lean()
-  check(me && me.role !== 'Member', 'Administrator access required.', 403, 'ADMIN_ONLY')
+  check(me && isSuper(me), 'Only the super admin can do this.', 403, 'ADMIN_ONLY')
   return me
 }
 const isFree = async (s, session, email) =>
@@ -161,11 +159,11 @@ const isFree = async (s, session, email) =>
 
 async function create(s, req) {
   const input = bodies.create.parse(req.body)
+  noAdmins(input)
   const made = input.password ?? makePassword()
   const secret = await hash(made)
   return s.transaction(async (session) => {
-    const me = await asAdmin(s, session, req)
-    check(rolesFor(me).includes(input.role), only, 403, 'NOT_ALLOWED')
+    const me = await asSuper(s, session, req)
     await isFree(s, session, input.email)
     const [u] = await s.users.create([newAccount({ ...input, password: secret })], { session })
     await audit(s, session, me._id, u._id, 'create')
@@ -189,7 +187,6 @@ const steps = {
     if (called && config.codes?.by === 'mobile')
       onlyOwner(u, (name) => `Codes go to this number, so only ${name} can change it, in Profile.`)
     if (moved) {
-      check(can(me, u, 'email'), only, 403, 'NOT_ALLOWED')
       await ask(s, session, u, address, me)
       // Nobody has used the account yet, so there is nothing in it and nobody to ask.
       if (u.invited) {
@@ -213,10 +210,11 @@ const steps = {
     u.moving = undefined
     return 'address-back'
   },
-  /** Every request reads the role again, so nobody has to sign in again for this. */
-  role(s, session, u, { role }) {
-    u.role = role
-    return role === 'Admin' ? 'promote' : 'demote'
+  /** Only for the apps of version 2. Everybody has the one role that is left. */
+  role(s, session, u, input) {
+    noAdmins(input)
+    u.role = input.role
+    return 'demote'
   },
   async access(s, session, u, { on }) {
     u.on = on
@@ -276,10 +274,9 @@ async function change(s, req, action, config) {
     input.secret = await hash(made)
   }
   const result = await s.transaction(async (session) => {
-    const me = await asAdmin(s, session, req)
+    const me = await asSuper(s, session, req)
     const u = await s.users.findById(id).session(session)
     check(reaches(me, u), unknown, 404, 'NOT_FOUND')
-    check(can(me, u, action), only, 403, 'NOT_ALLOWED')
     const deleted = ['restore', 'erase'].includes(action)
     check(
       !!u.removed === deleted,

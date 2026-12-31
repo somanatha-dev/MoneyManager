@@ -56,7 +56,7 @@ const pages = {
     {
       does: 'choose',
       title: 'Choose your own password',
-      text: 'An admin gave you the one you just used. Pick one that only you know.',
+      text: 'Somebody else chose the one you just used. Pick one that only you know.',
       fields: ['newPassword'],
       action: ['Save and open the app', 'Saving'],
     },
@@ -122,7 +122,7 @@ ${key === 'code' ? '<p class="hint" id="sent"></p>' : ''}`
 }
 const more = {
   login: `<a href="/account/forgot" data-for="login">Forgot your password?</a>
-<p data-for="login">New here? Ask your admin for an account.</p>
+<p data-for="login">New here? Ask the person who runs MoneyManager for an account.</p>
 <button type="button" class="again" data-for="enter" hidden></button>
 <button type="button" class="spare" data-for="enter" hidden>Use a recovery code</button>
 <a href="/account/login" data-for="enter spare" hidden>Back to sign in</a>`,

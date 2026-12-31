@@ -5,13 +5,11 @@ type FieldsProps = {
   value: Details
   change: (patch: Partial<Details>) => void
   hints: { email: string; phone: string }
-  /** The email is only shown. */
-  fixedEmail?: boolean
   autoFocus?: boolean
 }
 
 /** Name, email and mobile number of someone else. */
-export function PersonFields({ value, change, hints, fixedEmail, autoFocus }: FieldsProps) {
+export function PersonFields({ value, change, hints, autoFocus }: FieldsProps) {
   return (
     <>
       <Field label="Name">
@@ -35,7 +33,6 @@ export function PersonFields({ value, change, hints, fixedEmail, autoFocus }: Fi
           autoCapitalize="none"
           autoComplete="off"
           returnKeyType="done"
-          editable={!fixedEmail}
           change={(email) => change({ email })}
         />
       </Field>

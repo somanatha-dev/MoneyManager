@@ -140,19 +140,19 @@ test('no text can keep the server busy', () => {
 })
 
 test('reports', async (t) => {
-  const { config, owner, store, close } = await startTest({ reportsPerHour: 1000 })
+  const { config, boss: chief, store, close } = await startTest({ reportsPerHour: 1000 })
   t.after(close)
-  const { email, password } = owner
+  const { email, password } = chief
   const boss = createClient(config)
   await boss('auth/sessions', { email, password }, { status: 201 })
-  const guest = async (name, role = 'Member') => {
+  const guest = async (name) => {
     const client = createClient(config)
-    const person = { name, email: name.toLowerCase() + '@example.test', role, password: 'Test-password-1' }
+    const person = { name, email: name.toLowerCase() + '@example.test', password: 'Test-password-1' }
     const { id } = await join(boss, client, person)
     return { client, id }
   }
   const ravi = await guest('Ravi')
-  const admin = await guest('Bela', 'Admin')
+  const bela = await guest('Bela')
   const crash = {
     kind: 'crash',
     what: "TypeError: Cannot read properties of undefined (reading 'rows')",
@@ -191,7 +191,7 @@ test('reports', async (t) => {
     await Promise.all([report(ravi.client), report(ravi.client), report(ravi.client)])
     assert.equal((await listOf())[0].count, 5)
     // Another person, another version or another place is another report.
-    await report(admin.client)
+    await report(bela.client)
     await report(ravi.client, { app: '2.0.1 (13)' })
     await report(ravi.client, { place: ['at other (index.android.bundle:1:7)'] })
     assert.equal((await listOf()).length, 4)
@@ -230,7 +230,7 @@ test('reports', async (t) => {
 
   await t.test('only the super admin reads them, without typing a password again', async () => {
     const [{ id }] = await listOf()
-    for (const { client } of [ravi, admin])
+    for (const { client } of [ravi, bela])
       for (const [method, path, body] of [
         ['GET', ''],
         ['GET', '/' + id],
@@ -285,7 +285,7 @@ test('reports', async (t) => {
     store.sessions.find = () => null.rows
     const said = console.error
     console.error = () => {}
-    await admin.client('auth/devices', null, { status: 500 })
+    await bela.client('auth/devices', null, { status: 500 })
     // Ravi has switched reports off, so nobody is named.
     await ravi.client('auth/devices', null, { status: 500 })
     // It is written without anybody waiting for it.
@@ -296,7 +296,7 @@ test('reports', async (t) => {
     collection.findOneAndUpdate = () => {
       throw Error('no')
     }
-    await admin.client('auth/devices', null, { status: 500 })
+    await bela.client('auth/devices', null, { status: 500 })
     collection.findOneAndUpdate = write
     console.error = said
     store.sessions.find = find
@@ -346,7 +346,7 @@ test('reports', async (t) => {
     await store.users.updateOne({ email }, { $set: { verified: true } })
     await tell(store, settings, now)
     assert.equal(sent.length, 0)
-    await report(admin.client)
+    await report(bela.client)
     await Promise.all([tell(store, settings, now + 1000), tell(store, settings, now + 1000)])
     assert.deepEqual(
       sent.map(({ to }) => to),
@@ -354,7 +354,7 @@ test('reports', async (t) => {
     )
     assert.match(sent[0].text, /There is a new report for you/)
     assert.ok(!/Bela|Reports page|TypeError/.test(sent[0].text))
-    await report(admin.client, { app: '3.0.0 (20)' })
+    await report(bela.client, { app: '3.0.0 (20)' })
     await tell(store, settings, now + 3600000)
     assert.equal(sent.length, 1)
     // What came in the meantime is told the next day, although nothing else happens then.

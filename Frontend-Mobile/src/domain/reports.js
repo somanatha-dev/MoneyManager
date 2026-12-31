@@ -1,7 +1,7 @@
 // The error reports, as the super admin reads them in both apps. How one is made is in report.js.
 import { label, shift, twelve } from './model.js'
 
-const nothing = { list: null, space: null, problem: '' }
+const nothing = { list: null, space: null, server: null, problem: '' }
 
 /** What was read last stays in memory, so the list is there at once the next time. `account` is from createAccount. */
 export function createReports(account) {
@@ -29,10 +29,17 @@ export function createReports(account) {
     async load() {
       const who = me()
       try {
-        const { data } = await account.call('/admin/reports')
+        const [{ data }, server] = await Promise.all([
+          account.call('/admin/reports'),
+          // What it can do is an extra. The reports are there without it.
+          account.call('/admin/server').then(
+            (answer) => answer.data,
+            () => null
+          ),
+        ])
         if (me() !== who) return
         reader = who
-        set({ list: data.reports, space: data.space ?? null, problem: '' })
+        set({ list: data.reports, space: data.space ?? null, server, problem: '' })
       } catch (error) {
         if (me() !== who) return
         if (reader !== who) state = nothing
