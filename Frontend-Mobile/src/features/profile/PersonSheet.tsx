@@ -12,6 +12,7 @@ import { useApp } from '@/state/app'
 import { useColors } from '@/theme/ThemeProvider'
 import type { Person } from '@/types'
 import { useAccess } from './useAccess'
+import { Waiting } from './Waiting'
 
 function PersonHead({ person }: { person: Person }) {
   const { back, dismiss } = useSlot()
@@ -73,9 +74,11 @@ function Controls({ person }: { person: Person }) {
   const { busy, message, run } = useTask()
   const { id } = person
   const name = firstName(person.name)
-  const hint = personHint(person)
+  const { moving } = person
+  const hint = moving ? '' : personHint(person)
   return (
     <Form>
+      {moving && <Waiting person={{ ...person, moving }} />}
       {!!hint && <Note icon="info">{hint}</Note>}
       <View>
         <RowItem
@@ -94,8 +97,8 @@ function Controls({ person }: { person: Person }) {
         />
         <RowItem
           lead={<Tile icon="key" />}
-          title="New password"
-          text={person.invited ? 'If the first one got lost' : `If ${name} forgot it`}
+          title={person.invited ? 'New password' : 'Forgotten password'}
+          text={person.invited ? 'If the first one got lost' : `Only ${name} can choose a new one`}
           arrow
           onPress={() => open('personPassword', { id })}
         />

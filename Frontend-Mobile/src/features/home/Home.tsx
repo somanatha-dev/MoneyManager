@@ -5,6 +5,7 @@ import { datePart, dayOf, during, expenses } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import { useRelease } from '@/state/release'
 import type { LedgerData } from '@/types'
+import { AddressCard } from '@/features/profile/NewAddress'
 import { useLayout } from '@/theme/useLayout'
 import { Balances, HomeFoot } from './extras'
 import { DayCard } from './DayCard'
@@ -19,7 +20,7 @@ const isEmpty = (db: LedgerData) =>
   !db.rows.length && !db.rates.length && !db.plans.length && !db.opening && !db.bills.length
 
 export function Home() {
-  const { db, month, today, time, prefs, assist } = useApp()
+  const { accounts, db, month, today, time, prefs, assist } = useApp()
   const { columns } = useLayout()
   const { newer } = useRelease()
   const [picked, pick] = useState<number | null>(null)
@@ -44,6 +45,7 @@ export function Home() {
     <Page hero={<Hero {...{ share, current, first, picked, pick }}>{money}</Hero>}>
       <Columns
         parts={[
+          !!accounts.me.moving && { key: 'address', side: 'both', node: <AddressCard /> },
           !!newer && { key: 'update', side: 'both', node: <UpdateCard release={newer} /> },
           prefs.dayFirst && day,
           !first && { key: 'due', side: 'left', node: <Upcoming current={current} /> },

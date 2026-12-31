@@ -16,6 +16,12 @@ const localTime = z.string().regex(/^\d{4}-\d\d-\d\dT\d\d:\d\d$/)
 /** Why AI gave nothing. The apps have words for each. */
 const problem = z.string().min(1).max(20)
 
+/**
+ * Another address that the super admin entered. The owner says yes or no. Without an answer it counts from then on, if
+ * nobody has used the account.
+ */
+const moving = strict({ email: z.email(), from: localTime }).optional()
+
 const Me = strict({
   id: objectId,
   name: z.string(),
@@ -25,6 +31,7 @@ const Me = strict({
   revision,
   verified: z.boolean(),
   temporary: z.boolean(),
+  moving,
 })
 const Person = strict({
   id: objectId,
@@ -38,6 +45,7 @@ const Person = strict({
   role,
   tint: z.string(),
   revision,
+  moving,
   erasedOn: day.optional(),
   /** Still has a phone with version 1. Only said once there is a newer one. */
   oldApp: z.literal(true).optional(),
@@ -218,6 +226,11 @@ const answers = {
   'patch /me': Me,
   /** The day on which everything is erased for good. */
   'delete /me': strict({ erasedOn: day }),
+  'put /me/address': Me,
+  /** What admins did with one's own account. */
+  'get /me/history': strict({
+    events: z.array(strict({ id: objectId, action: z.string(), at: localTime })),
+  }),
   'put /me/first-password': strict({ me: Me }),
   'put /me/password': done,
   'post /me/email-verifications': strict({ pending: z.literal(true) }),
@@ -227,12 +240,13 @@ const answers = {
   'post /admin/people': strict({ person: Person, password: z.string() }),
   'get /admin/people/:id': Person,
   ...Object.fromEntries(
-    ['patch', 'delete', 'put /role', 'put /access', 'delete /sessions', 'post /restore', 'post /erase'].map(
-      (action) => {
-        const [method, path = ''] = action.split(' ')
-        return [`${method} /admin/people/:id${path}`, strict({ person: Person })]
-      }
-    )
+    [
+      ...['patch', 'delete', 'put /role', 'put /access', 'delete /sessions', 'post /restore', 'post /erase'],
+      ...['put /address', 'delete /address'],
+    ].map((action) => {
+      const [method, path = ''] = action.split(' ')
+      return [`${method} /admin/people/:id${path}`, strict({ person: Person })]
+    })
   ),
   'put /admin/people/:id/password': strict({ person: Person, password: z.string() }),
   ...Object.fromEntries(

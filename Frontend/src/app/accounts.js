@@ -3,6 +3,7 @@ import { withPassword } from '../domain/account.js'
 import { peopleOf } from '../domain/accounts.js'
 import { devicesOf } from '../domain/devices.js'
 import { exportsOf } from '../domain/exports.js'
+import { movingOf } from '../domain/moving.js'
 import { recoveryCodesOf } from '../domain/recoveryCodes.js'
 import { account, closeAccount, reports, signOut } from './session.js'
 
@@ -11,6 +12,7 @@ export function accountsOf({ me, people }, { confirm, warn }) {
   return {
     ...peopleOf(account, confirm),
     devices: devicesOf(account),
+    address: movingOf(account),
     reports,
     recoveryCodes: recoveryCodesOf(account, confirm),
     exports: exportsOf(account, confirm),

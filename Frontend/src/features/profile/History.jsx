@@ -3,10 +3,11 @@ import { useApp } from '../../app/context.js'
 import { Empty } from '../../components/controls.jsx'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
-import { historyIcons, historyWords } from '../../domain/people.js'
+import { byOwner, historyIcons, historyWords } from '../../domain/people.js'
+import { historyNote } from '../../domain/privacy.js'
 import { label, twelve } from '../../domain/model.js'
 
-/** What admins did: with one person, or with everyone. */
+/** What admins did: with one person, with everyone, or with one's own account. */
 export function History({ modal }) {
   const { accounts } = useApp()
   const person = accounts.people.find((item) => item.id === modal.id)
@@ -14,7 +15,8 @@ export function History({ modal }) {
   const [message, setMessage] = useState('')
   useEffect(() => {
     let here = true
-    accounts.history(person).then(
+    const list = modal.mine ? accounts.address.history() : accounts.history(person)
+    list.then(
       (found) => here && setEvents(found),
       (error) => here && setMessage(error.message)
     )
@@ -25,7 +27,9 @@ export function History({ modal }) {
   return (
     <div className="history">
       <p className="sub">
-        Kept for a year. It never shows what people do with their own money or account, only when they delete it.
+        {modal.mine
+          ? historyNote
+          : 'Kept for a year. It never shows what people do with their own money or account, only when they delete it or answer about a new address.'}
       </p>
       <FormError>{message}</FormError>
       {events?.map(({ id, by, name, action, at }) => (
@@ -37,8 +41,8 @@ export function History({ modal }) {
             <strong>{historyWords[action] ?? 'Account changed'}</strong>
             <small>
               {[
-                person ? '' : name,
-                action === 'left' ? '' : by ? 'by ' + by : 'by you',
+                person || modal.mine ? '' : name,
+                modal.mine || byOwner.includes(action) ? '' : by ? 'by ' + by : 'by you',
                 label(at.slice(0, 10), { day: 'numeric', month: 'short' }) + ', ' + twelve(at.slice(11)),
               ]
                 .filter(Boolean)

@@ -10,6 +10,7 @@ import { Text } from '@/components/Text'
 import { rankCategories } from '@/domain/categories.js'
 import { reminderCommand } from '@/domain/commands.js'
 import { clock, effective, label, twelve } from '@/domain/model.js'
+import { askShort, askTitle } from '@/domain/moving.js'
 import { ordinal } from '@/domain/observe.js'
 import { accessText, initials, isAdmin, isSuper, showMobile } from '@/domain/people.js'
 import { build, fix, version } from '@/lib/version'
@@ -239,15 +240,26 @@ function Setup() {
 
 function Account() {
   const { accounts, assist, open } = useApp()
-  const unconfirmed = accounts.me.verified === false
+  const { me } = accounts
+  const { moving } = me
+  const unconfirmed = me.verified === false
   return (
     <Card>
       <Text kind="heading" accessibilityRole="header">
         Signing in
       </Text>
-      {unconfirmed && (
+      {moving && (
         <Setting
           first
+          icon="alert"
+          name={askTitle({ ...me, moving })}
+          text={askShort}
+          onPress={() => open('newAddress')}
+        />
+      )}
+      {unconfirmed && (
+        <Setting
+          first={!moving}
           icon="mail"
           name="Confirm your email"
           text="So that you can get back in"
@@ -255,7 +267,7 @@ function Account() {
         />
       )}
       <Setting
-        first={!unconfirmed}
+        first={!unconfirmed && !moving}
         icon="lock"
         name="Password"
         text="Change it any time"

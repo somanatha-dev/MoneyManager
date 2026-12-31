@@ -2,6 +2,7 @@ import { withPassword, type AccountState, type CodeStep } from '@/domain/account
 import { peopleOf, type PeopleActions } from '@/domain/accounts.js'
 import { devicesOf, type DeviceActions } from '@/domain/devices.js'
 import { exportsOf, type Exports } from '@/domain/exports.js'
+import { movingOf, type AddressActions } from '@/domain/moving.js'
 import { recoveryCodesOf, type RecoveryCodes } from '@/domain/recoveryCodes.js'
 import type { Reports } from '@/domain/reports.js'
 import type { Me, Person } from '@/types'
@@ -27,6 +28,8 @@ export type Accounts = PeopleActions & {
   /** Sends a link to the address in the account. Codes for a forgotten password only go to a confirmed one. */
   confirmEmail: (current: string) => Promise<unknown>
   devices: DeviceActions
+  /** Another address that waits for an answer, and what admins did with this account. */
+  address: AddressActions
   /** What broke for others. Only the super admin may read it. */
   reports: Reports
   /** Codes on paper, for the super admin only. */
@@ -42,6 +45,7 @@ export function accountsOf({ me, people }: AccountState, confirm: () => Promise<
   return {
     ...peopleOf(account, confirm),
     devices: devicesOf(account),
+    address: movingOf(account),
     reports,
     recoveryCodes: recoveryCodesOf(account, confirm),
     exports: exportsOf(account, confirm),

@@ -3,8 +3,10 @@ import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { useTask } from '../../app/hooks.js'
 import { Field, FormError } from '../../components/fields.jsx'
+import { allowText, forgotText, lostText, moveHint } from '../../domain/moving.js'
 import { can, firstName, keptFor, personProblem, showMobile } from '../../domain/people.js'
 import { Given, OwnPassword } from './Given.jsx'
+import { Waiting } from './PersonSheet.jsx'
 
 /** The person a sheet is about. They may be gone by now, so the last one that was there stays on screen. */
 function usePerson({ id }) {
@@ -31,8 +33,13 @@ export function PersonDetails({ modal }) {
     if (problem) return setMessage(problem)
     const { name, phone, email } = draft
     run(async () => {
-      await accounts.update(person, { name, phone, ...(mayMove ? { email } : {}) })
-      setToast({ message: `${firstName(name)}’s details are saved.` })
+      const { moving } = (await accounts.update(person, { name, phone, ...(mayMove ? { email } : {}) })).person
+      setToast({
+        message:
+          moving && moving.email !== person.moving?.email
+            ? `Saved. The new address waits for a yes from ${firstName(name)}.`
+            : `${firstName(name)}’s details are saved.`,
+      })
       close()
     })
   }
@@ -57,10 +64,7 @@ export function PersonDetails({ modal }) {
           onChange={(event) => change({ phone: event.target.value })}
         />
       </Field>
-      <Field
-        label="Email"
-        hint={mayMove ? 'They sign in with it, so tell them if you change it.' : 'Only the super admin can change it.'}
-      >
+      <Field label="Email" hint={mayMove ? moveHint(person) : 'Only the super admin can change it.'}>
         <input
           type="email"
           value={draft.email}
@@ -78,9 +82,47 @@ export function PersonDetails({ modal }) {
   )
 }
 
+/** Once somebody uses their account, only they can choose a password. This says how. */
+function Forgotten({ person }) {
+  const { accounts, close, setToast } = useApp()
+  const { busy, message, run } = useTask()
+  const { verified, moving, email } = person
+  const allow = () =>
+    run(async () => {
+      await accounts.setAddress(person, email)
+      setToast({ message: `This waits for a yes from ${firstName(person.name)}.` })
+      close()
+    })
+  const mayAllow = !verified && !moving && can(accounts.me, person, 'address')
+  return (
+    <div className="form">
+      <p>{forgotText(person)}</p>
+      {moving && <Waiting person={person} />}
+      {verified && !moving && <p>{lostText(person)}</p>}
+      {mayAllow && <p>{allowText(person)}</p>}
+      <FormError>{message}</FormError>
+      {mayAllow ? (
+        <button type="button" className="btn primary large" disabled={busy} onClick={allow}>
+          {busy ? 'Saving' : 'Let codes go there'}
+        </button>
+      ) : (
+        <button type="button" className="btn primary large" data-focus="" onClick={() => close()}>
+          Done
+        </button>
+      )}
+    </div>
+  )
+}
+
 export function PersonPassword({ modal }) {
-  const { accounts } = useApp()
   const person = usePerson(modal)
+  // Whoever signs in for the first time while this is open must not turn a new password into something else.
+  const [isNew] = useState(!!person.invited)
+  return isNew ? <NewPassword person={person} /> : <Forgotten person={person} />
+}
+
+function NewPassword({ person }) {
+  const { accounts } = useApp()
   const name = firstName(person.name)
   const [password, setPassword] = useState(null)
   const [given, setGiven] = useState('')
@@ -94,8 +136,8 @@ export function PersonPassword({ modal }) {
   return (
     <form className="form" noValidate onSubmit={submit}>
       <p>
-        The old password stops working and {name} is signed out everywhere. {name} chooses their own password when they
-        sign in with the new one.
+        The first password stops working. {name} chooses their own when they sign in with the new one. From then on
+        nobody else can change it.
       </p>
       <OwnPassword
         value={password}

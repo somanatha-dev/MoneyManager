@@ -4,7 +4,7 @@
 const roles = ['Super admin', 'Admin', 'Member']
 const [superAdmin, , member] = roles
 /** What only the super admin may do with another account. An admin may do the rest, with members. */
-const reserved = ['role', 'email', 'remove', 'restore', 'erase', 'history']
+const reserved = ['role', 'email', 'address', 'keepAddress', 'remove', 'restore', 'erase', 'history']
 
 export const isSuper = (me) => me.role === superAdmin
 export const isAdmin = (me) => roles.includes(me.role) && me.role !== member
@@ -16,7 +16,7 @@ export const rolesFor = (me) => (isSuper(me) ? [member, 'Admin'] : isAdmin(me) ?
 
 export const roleNotes = {
   Member: 'Uses the app for their own money, and nothing else.',
-  Admin: 'Can also create members, switch their sign-in on or off and give them a new password.',
+  Admin: 'Can also create members and switch their sign-in on or off. Never sees their money.',
 }
 /** A deleted account can be brought back for this many days. */
 export const keptFor = 30
@@ -64,11 +64,13 @@ export const personStatus = (person) =>
     ? 'Sign-in is off'
     : person.invited
       ? 'Has not signed in yet'
-      : person.temporary
-        ? 'Has to choose a password'
-        : person.oldApp
-          ? 'Has version 1 of the app'
-          : person.email
+      : person.moving
+        ? 'New address waits for a yes'
+        : person.temporary
+          ? 'Has to choose a password'
+          : person.oldApp
+            ? 'Has version 1 of the app'
+            : person.email
 
 /** What an admin should know before codes at sign-in are switched on for everybody, or nothing. */
 export const personHint = (person) =>
@@ -80,11 +82,18 @@ export const personHint = (person) =>
         ? `${person.email} is not confirmed yet. ${firstName(person.name)} does that in Profile.`
         : ''
 
-/** What an admin did to an account, by the name the server keeps it under. `left` is what its owner did. */
+/**
+ * What an admin did to an account, by the name the server keeps it under. `left`, `address-yes` and `address-no` is what
+ * its owner did.
+ */
 export const historyWords = {
   create: 'Account created',
   details: 'Details changed',
   email: 'Email changed',
+  address: 'New email address entered',
+  'address-back': 'New email address taken back',
+  'address-yes': 'Said yes to the new address',
+  'address-no': 'Said no to the new address',
   promote: 'Made an admin',
   demote: 'Made a member',
   'access-on': 'Sign-in switched on',
@@ -107,6 +116,10 @@ export const historyIcons = {
   create: 'userPlus',
   details: 'edit',
   email: 'mail',
+  address: 'mail',
+  'address-back': 'repeat',
+  'address-yes': 'check',
+  'address-no': 'close',
   promote: 'shield',
   demote: 'user',
   'access-on': 'check',
@@ -119,3 +132,5 @@ export const historyIcons = {
   left: 'trash',
   super: 'shield',
 }
+/** Things that the owner of an account did, and nobody else. */
+export const byOwner = ['left', 'address-yes', 'address-no']

@@ -5,11 +5,29 @@ import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
 import { desktop, owner, patience, phone, run } from './harness.mjs'
 
-const { createMessages } = createRequire(import.meta.url)('../../../Backend/src/services/messages.js')
+const require = createRequire(import.meta.url)
+const { createMessages } = require('../../../Backend/src/services/messages.js')
+const { createClient, join } = require('../../../Backend/src/db/testStore.js')
 
 const password = 'Test-' + randomUUID()
 const admin = { name: 'Bela Shah', email: 'bela@example.test', role: 'Admin' }
 const member = { name: 'Mira Nair', email: 'mira@example.test', phone: '9876543210', role: 'Member' }
+
+/** The super admin on another device, who has made an account for `person` that is in use since then. */
+async function elsewhereTheBoss({ server }, person) {
+  const boss = createClient(server.config)
+  await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
+  const { people } = (await boss('admin/people')).data
+  const { id } =
+    people.find(({ email }) => email === person.email) ?? (await join(boss, createClient(server.config), person))
+  return {
+    id,
+    async ask(email) {
+      const { revision } = (await boss('admin/people/' + id)).data
+      await boss(`admin/people/${id}/address`, { email }, { method: 'PUT', version: revision })
+    },
+  }
+}
 
 /** Every amount goes wrong from now on, and hiding them and showing them again draws them all. */
 async function breakIt(p) {
@@ -169,6 +187,95 @@ run({
       await click('Changes')
       await sheet().getByText('Erased for good').waitFor()
       await sheet().getByText('A deleted account').first().waitFor()
+    },
+  },
+
+  // Once somebody uses their account, nobody else chooses its password or its address.
+  'account-in-use': {
+    size: desktop,
+    hash: '#People',
+    async run(page) {
+      const { p, click, tap, fill, sheet, see, closed, ask } = page
+      const { id } = await elsewhereTheBoss(page, { ...member, password })
+      const mira = async () => (await ask('/admin/people')).people.find((person) => person.id === id)
+      await p.reload()
+      await click(/^Mira Nair/)
+      await tap(/^Forgotten password/)
+      await sheet().getByText('Nobody has confirmed mira@example.test yet').waitFor()
+      assert.equal(await sheet().getByRole('textbox').count(), 0, 'nothing to type a password into')
+      await tap('Let codes go there')
+      await sheet().getByText('Codes shall go to this address').waitFor()
+      await sheet().getByText('Waits for a yes from Mira.').waitFor()
+      await tap('Take back')
+      await sheet().getByText('Waits for a yes from Mira.').waitFor({ state: 'detached' })
+      assert.equal((await mira()).moving, undefined)
+
+      await tap(/^Details/)
+      await sheet().getByText('Mira has to say yes to a new address').waitFor()
+      await fill('Email', 'mira.new@example.test')
+      await tap('Save')
+      await sheet().locator('.waits', { hasText: 'mira.new@example.test' }).waitFor()
+      await sheet().getByText('mira@example.test', { exact: true }).waitFor({ state: 'detached' })
+      const { email, moving } = await mira()
+      assert.deepEqual([email, moving.email], [member.email, 'mira.new@example.test'])
+      await tap(/^Changes/)
+      await sheet().getByText('New email address entered').first().waitFor()
+      await p.keyboard.press('Escape')
+      await p.keyboard.press('Escape')
+      await closed()
+      await see('New address waits for a yes')
+    },
+  },
+
+  'new-address': {
+    as: { ...member, password },
+    async run(page) {
+      const { p, click, tap, sheet, see, gone, closed, ask } = page
+      await tap('Fill this in later')
+      await closed()
+      const boss = await elsewhereTheBoss(page, member)
+      await boss.ask('mira.new@example.test')
+      await p.reload()
+      if (await sheet().count()) await tap('Fill this in later')
+      await closed()
+      await see('Is this your new email address?')
+      // It has a place of its own on every screen, and pushes nothing out of shape.
+      for (const width of [320, 390, 820, 1024, 1440]) {
+        await p.setViewportSize({ width, height: 844 })
+        const [card, hero] = await Promise.all(
+          ['.address-card', '.home-hero'].map((name) => p.locator(name).filter({ visible: true }).boundingBox())
+        )
+        const apart = card.y + card.height <= hero.y || hero.y + hero.height <= card.y + 1
+        const seen = width < 960 || card.y < hero.y
+        assert.ok(apart && seen && hero.width > 300 && card.width > 280, `${width}: ${JSON.stringify({ card, hero })}`)
+      }
+      await p.setViewportSize(phone)
+      await click('Answer')
+      await sheet().getByText('no longer with mira@example.test').waitFor()
+      await tap('No, stop it')
+      await see('Everything stays as it was.')
+      await gone('Is this your new email address?')
+      assert.deepEqual((await ask('/me')).moving, undefined)
+
+      await boss.ask('mira.new@example.test')
+      await p.goto(page.origin + '/#Profile')
+      await p.reload()
+      if (await sheet().count()) await tap('Fill this in later')
+      await closed()
+      await click(/^Is this your new email address/)
+      await tap('Yes, it’s mine')
+      await see('Your email address is saved.')
+      await closed()
+      await see('mira.new@example.test')
+      const me = await ask('/me')
+      assert.deepEqual([me.email, me.verified], ['mira.new@example.test', true])
+
+      // Everything that was done with the account can be looked up.
+      await click(/^Your privacy/)
+      await tap(/^What was done with your account/)
+      await sheet().getByText('New email address entered').first().waitFor()
+      await sheet().getByText('Account created').waitFor()
+      assert.doesNotMatch(await sheet().innerText(), /by you|Asha/)
     },
   },
 

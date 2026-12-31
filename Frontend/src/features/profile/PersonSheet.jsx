@@ -6,6 +6,7 @@ import { Empty, Segments, Switch } from '../../components/controls.jsx'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { label } from '../../domain/model.js'
+import { waitingText, waitingTitle } from '../../domain/moving.js'
 import {
   can,
   firstName,
@@ -79,6 +80,35 @@ function Deleted({ person }) {
   )
 }
 
+/** A new address that the owner has not answered yet. */
+export function Waiting({ person }) {
+  const { accounts, setToast } = useApp()
+  const { busy, message, run } = useTask()
+  return (
+    <div className="waits">
+      <small>{waitingTitle(person)}</small>
+      <strong>{person.moving.email}</strong>
+      <p>{waitingText(person)}</p>
+      <FormError>{message}</FormError>
+      {can(accounts.me, person, 'keepAddress') && (
+        <button
+          type="button"
+          className="btn small"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await accounts.keepAddress(person)
+              setToast({ message: `${firstName(person.name)}’s address stays ${person.email}.` })
+            })
+          }
+        >
+          Take back
+        </button>
+      )}
+    </div>
+  )
+}
+
 function Controls({ person }) {
   const { accounts, open, setToast } = useApp()
   const { me } = accounts
@@ -89,7 +119,8 @@ function Controls({ person }) {
   const hint = personHint(person)
   return (
     <div className="form">
-      {hint && (
+      {person.moving && <Waiting person={person} />}
+      {hint && !person.moving && (
         <p className="note">
           <Icon name="info" size={18} />
           <span>{hint}</span>
@@ -107,8 +138,8 @@ function Controls({ person }) {
         />
         <Action
           icon="key"
-          name="New password"
-          text={person.invited ? 'If the first one got lost' : `If ${name} forgot it`}
+          name={person.invited ? 'New password' : 'Forgotten password'}
+          text={person.invited ? 'If the first one got lost' : `Only ${name} can choose a new one`}
           onClick={to('personPassword')}
         />
         {!person.invited && (

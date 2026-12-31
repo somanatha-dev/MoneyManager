@@ -1,4 +1,5 @@
 const { keptFor } = require('../../../Frontend/src/domain/people.js')
+const { moveAll } = require('../services/moving')
 const { lists } = require('./shape')
 /** Every collection whose documents belong to a ledger. */
 const contents = [
@@ -59,6 +60,7 @@ function keepClean(s) {
   const run = () =>
     clean(s)
       .then(() => eraseAccounts(s))
+      .then(() => moveAll(s))
       .catch((error) => console.error('Cleaning failed', error.name, error.code || ''))
   const timer = setInterval(run, 600000)
   timer.unref()

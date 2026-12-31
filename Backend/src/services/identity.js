@@ -2,6 +2,8 @@
 const argon = require('argon2')
 const { z } = require('zod')
 const { Types } = require('mongoose')
+const { clock } = require('../../../Frontend/src/domain/model.js')
+const { quietDays } = require('../../../Frontend/src/domain/moving.js')
 const { tints, mobile } = require('../../../Frontend/src/domain/people.js')
 const { digest, token, check } = require('../middlewares/access')
 const { text } = require('./validation')
@@ -22,6 +24,11 @@ let nobody
 const matches = async (stored, value) =>
   argon.verify(stored || (await (nobody ??= hash(token()))), value).then((ok) => ok && !!stored)
 
+/** The moment when a new address counts, for an account that nobody has used since. With -1 it is the other way round. */
+const movesOn = (since, way = 1) => Number(since) + way * quietDays * 86400000
+/** A new address that waits for the owner of the account, as both of them see it. See services/moving.js. */
+const movingOf = ({ moving }) =>
+  moving && { moving: { email: moving.email, from: clock(movesOn(moving.since)).slice(0, 16) } }
 const profile = (u) => ({
   id: String(u._id),
   name: u.name,
@@ -31,6 +38,7 @@ const profile = (u) => ({
   revision: u.revision,
   verified: u.verified,
   temporary: !!u.temporary,
+  ...movingOf(u),
 })
 /** Accounts that can sign in. A deleted one is only kept so that it can be brought back. */
 const active = { on: true, removed: { $exists: false } }
@@ -94,7 +102,8 @@ async function consume(s, purpose, { token: raw, password: chosen }) {
     const isSame = !recover && u.email === ticket.email
     await s.users.updateOne(
       { _id: user },
-      { $set: patch, $inc: { revision: 1, ...(isSame ? {} : { epoch: 1 }) } },
+      // They hold the inbox that is there now, or have chosen one. Another address that waits is not theirs.
+      { $set: patch, $unset: { moving: 1 }, $inc: { revision: 1, ...(isSame ? {} : { epoch: 1 }) } },
       { session }
     )
     if (!isSame) await endAccess(s, session, user)
@@ -145,7 +154,13 @@ async function makeSuperAdmin(s, { keep, ...details }) {
     }
     if (u) {
       if (u.email !== input.email) u.verified = false
-      u.set({ ...chosen, removed: undefined, epoch: u.epoch + 1, revision: u.revision + 1 })
+      u.set({
+        ...chosen,
+        removed: undefined,
+        moving: undefined,
+        epoch: u.epoch + 1,
+        revision: u.revision + 1,
+      })
       await u.save({ session })
       await endAccess(s, session, id)
     } else await s.users.create([{ ...newAccount(chosen), _id: id }], { session })
@@ -165,6 +180,8 @@ module.exports = {
   lockAdmins,
   makeSuperAdmin,
   matches,
+  movesOn,
+  movingOf,
   name,
   newAccount,
   password,

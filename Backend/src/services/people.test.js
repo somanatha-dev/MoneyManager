@@ -12,15 +12,16 @@ const password = 'Test-' + randomUUID()
 const at = (name) => name.toLowerCase() + '@example.test'
 const base = 'admin/people'
 
-/** Every request about one person, with what it says and whether an admin may do it with a member. */
+/** Every request about one person who uses their account, with what it says and whether an admin may do it with a member. */
 const requests = [
   ['PATCH', '', { name: 'New Name', phone: '98765 43210' }, true],
   ['PATCH', '', { email: 'moved@example.test' }, false],
   ['PUT', '/role', { role: 'Admin' }, false],
   ['PUT', '/access', { on: false }, true],
   ['PUT', '/access', { on: true }, true],
-  ['PUT', '/password', {}, true],
   ['DELETE', '/sessions', null, true],
+  ['PUT', '/address', { email: 'other@example.test' }, false],
+  ['DELETE', '/address', null, false],
   ['DELETE', '', null, false],
   ['POST', '/restore', {}, false],
   ['POST', '/erase', {}, false],
@@ -57,8 +58,11 @@ async function team(t, options) {
   return { ...stage, client, people, ids, read, act, signIn }
 }
 
+/** Like the real server, which sends emails. */
+const codes = { by: 'email', send: async () => {} }
+
 test('roles', async (t) => {
-  const { store, people, ids, read, act, signIn, client } = await team(t)
+  const { store, people, ids, read, act, signIn, client } = await team(t, { codes })
   const { boss, Anil, Mira } = people
   const names = async (person) => (await person(base)).data.people.map((x) => x.name).sort()
 
@@ -97,10 +101,13 @@ test('roles', async (t) => {
         assert.equal(error.code, 'NOT_ALLOWED')
         assert.equal((await read('Noor')).revision, revision)
       } else await act('Anil', 'Noor', method, path, body)
+    // Nobody can do this once somebody uses the account.
+    for (const who of ['Anil', 'boss'])
+      assert.equal((await act(who, 'Noor', 'PUT', '/password', {}, { status: 409 })).code, 'IN_USE')
     const { name, phone, on, temporary } = await read('Noor')
     assert.deepEqual(
       { name, phone, on, temporary },
-      { name: 'New Name', phone: '9876543210', on: true, temporary: true }
+      { name: 'New Name', phone: '9876543210', on: true, temporary: false }
     )
   })
 
@@ -180,28 +187,40 @@ test('the accounts themselves', async (t) => {
 
   await t.test('a password from an admin only opens the page to choose another one', async () => {
     await Mira('ledger', {}, { status: 201, version: 0 })
-    const given = await act('Anil', 'Mira', 'PUT', '/password', {})
+    const made = (await boss(base, { name: 'Tara', email: at('Tara') }, { status: 201 })).data
+    ids.Tara = made.person.id
+    const Tara = client()
+    const lost = made.password
+    const given = await act('Anil', 'Tara', 'PUT', '/password', {})
     assert.match(given.password, /^[a-z]+-[a-z]+-\d{4}$/)
-    await Mira('auth/session', null, { status: 401 })
-    await signIn(Mira, 'Mira', password, 401)
-    const { data } = await signIn(Mira, 'Mira', given.password)
+    // The first one got lost, and does not work any more.
+    await signIn(Tara, 'Tara', lost, 401)
+    const { data } = await signIn(Tara, 'Tara', given.password)
     assert.equal(data.me.temporary, true)
     for (const path of ['bootstrap', 'ledger/changes', 'me', 'backups/export', 'assistant/settings']) {
-      const { error } = await Mira(path, null, { status: 403 })
+      const { error } = await Tara(path, null, { status: 403 })
       assert.equal(error.code, 'NEW_PASSWORD')
     }
-    const choose = (secret, status) =>
-      Mira('me/first-password', { password: secret }, { method: 'PUT', status })
-    await choose(given.password, 422)
-    assert.equal((await choose(password)).data.me.temporary, false)
-    await Mira('ledger/changes?since=')
-    await choose('Something-else-1', 409)
-    // Whoever knew the given one is out.
-    await signIn(client(), 'Mira', given.password, 401)
-    const chosen = await act('boss', 'Mira', 'PUT', '/password', { password: 'Chosen-by-boss' })
+    // It is still an account that nobody uses, so it can be given again.
+    const chosen = await act('boss', 'Tara', 'PUT', '/password', { password: 'Chosen-by-boss' })
     assert.equal(chosen.password, 'Chosen-by-boss')
-    await signIn(Mira, 'Mira', 'Chosen-by-boss')
-    await choose(password)
+    await Tara('auth/session', null, { status: 401 })
+    await signIn(Tara, 'Tara', 'Chosen-by-boss')
+    const choose = (secret, status) =>
+      Tara('me/first-password', { password: secret }, { method: 'PUT', status })
+    await choose('Chosen-by-boss', 422)
+    assert.equal((await choose(password)).data.me.temporary, false)
+    await Tara('me')
+    await choose('Something-else-1', 409)
+    // Whoever knew the given one is out, and nobody can give another.
+    await signIn(client(), 'Tara', 'Chosen-by-boss', 401)
+    for (const who of ['Anil', 'boss'])
+      for (const body of [{}, { password: 'Chosen-by-boss' }]) {
+        const { code, message } = await act(who, 'Tara', 'PUT', '/password', body, { status: 409 })
+        assert.equal(code, 'IN_USE')
+        assert.match(message, /^Only Tara can choose a new password/)
+      }
+    await Tara('auth/session')
     const stored = JSON.stringify([
       await store.users.find().select('+password').lean(),
       await store.audit.find().lean(),
@@ -275,9 +294,14 @@ test('the accounts themselves', async (t) => {
     const { events } = (await boss(`${base}/${ids.Mira}/history`)).data
     assert.deepEqual(
       events.map(({ action }) => action),
-      ['access-on', 'access-off', 'devices', 'reset', 'reset', 'create']
+      ['access-on', 'access-off', 'devices', 'create']
     )
     assert.deepEqual([events[0].by, events.at(-1).by, events[0].name], ['Anil', '', 'Mira'])
+    // Their owner reads the same, without names.
+    assert.deepEqual(
+      (await Mira('me/history')).data.events,
+      events.map(({ id, action, at }) => ({ id, action, at }))
+    )
     const all = (await boss('admin/history')).data.events
     assert.ok(all.some(({ action, name }) => action === 'erase' && name === 'A deleted account'))
   })
@@ -293,6 +317,9 @@ test('the accounts themselves', async (t) => {
   }
   const check = (code, status, email = at('Mira')) =>
     client()('auth/recovery/check', { email, code }, { status })
+  /** Mira changes her own number. */
+  const number = async (phone) =>
+    Mira('me', { phone }, { method: 'PATCH', version: (await Mira('me')).data.revision })
   const other = (code) => String((Number(code) + 1) % 1000000).padStart(6, '0')
 
   await t.test(
@@ -300,7 +327,13 @@ test('the accounts themselves', async (t) => {
     async () => {
       assert.equal(await forgot(at('Mira'), false), null, 'there is no number yet')
       assert.equal(await forgot('nobody@example.test', false), null)
-      await act('Anil', 'Mira', 'PATCH', '', { phone: '+91 98765-43210' })
+      // On a server that sends text messages, the number opens the account. So only its owner may change it.
+      for (const who of ['Anil', 'boss'])
+        assert.equal(
+          (await act(who, 'Mira', 'PATCH', '', { phone: '9876543210' }, { status: 409 })).code,
+          'IN_USE'
+        )
+      await number('+91 98765-43210')
       const { to, code } = await forgot(at('Mira'))
       assert.equal(to, '9876543210')
       assert.match(code, /^\d{6}$/)
@@ -349,7 +382,8 @@ test('the accounts themselves', async (t) => {
       return (await forgot(at('Mira'))).code
     }
     const before = await start()
-    await act('boss', 'Mira', 'PATCH', '', { phone: '9876543211' })
+    await signIn(Mira, 'Mira')
+    await number('9876543211')
     await check(before, 422)
     const { token } = (await check(await start())).data
     await act('boss', 'Mira', 'DELETE', '')

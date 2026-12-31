@@ -1,6 +1,6 @@
 // Everything the server says to people outside the app: codes for a forgotten password, and links that confirm an address.
 const { label } = require('../../../Frontend/src/domain/model.js')
-const { showMobile } = require('../../../Frontend/src/domain/people.js')
+const { hiddenEmail, showMobile } = require('../../../Frontend/src/domain/people.js')
 const { createMailer } = require('./email')
 
 const codeText = (code) =>
@@ -39,6 +39,21 @@ const goodbyeEmail = (day) => `Your MoneyManager account is closed, and you are 
 It will be erased for good on ${label(day, { day: 'numeric', month: 'long', year: 'numeric' })}, with every entry in it. Until then the person who runs MoneyManager can bring it back.
 
 If this was not you, tell that person before then, and choose a new password when the account is back.
+`
+/**
+ * Goes to the address that is in the account now, when the super admin has entered another one. Emails pass through other
+ * companies, so the new one is not written out.
+ */
+const addressEmail = ({
+  email,
+  from,
+}) => `The person who runs MoneyManager has entered another email address for your account: ${hiddenEmail(email)}
+
+If nobody uses your account until ${label(from.slice(0, 10), { day: 'numeric', month: 'long', year: 'numeric' })}, you sign in with that address from then on, and codes for a new password go there.
+
+If you asked for this, there is nothing to do.
+
+If not, open MoneyManager and say no. It asks you on every device where you are signed in. You can also choose a new password with "Forgot your password?" on the sign-in page. The code for that still comes to this address, and it stops the change.
 `
 const linkEmail = (
   link
@@ -117,6 +132,16 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
     email &&
     ((to, day) =>
       email({ kind: 'notice', to, subject: 'Your MoneyManager account is closed', text: goodbyeEmail(day) }))
+  /** For somebody who shall get another address, see services/moving.js. */
+  const addressNotice =
+    email &&
+    ((to, moving) =>
+      email({
+        kind: 'notice',
+        to,
+        subject: 'A new address for your MoneyManager account',
+        text: addressEmail(moving),
+      }))
   /** For the super admin only, see services/watch.js. */
   const notify =
     email &&
@@ -144,6 +169,7 @@ function createMessages(env, { transport = fetch, smtp, store, print = console.l
       send: async (to, code) => print(`Code for the number ending in ${showMobile(to).slice(-4)}: ${code}`),
     }
   return {
+    addressNotice,
     deliver,
     goodbye,
     leavingCode,

@@ -22,6 +22,7 @@ import { EditMe } from '@/features/profile/EditMe'
 import { ErrorReport, ErrorReports } from '@/features/profile/ErrorReports'
 import { History } from '@/features/profile/History'
 import { Leave } from '@/features/profile/Leave'
+import { NewAddress } from '@/features/profile/NewAddress'
 import { PasswordForm } from '@/features/profile/PasswordForm'
 import { PersonDetails } from '@/features/profile/PersonDetails'
 import { PersonPassword } from '@/features/profile/PersonPassword'
@@ -74,6 +75,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   lock: (options) => <LockSheet {...options} />,
   me: () => <EditMe />,
   month: (options) => <MonthSheet {...options} />,
+  newAddress: () => <NewAddress />,
   opening: (options) => <PlanForm {...options} />,
   password: () => <PasswordForm />,
   payment: (sheet) => <BillSheet sheet={sheet} />,

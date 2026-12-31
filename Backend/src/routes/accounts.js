@@ -9,6 +9,7 @@ const {
   revision,
   send,
   lifetimes,
+  stillUsed,
 } = require('../middlewares/access')
 const { byPerson, limiter } = require('../middlewares/limits')
 const {
@@ -31,6 +32,7 @@ const { text } = require('../services/validation')
 const { isSuper } = require('../../../Frontend/src/domain/people.js')
 const devices = require('../services/devices')
 const { leave } = require('../services/leaving')
+const moving = require('../services/moving')
 const people = require('../services/people')
 const reports = require('../services/reports')
 const { spaceOf } = require('../services/space')
@@ -70,6 +72,8 @@ const bodies = {
       .optional(),
   }),
   address: z.strictObject({ email, currentPassword: password }),
+  /** Whether an address that the super admin entered is really theirs. */
+  newAddress: z.strictObject({ email, agree: z.boolean() }),
   preferences: z
     .strictObject({
       dayFirst: z.boolean(),
@@ -91,7 +95,7 @@ function routes(r, s, config, p) {
   // Account maintenance should not exhaust sign-in attempts.
   const enroll = slow()
   const sensitive = slow({ keyGenerator: byPerson })
-  const administrative = slow({ limit: 100, keyGenerator: byPerson })
+  const administrative = slow({ limit: () => config.changesByAdmin ?? 100, keyGenerator: byPerson })
   // These go to any address somebody types, so nobody may flood one, or use up the free emails of a day.
   const links = slow({ windowMs: 60 * 60000, limit: () => config.linksPerHour ?? 5, keyGenerator: byPerson })
   const mailReady = () =>
@@ -144,6 +148,7 @@ function routes(r, s, config, p) {
       device,
       ...(app ? { app } : {}),
     })
+    await stillUsed(s, u)
     if (!req.native) req.res.cookie('mm_sid', raw, { ...p.opts, maxAge: most })
     send(req, { me: profile(u), ...(req.native ? { token: raw } : {}), ...keyFor(req, key) }, {}, 201)
   }
@@ -168,7 +173,7 @@ function routes(r, s, config, p) {
     const input = bodies.recovery.parse(req.body)
     check(
       config.codes,
-      'Codes are not set up on this server yet. An admin can give you a new password.',
+      'Codes are not set up on this server yet. Ask the person who runs MoneyManager.',
       503,
       'CODES_OFF'
     )
@@ -290,6 +295,11 @@ function routes(r, s, config, p) {
     if (moved) await cancelCode(s, me._id)
     send(req, profile(me))
   })
+  /** The owner says whether the address that waits is theirs. Nobody has to type a password they may have forgotten. */
+  r.put('/me/address', sensitive, async (req) =>
+    send(req, profile(await moving.answer(s, req, bodies.newAddress.parse(req.body))))
+  )
+  r.get('/me/history', async (req) => send(req, { events: await people.ownHistory(s, req.me) }))
   /** Deletes their own account. Every device is signed out, and for 30 days it can be brought back. */
   r.delete('/me', sensitive, async (req) => {
     const answer = await leave(s, config, req, bodies.leave.parse(req.body))
@@ -372,13 +382,15 @@ function routes(r, s, config, p) {
     ['put', '/role', 'role'],
     ['put', '/access', 'access'],
     ['put', '/password', 'password'],
+    ['put', '/address', 'address'],
+    ['delete', '/address', 'keepAddress'],
     ['delete', '/sessions', 'devices'],
     ['delete', '', 'remove'],
     ['post', '/restore', 'restore'],
     ['post', '/erase', 'erase'],
   ])
     r[method](base + '/:id' + path, administrative, async (req) =>
-      send(req, await people.change(s, req, action))
+      send(req, await people.change(s, req, action, config))
     )
 }
 module.exports = routes

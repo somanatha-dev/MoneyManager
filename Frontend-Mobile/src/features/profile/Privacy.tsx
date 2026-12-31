@@ -4,7 +4,7 @@ import { Switch } from '@/components/controls'
 import { Form } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
-import { privacy, reportsPromise } from '@/domain/privacy.js'
+import { historyName, historyText, privacy, reportsPromise } from '@/domain/privacy.js'
 import { useApp } from '@/state/app'
 
 /** The switch for error reports, in Profile and next to what is said about them. */
@@ -16,6 +16,7 @@ export function ReportsSwitch() {
 
 /** What is kept, who sees it, and how to leave. */
 export function Privacy() {
+  const { open } = useApp()
   return (
     <Sheet title="Your privacy">
       <Form gap={20}>
@@ -30,6 +31,13 @@ export function Privacy() {
             </View>
           </View>
         ))}
+        <RowItem
+          lead={<Tile icon="clock" />}
+          title={historyName}
+          text={historyText}
+          arrow
+          onPress={() => open('history', { mine: true })}
+        />
         <RowItem
           lead={<Tile icon="alert" />}
           title="Send error reports"

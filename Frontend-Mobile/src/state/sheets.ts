@@ -63,8 +63,8 @@ export type SheetOptions = {
   export: object
   filters: object
   entry: { id?: string; copy?: boolean; type?: string; date?: string; cat?: string; loan?: string }
-  /** What admins did with one person, or with everyone. */
-  history: { id?: string }
+  /** What admins did with one person, with everyone, or with one's own account. */
+  history: { id?: string; mine?: boolean }
   invite: object
   leave: object
   list: Dates & { title: string; type?: string; addType?: string; fixed?: boolean }
@@ -74,6 +74,8 @@ export type SheetOptions = {
   me: object
   /** Without `choose` it changes the month the whole app shows. */
   month: { title?: string; value?: string; choose?: (month: string) => void }
+  /** Another email address that the super admin entered. */
+  newAddress: object
   opening: object
   password: object
   payment: { b: Bill; item: ToPay; onPaid?: () => void }

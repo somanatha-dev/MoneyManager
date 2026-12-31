@@ -72,6 +72,10 @@ function cookie(req, name) {
 }
 /** The version of the phone app that asks, "2.0.0 (12)". Version 1 does not say it. */
 const appOf = (req) => /^(?:android|ios) (\S{1,20} \(\w{1,9}\))/.exec(req.get('x-app') ?? '')?.[1]
+/** Somebody uses the account, so an address that waits for an answer goes on waiting. See services/moving.js. */
+const stillUsed = (s, { _id, moving }) =>
+  moving &&
+  s.users.updateOne({ _id, 'moving.since': { $exists: true } }, { $set: { 'moving.since': new Date() } })
 const minute = 60000,
   hour = 60 * minute,
   dayLong = 86400000
@@ -180,6 +184,7 @@ function policies(store, config) {
       const news = { seen: new Date(now), ...(app ? { app } : {}) }
       if (isOld) news.expires = new Date(now + idle)
       await store.sessions.updateOne({ _id: session._id }, { $set: news })
+      await stillUsed(store, me)
     }
     Object.assign(req, { me, session, ledger })
     next()
@@ -211,5 +216,6 @@ module.exports = {
   send,
   errors,
   lifetimes,
+  stillUsed,
   policies,
 }

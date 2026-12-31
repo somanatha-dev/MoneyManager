@@ -3,7 +3,15 @@ const { randomInt } = require('node:crypto')
 const { z } = require('zod')
 const { Types } = require('mongoose')
 const { clock } = require('../../../Frontend/src/domain/model.js')
-const { can, isSuper, keptFor, leads, rolesFor } = require('../../../Frontend/src/domain/people.js')
+const {
+  byOwner,
+  can,
+  firstName,
+  isSuper,
+  keptFor,
+  leads,
+  rolesFor,
+} = require('../../../Frontend/src/domain/people.js')
 const { check, conflict, revision } = require('../middlewares/access')
 const { eraseAccount, gone } = require('../db/cleaner')
 const {
@@ -14,11 +22,13 @@ const {
   endAccess,
   hash,
   lockAdmins,
+  movingOf,
   name,
   newAccount,
   password,
   phone,
 } = require('./identity')
+const { ask, forgetInbox, startAgain } = require('./moving')
 
 const role = z.enum(['Admin', 'Member'])
 /** What each request may say. Without a password, one is made up and given back once. */
@@ -30,6 +40,7 @@ const bodies = {
   role: z.strictObject({ role }),
   access: z.strictObject({ on: z.boolean() }),
   password: z.strictObject({ password }).partial(),
+  address: z.strictObject({ email }),
 }
 /** The day a deleted account is erased for good. */
 const erasedOn = (removed) => clock(removed.getTime() + keptFor * 86400000).slice(0, 10)
@@ -46,6 +57,7 @@ const person = (u) => ({
   role: u.role,
   tint: u.tint,
   revision: u.revision,
+  ...movingOf(u),
   ...(u.removed ? { erasedOn: erasedOn(u.removed) } : {}),
 })
 const only = 'Only the super admin can do this.'
@@ -92,13 +104,17 @@ async function read(s, me, req) {
   check(reaches(me, u), unknown, 404, 'NOT_FOUND')
   return person(u)
 }
-/** What admins did, newest first. Of what people do with their own account, only that they deleted it is here. */
+const byOthers = { $expr: { $ne: ['$actor', '$target'] } }
+/**
+ * What admins did, newest first. Of what people do with their own account, only that they deleted it is here, and what they
+ * answered about a new address.
+ */
 async function history(s, me, req) {
   const target = req.params.id && new Types.ObjectId((await read(s, me, req)).id)
   const events = await s.audit
     .find({
       ...(target ? { target } : {}),
-      $or: [{ $expr: { $ne: ['$actor', '$target'] } }, { action: 'left' }],
+      $or: [byOthers, { action: { $in: byOwner } }],
     })
     .sort({ at: -1 })
     .limit(60)
@@ -110,6 +126,20 @@ async function history(s, me, req) {
     id: String(_id),
     by: String(actor) === String(me._id) ? '' : names[actor] || 'A deleted account',
     name: names[target] || 'A deleted account',
+    action,
+    at: clock(at.getTime()).slice(0, 16),
+  }))
+}
+
+/** What admins did with one's own account. It does not say which of them. */
+async function ownHistory(s, { _id }) {
+  const events = await s.audit
+    .find({ target: _id, ...byOthers })
+    .sort({ at: -1 })
+    .limit(60)
+    .lean()
+  return events.map(({ _id, action, at }) => ({
+    id: String(_id),
     action,
     at: clock(at.getTime()).slice(0, 16),
   }))
@@ -143,22 +173,45 @@ async function create(s, req) {
   })
 }
 
+/**
+ * Whoever knows somebody's password can read everything in their account. So from the moment on when they have chosen one,
+ * only they can choose the next.
+ */
+const onlyOwner = (u, what) => check(u.invited, what(firstName(u.name)), 409, 'IN_USE')
+
 /** What each action changes. It gives back the name it has in the history. */
 const steps = {
-  async edit(s, session, u, input, me) {
-    const moved = input.email !== undefined && input.email !== u.email
+  async edit(s, session, u, input, me, config) {
+    const { email: address = u.email, ...rest } = input
+    const moved = address !== u.email
+    const called = input.phone !== undefined && input.phone !== u.phone
+    // On a server that sends text messages, whoever has the number can choose a new password.
+    if (called && config.codes?.by === 'mobile')
+      onlyOwner(u, (name) => `Codes go to this number, so only ${name} can change it, in Profile.`)
     if (moved) {
       check(can(me, u, 'email'), only, 403, 'NOT_ALLOWED')
-      await isFree(s, session, input.email)
-      u.verified = false
-      await s.tokens.deleteMany({ user: u._id }, { session })
-      // Whoever reads the new inbox has not proven anything yet.
-      await s.devices.updateMany({ user: u._id }, { $unset: { trustedUntil: 1 } }, { session })
+      await ask(s, session, u, address, me)
+      // Nobody has used the account yet, so there is nothing in it and nobody to ask.
+      if (u.invited) {
+        u.set({ email: address, verified: false, moving: undefined })
+        await forgetInbox(s, session, u._id)
+      }
     }
-    // A code on its way to the old address or number must not open the account any more.
-    if (moved || (input.phone !== undefined && input.phone !== u.phone)) await cancelCode(s, u._id, session)
-    u.set(input)
-    return moved ? 'email' : 'details'
+    if (called) await cancelCode(s, u._id, session)
+    u.set(rest)
+    return !moved ? 'details' : u.invited ? 'email' : 'address'
+  },
+  /** Another address, or the same one if nobody has confirmed it yet. Then codes may go there afterwards. */
+  async address(s, session, u, input, me, config) {
+    if (u.invited) return steps.edit(s, session, u, input, me, config)
+    check(input.email !== u.email || !u.verified, 'Codes go to this address already.', 409)
+    await ask(s, session, u, input.email, me)
+    return 'address'
+  },
+  keepAddress(s, session, u) {
+    check(u.moving, 'No new address waits for an answer.', 409)
+    u.moving = undefined
+    return 'address-back'
   },
   /** Every request reads the role again, so nobody has to sign in again for this. */
   role(s, session, u, { role }) {
@@ -167,10 +220,16 @@ const steps = {
   },
   async access(s, session, u, { on }) {
     u.on = on
-    if (!on) await leave(s, session, u)
+    if (on) startAgain(u)
+    else await leave(s, session, u)
     return on ? 'access-on' : 'access-off'
   },
   async password(s, session, u, { secret }) {
+    onlyOwner(
+      u,
+      (name) =>
+        `Only ${name} can choose a new password now, with “Forgot your password?” on the sign-in page.`
+    )
     u.password = secret
     u.temporary = true
     await leave(s, session, u)
@@ -187,6 +246,7 @@ const steps = {
   },
   restore(s, session, u) {
     u.removed = undefined
+    startAgain(u)
     return 'restore'
   },
   /** From here on it is as if the 30 days were over. */
@@ -197,14 +257,20 @@ const steps = {
 }
 async function leave(s, session, u) {
   u.epoch++
+  startAgain(u)
   await endAccess(s, session, u._id)
 }
 
-async function change(s, req, action) {
+/** For the log. A message from the database can hold an address. */
+const notSent = ({ name, message }) =>
+  console.error('Notice not sent.', name.startsWith('Mongo') ? name : message)
+
+async function change(s, req, action, config) {
   const id = personId(req)
   check(!id.equals(req.me._id), 'Your own account cannot be changed here.', 403, 'NOT_ALLOWED')
   const input = bodies[action]?.parse(req.body) ?? {}
   let made
+  let notice
   if (action === 'password') {
     made = input.password ?? makePassword()
     input.secret = await hash(made)
@@ -221,13 +287,16 @@ async function change(s, req, action) {
       409
     )
     if (revision(req) !== u.revision) conflict()
-    const event = await steps[action](s, session, u, input, me)
+    const event = await steps[action](s, session, u, input, me, config)
+    // Only to an inbox that is known to be theirs. Devices that are signed in show the question in any case.
+    notice = event === 'address' && u.verified ? [u.email, movingOf(u).moving] : null
     u.revision++
     await u.save({ session })
     await audit(s, session, me._id, id, event)
     return { person: person(u), ...(made ? { password: made } : {}) }
   })
   if (action === 'erase') await eraseAccount(s, id)
+  if (notice) config.addressNotice?.(...notice).catch(notSent)
   return result
 }
-module.exports = { bodies, change, create, erasedOn, history, list, read }
+module.exports = { bodies, change, create, erasedOn, history, list, ownHistory, read }

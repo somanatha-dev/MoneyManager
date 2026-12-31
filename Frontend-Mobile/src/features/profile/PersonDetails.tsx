@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { Button } from '@/components/buttons'
 import { Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
+import { moveHint } from '@/domain/moving.js'
 import { can, firstName, personProblem, showMobile } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
@@ -20,8 +21,13 @@ export function PersonDetails({ id }: { id: string }) {
     if (problem) return setMessage(problem)
     const { name, phone, email } = draft
     run(async () => {
-      await accounts.update(person, { name, phone, ...(mayMove ? { email } : {}) })
-      setToast({ message: `${firstName(name)}’s details are saved.` })
+      const { moving } = (await accounts.update(person, { name, phone, ...(mayMove ? { email } : {}) })).person
+      setToast({
+        message:
+          moving && moving.email !== person.moving?.email
+            ? `Saved. The new address waits for a yes from ${firstName(name)}.`
+            : `${firstName(name)}’s details are saved.`,
+      })
       close()
     })
   }
@@ -46,9 +52,7 @@ export function PersonDetails({ id }: { id: string }) {
             setMessage('')
           }}
           hints={{
-            email: mayMove
-              ? 'They sign in with it, so tell them if you change it.'
-              : 'Only the super admin can change it.',
+            email: mayMove ? moveHint(person) : 'Only the super admin can change it.',
             phone: 'You can leave it empty.',
           }}
         />

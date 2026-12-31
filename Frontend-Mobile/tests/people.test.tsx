@@ -3,7 +3,7 @@ import { act, screen } from 'expo-router/testing-library'
 import { clock, fresh } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
 import { account } from '@/state/account'
-import type { Me, Person, Role } from '@/types'
+import type { Me, Moving, Person, Role } from '@/types'
 import { open, pause, tap, type } from './phone'
 
 // Accounts: a forgotten password, a password from an admin, and what each role can do with other people. The real
@@ -36,8 +36,17 @@ function manage(path: string, method: string, body: any) {
     return { events: [{ id: 'e1', by: '', name: person.name, action: 'create', at: '2026-12-26T09:30:00+05:30' }] }
   if (what === 'access' || what === 'role') Object.assign(next, body)
   if (what === 'password') next.temporary = true
+  if (what === 'address') {
+    if (method === 'PUT') next.moving = { email: body.email, from: '2026-12-30T21:54' }
+    else delete next.moving
+  }
   if (what === 'restore') delete next.erasedOn
-  if (!what && method === 'PATCH') Object.assign(next, body)
+  if (!what && method === 'PATCH') {
+    const { email = person.email, ...rest } = body
+    Object.assign(next, rest)
+    // Only the owner of an account that is in use can change where its codes go.
+    if (email !== person.email) next.moving = { email, from: '2026-12-30T21:54' }
+  }
   if (!what && method === 'DELETE') next.erasedOn = '2027-01-26'
   people = people.map((item) => (item.id === id ? next : item))
   return { person: next, ...(what === 'password' ? { password: body.password ?? 'coral-temple-2502' } : {}) }
@@ -79,6 +88,12 @@ beforeEach(() => {
       me = { ...me, temporary: false }
       return done({ me })
     }
+    if (path === '/me/address') {
+      const { moving, ...rest } = me
+      me = body.agree ? { ...rest, email: moving!.email, verified: true } : rest
+      return done(me)
+    }
+    if (path === '/me/history') return done({ events: [{ id: 'e3', action: 'address', at: '2026-12-26T09:30' }] })
     if (path === '/admin/history')
       return done({ events: [{ id: 'e2', by: 'Bela Shah', name: 'Ravi Nair', action: 'reset', at: clock() }] })
     if (path.startsWith('/admin/people')) return done(manage(path, method, body))
@@ -226,13 +241,19 @@ test('the super admin creates an admin, and sees the password once', async () =>
   expect(shown('Has not signed in yet')).toBe(true)
 })
 
-test('the super admin changes a role, gives a new password and signs someone out', async () => {
+test('the super admin changes a role, and signs someone out', async () => {
   await openPeople()
   await tap(/^Ravi Nair, /)
   await tap('Admin')
   expect(sent.at(-1)).toMatchObject({ path: '/admin/people/u3/role', method: 'PUT', body: { role: 'Admin' } })
   await tap('Sign out')
   expect(sent.at(-1)).toMatchObject({ path: '/admin/people/u3/sessions', method: 'DELETE' })
+})
+
+test('whoever has never signed in can be given another password', async () => {
+  people = people.map((person) => (person.id === 'u3' ? { ...person, invited: true } : person))
+  await openPeople()
+  await tap(/^Ravi Nair, /)
   await tap(/^New password/)
   await tap('Type the password myself')
   await type('Password', 'short')
@@ -242,6 +263,106 @@ test('the super admin changes a role, gives a new password and signs someone out
   await tap('Set this password')
   expect(sent.at(-1)).toMatchObject({ path: '/admin/people/u3/password', body: { password: 'from-the-boss' } })
   expect(shown('Ravi has a new password')).toBe(true)
+})
+
+test('once somebody uses their account, only they can choose a password', async () => {
+  await openPeople()
+  await tap(/^Ravi Nair, /)
+  expect(shown('New password')).toBe(false)
+  await tap(/^Forgotten password/)
+  expect(shown(/^Only Ravi can choose a new password\. .* sends a code to ravi@example\.com\.$/)).toBe(true)
+  expect(shown(/enter another address under Details/)).toBe(true)
+  expect(screen.queryAllByLabelText('Password')).toHaveLength(0)
+  await tap('Done')
+  await pause(1000)
+  expect(sent).toEqual([])
+})
+
+test('codes may go to an unconfirmed address once its owner says yes, and that can be taken back', async () => {
+  people = people.map((person) => (person.id === 'u3' ? { ...person, verified: false } : person))
+  await openPeople()
+  await tap(/^Ravi Nair, /)
+  await tap(/^Forgotten password/)
+  expect(shown(/Nobody has confirmed ravi@example\.com yet/)).toBe(true)
+  await tap('Let codes go there')
+  await pause(1000)
+  expect(sent.at(-1)).toMatchObject({
+    ...{ path: '/admin/people/u3/address', method: 'PUT' },
+    body: { email: 'ravi@example.com' },
+  })
+  expect(shown('Codes shall go to this address')).toBe(true)
+  expect(shown(/^Waits for a yes from Ravi\. .* it counts from Wednesday 30 December, 9:54 pm\.$/)).toBe(true)
+  await tap('Take back')
+  expect(sent.at(-1)).toMatchObject({ path: '/admin/people/u3/address', method: 'DELETE' })
+  expect(shown('Codes shall go to this address')).toBe(false)
+})
+
+test('a new address in the details waits for its owner', async () => {
+  await openPeople()
+  await tap(/^Ravi Nair, /)
+  await tap(/^Details/)
+  expect(shown(/^Ravi has to say yes to a new address/)).toBe(true)
+  await type('Email', 'ravi.new@example.com')
+  await tap('Save')
+  await pause(1000)
+  expect(shown('ravi.new@example.com')).toBe(true)
+  expect(shown('New address waits for a yes')).toBe(true)
+  expect(account.get().people.find(({ id }) => id === 'u3')!.email).toBe('ravi@example.com')
+})
+
+describe('the owner of an account is asked about a new address', () => {
+  const moving: Moving = { email: 'asha.new@example.com', from: '2026-12-30T21:54' }
+  beforeEach(() => (me = { ...me, role: 'Member', moving }))
+
+  test('a no on Home stops it', async () => {
+    await open('/')
+    await signIn()
+    expect(shown('Is this your new email address?')).toBe(true)
+    await tap('Answer')
+    expect(shown(/no longer with asha@example\.com\. Whoever reads that inbox/)).toBe(true)
+    await tap('No, stop it')
+    await pause(1000)
+    expect(sent).toMatchObject([
+      { path: '/me/address', method: 'PUT', body: { email: 'asha.new@example.com', agree: false } },
+    ])
+    expect(shown('Stopped. Everything stays as it was.')).toBe(true)
+    expect(shown('Is this your new email address?')).toBe(false)
+    expect(account.get().me?.email).toBe('asha@example.com')
+  })
+
+  test('a yes in Profile counts at once, and nobody is signed out', async () => {
+    await open('/')
+    await signIn()
+    await open('/profile')
+    await tap(/^Is this your new email address/)
+    await tap('Yes, it’s mine')
+    await pause(1000)
+    expect(sent.at(-1)!.body).toEqual({ email: 'asha.new@example.com', agree: true })
+    expect(account.get().me).toMatchObject({ email: 'asha.new@example.com', verified: true })
+    expect(shown('asha.new@example.com')).toBe(true)
+  })
+
+  test('it says so when the server refuses, and the question stays', async () => {
+    refuse['/me/address'] = { status: 409, code: 'EMAIL_TAKEN', message: 'Another account already uses that email.' }
+    await open('/')
+    await signIn()
+    await tap('Answer')
+    await tap('Yes, it’s mine')
+    expect(shown('Another account already uses that email.')).toBe(true)
+    expect(account.get().me?.moving).toEqual(moving)
+  })
+})
+
+test('everybody can look up what admins did with their account', async () => {
+  me = { ...me, role: 'Member' }
+  await open('/')
+  await signIn()
+  await open('/profile')
+  await tap(/^Your privacy/)
+  await tap(/^What was done with your account/)
+  expect(shown('New email address entered')).toBe(true)
+  // It does not say by whom.
+  expect(shown('26 Dec, 9:30 am')).toBe(true)
 })
 
 test('a role that the server refuses goes back to what it was', async () => {
@@ -291,7 +412,7 @@ test('an admin looks after members, without the powers of the super admin', asyn
   await openPeople()
   expect(shown('Changes')).toBe(false)
   await tap(/^Ravi Nair, /)
-  expect(shown('New password')).toBe(true)
+  expect(shown('Forgotten password')).toBe(true)
   expect(shown('Sign out everywhere')).toBe(true)
   expect(shown('Delete account')).toBe(false)
   expect(screen.queryAllByLabelText('Role')).toHaveLength(0)

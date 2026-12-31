@@ -5,6 +5,7 @@ import { Icon } from '../../components/icons.jsx'
 import { rankCategories } from '../../domain/categories.js'
 import { reminderCommand } from '../../domain/commands.js'
 import { effective, twelve } from '../../domain/model.js'
+import { askShort, askTitle } from '../../domain/moving.js'
 import { ordinal } from '../../domain/observe.js'
 import { accessText, initials, isAdmin, isSuper, showMobile } from '../../domain/people.js'
 import { reportsPromise } from '../../domain/privacy.js'
@@ -183,6 +184,9 @@ function Account() {
   return (
     <section className="card">
       <h2 className="heading">Signing in</h2>
+      {accounts.me.moving && (
+        <Setting icon="alert" name={askTitle(accounts.me)} text={askShort} onClick={() => open('newAddress')} />
+      )}
       {!accounts.me.verified && (
         <Setting
           icon="mail"
