@@ -31,12 +31,12 @@ jobs:
       - run: npm ci
         working-directory: Backend
       - run: node ops/start.js prepare
-      # The same app does not have to be built twice.
-      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+      # The same app does not have to be built twice. Raise the number when it is built in another way.
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: built
         with:
           path: app-release.apk
-          key: app-${{ hashFiles('Frontend-Mobile/src/**', 'Frontend-Mobile/assets/**', 'Frontend-Mobile/*.js*', '.github/workflows/start.yml') }}
+          key: app-1-${{ hashFiles('Frontend-Mobile/src/**', 'Frontend-Mobile/assets/**', 'Frontend-Mobile/*.js*') }}
       - if: steps.built.outputs.cache-hit != 'true'
         run: npm ci && npx expo prebuild --platform android --no-install
         working-directory: Frontend-Mobile
@@ -53,6 +53,12 @@ jobs:
           words=${words//'%'/'%25'}
           echo "::error title=The build::${words//$'\n'/'%0A'}"
           exit 1
+      # At once, because it is also wanted when the app then turns out not to start.
+      - if: steps.built.outputs.cache-hit != 'true'
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: app-release.apk
+          key: ${{ steps.built.outputs.cache-primary-key }}
       - run: docker compose up --detach --wait db
       - name: Switch on the pretend phone
         run: |
