@@ -156,7 +156,9 @@ async function use(apk) {
       adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
       await sleep(8000)
       const reports = await store.reports.find().lean()
-      const words = reports.map(({ kind, what, place }) => [kind, what, ...place.slice(0, 4)].filter(Boolean).join(' '))
+      const words = reports.map(({ kind, what, place }) =>
+        [kind, what, ...place.slice(0, 4)].filter(Boolean).join(' ')
+      )
       if (words.length || crash()) throw Error([...words, crash()].join('\n'))
     })
     console.log('The app starts and works.')
