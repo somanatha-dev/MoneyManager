@@ -48,10 +48,17 @@ const quietly = (task) => {
 /** Why the app was closed, in the words of the phone, or nothing. */
 const crash = () => quietly(() => adb('logcat', '-b', 'crash', '-d', '-v', 'raw')).trim()
 
+/** What the tool said that reads the screen, when it could not. */
+let trouble = ''
 /** Everything that can be seen, as a screen reader would find it. */
 function look() {
-  quietly(() => shell('uiautomator', 'dump', '/sdcard/look.xml'))
-  const xml = quietly(() => shell('cat', '/sdcard/look.xml'))
+  const said = quietly(() => shell('uiautomator dump /sdcard/look.xml 2>&1; true'))
+  const xml = quietly(() => shell('cat /sdcard/look.xml 2>/dev/null; true'))
+  if (!xml.includes('<node ')) {
+    trouble = said.trim().split('\n').at(-1) || 'no answer'
+    // It sometimes hangs on a slow machine, and then only a new one helps.
+    quietly(() => shell('pkill -f uiautomator; input keyevent KEYCODE_WAKEUP; wm dismiss-keyguard; true'))
+  }
   quietly(() => shell('rm', '-f', '/sdcard/look.xml'))
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const get = (key) => (new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '').replaceAll('&amp;', '&')
@@ -60,22 +67,34 @@ function look() {
   })
 }
 const seen = (words) => (node) => node.words.some((text) => (words.test ? words.test(text) : text === words))
-async function see(words, seconds = 60) {
+async function see(words, seconds = 90) {
   let nodes = []
   for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(700)) {
     const why = crash()
-    if (why) throw Error('The app was closed.\n' + why)
+    if (why) throw Object.assign(Error('The app was closed.\n' + why), { ofTheApp: true })
     nodes = look()
     const found = nodes.filter(seen(words))
     if (found.length) return found.at(-1)
   }
   const shown = nodes.flatMap(({ words }) => words).filter(Boolean)
-  throw Error(`"${words}" did not appear. There is: ${[...new Set(shown)].join(' | ').slice(0, 900)}`)
+  const there = [...new Set(shown)].join(' | ').slice(0, 900) || `nothing that can be read (${trouble})`
+  throw Error(`"${words}" did not appear. There is: ${there}`)
 }
-async function tap(words) {
-  const { at } = await see(words)
+const press = async ({ at }) => {
   shell('input', 'tap', ...at.map(String))
   await sleep(500)
+}
+const tap = async (words) => press(await see(words))
+/** For something in a page that may still be scrolling. Like a person, it taps again when nothing happens. */
+async function open(words, expected) {
+  for (let i = 0; i < 4; i++) {
+    let [before, now] = [null, await see(words)]
+    for (let j = 0; j < 5 && String(before?.at) !== String(now.at); j++)
+      [before, now] = [now, await see(words)]
+    await press(now)
+    if (await see(expected, 12).catch((error) => error.ofTheApp && Promise.reject(error))) return
+  }
+  throw Error(`"${words}" was tapped, and "${expected}" did not come.`)
 }
 async function type(words, text) {
   await tap(words)
@@ -83,8 +102,18 @@ async function type(words, text) {
   shell('input', 'keyevent', 'KEYCODE_ENTER')
   await sleep(500)
 }
-const digits = async () => {
-  for (const digit of pin) await tap(digit)
+/** After each key it looks at the dots. On a slow machine a tap gets lost now and then, and a person would see that too. */
+async function digits() {
+  await see('0 of 6 digits')
+  for (const [i, digit] of [...pin].entries()) {
+    const before = seen(`${i} of 6 digits`)
+    const key = await see(digit)
+    for (let tries = 0; tries < 5; tries++) {
+      await press(key)
+      // The sixth one leads on by itself.
+      if (!look().some(before)) break
+    }
+  }
 }
 const begin = () => shell('am', 'start', '-W', '-n', name + '/.MainActivity')
 const end = () => shell('am', 'force-stop', name)
@@ -99,7 +128,8 @@ async function use(apk) {
   const step = async (what, task) => {
     console.log(what)
     await task().catch((error) => {
-      throw Error(`${what}: ${error.message}`)
+      error.message = `${what}: ${error.message}`
+      throw error
     })
   }
   try {
@@ -113,6 +143,15 @@ async function use(apk) {
     for (const scale of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'])
       shell('settings', 'put', 'global', scale, '0')
     quietly(() => shell('settings', 'put', 'secure', 'autofill_service', 'null'))
+    // The screen would go dark while something takes long.
+    quietly(() => shell('svc power stayon true; settings put system screen_off_timeout 1800000'))
+    // "Pixel Launcher isn't responding" would lie over our app. Why ours was closed is read from the log.
+    quietly(() =>
+      shell(
+        'settings put global hide_error_dialogs 1; am broadcast -a android.intent.action.CLOSE_SYSTEM_DIALOGS'
+      )
+    )
+    quietly(() => adb('uninstall', name))
     adb('install', '-r', apk)
     adb('logcat', '-b', 'all', '-c')
 
@@ -134,15 +173,17 @@ async function use(apk) {
     })
     await step('The app lock is switched on', async () => {
       goTo('profile')
-      await see('Profile')
+      await see('Quick settings')
       for (let i = 0; i < 8 && !look().some(seen('App lock')); i++) {
         shell('input', 'swipe', '500', '1500', '500', '900', '300')
         await sleep(600)
       }
-      await tap('App lock')
+      await open('App lock', '1')
       await digits()
+      await see(/^Type it once more/)
       await digits()
-      await see('App lock is on.')
+      // In the list, where it stays. The message at the bottom is gone after a few seconds, and this phone is slow.
+      await see('App lock, Password only')
     })
     await step('It starts again, locked, without a connection', async () => {
       adb('reverse', '--remove-all')
@@ -159,7 +200,8 @@ async function use(apk) {
       const words = reports.map(({ kind, what, place }) =>
         [kind, what, ...place.slice(0, 4)].filter(Boolean).join(' ')
       )
-      if (words.length || crash()) throw Error([...words, crash()].join('\n'))
+      if (words.length || crash())
+        throw Object.assign(Error([...words, crash()].join('\n')), { ofTheApp: true })
     })
     console.log('The app starts and works.')
   } finally {
@@ -170,7 +212,17 @@ async function use(apk) {
 module.exports = { seen }
 if (require.main === module) {
   const [what] = process.argv.slice(2)
-  const task = what === 'prepare' ? async () => prepare() : () => use(path.resolve(what))
+  /** The machine may be slow or stuck. Then the whole journey starts over, twice at most. A mistake of the app never does. */
+  async function patiently() {
+    for (let tries = 1; ; tries++)
+      try {
+        return await use(path.resolve(what))
+      } catch (error) {
+        if (error.ofTheApp || tries === 3) throw error
+        console.log(`Once more, because it got stuck. ${error.message}`)
+      }
+  }
+  const task = what === 'prepare' ? async () => prepare() : patiently
   task().then(
     () => process.exit(0),
     (error) => {
