@@ -181,7 +181,10 @@ function makeReport(db, { from: asked, to, today, name, now }) {
       ...{ invested: all.invested, borrowed: all.borrowed, repaid: all.repaid, cash, debt },
       keptShare: all.saved >= 0 ? share(all.saved, all.earned) : null,
     },
-    before: prior && { name: titleOf(prior.from, prior.to, today), ...pick(prior) },
+    before: prior && {
+      ...{ from: prior.from, to: prior.to, name: titleOf(prior.from, prior.to, today) },
+      ...pick(prior),
+    },
     months: from > to ? [] : monthsOf(db, from, to),
     categories: categoriesOf(db, paid, all.spent, prior),
     priorities: levels.map((level, i) => {

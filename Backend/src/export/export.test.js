@@ -349,6 +349,10 @@ test('the request', async (t) => {
     assert.ok(!lines.some((line) => /5000|nothing/.test(line)))
     assert.ok(spent.expense > 0)
     const sent = JSON.stringify(groq.calls[0].input)
+    // What AI compares with is what the tables compare with, and nothing in it is only for today.
+    const { before } = reportOf(twoYears(), month.from, month.to)
+    assert.ok(sent.includes(`spentBefore=${Math.round(before.spent / 100)} before`))
+    assert.ok(!/until the month ends|next salary|days left|usual day/.test(sent))
     for (const secret of ['Sunita', owner.name, 'Lunch', 'HYPERLINK', 'किराने', 'Petrol'])
       assert.ok(!sent.includes(secret), secret)
     // Both files say the same, and AI is asked once.

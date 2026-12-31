@@ -73,10 +73,10 @@ const reportTask = {
   name: 'report',
   model: 'primary',
   system: `${shared}
-Write the words of a printed report about "now". It is read on paper, maybe months later, so never say "today", "this month" or "so far". Name months as "June", without a year.
+Write the words of a printed report about "now". It is read on paper, maybe months later, so write in the past tense, as about a time that is over: "Dining was {c5Change} higher than before." Never say "today", "currently", "this month", "this year" or "so far". Name months as "June", without a year.
 opening: two or three sentences that sum up how the time went, the most important first.
-findings: three to five single sentences, each about something else that stands out: a change against "before", a month, a category, a habit, a debt. Do not repeat the opening.
-ideas: one to three everyday saving ideas that fit these figures, each with the effect as a calculation. Leave it empty if nothing fits.
+findings: three to five single sentences, each about something else, and only what is large. Look for these, in this order: the category with the largest change, a second one that also changed a lot, the most expensive month and how it compares with the cheapest, borrowed money, investments. Leave out what did not change. Do not repeat the opening.
+ideas: one to three everyday saving ideas for the categories that cost or rose the most, each with the effect as a calculation. Say "trip", "meal" or "purchase", never "entry". Leave it empty if nothing fits.
 Every sentence of opening and findings needs at least one id.`,
   answer: z.strictObject({
     calculations: z.array(calculation).max(5),
@@ -84,8 +84,8 @@ Every sentence of opening and findings needs at least one id.`,
     findings: z.array(sentence).max(6),
     ideas: z.array(sentence).max(4),
   }),
-  effort: 'medium',
-  most: 1600,
+  // More thinking does not make these sentences better. With 1,600 tokens and more effort, 120B had none left to write.
+  most: 2400,
   longest: 3800,
 }
 

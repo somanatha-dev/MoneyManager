@@ -62,14 +62,18 @@ function byRules({ key, before, months, categories, priorities, count }) {
   return { by: 'rules', opening, findings: findings.slice(0, 7), ideas: [] }
 }
 
-/** The months and the debt of that time, for the AI. A year has twelve lines, and more than that would say less. */
-function moreFigures({ months, key, span }, today) {
+/** Cash and debt on the last day and the months, for the AI. A year has twelve lines, and more than that would say less. */
+function moreFigures({ months, key }) {
   const facts = []
   const lines = []
-  if (span.to !== today && key.debt > 0) {
-    facts.push({ id: 'owed', name: 'Borrowed money, still owed on the last day', amount: key.debt })
-    lines.push(`Borrowed money: owed=${Math.round(key.debt / 100)} still owed on the last day`)
-  }
+  for (const [id, name, amount, subject] of [
+    ['cash', 'Cash on the last day', key.cash, 'cash'],
+    ['owed', 'Borrowed money that is still owed on the last day', key.debt],
+  ])
+    if (amount > 0) {
+      facts.push({ id, name, amount, ...(subject ? { subject } : {}) })
+      lines.push(`${name}: ${id}=${Math.round(amount / 100)}`)
+    }
   if (months.length < 2 || months.length > 12) return { facts, lines }
   const byMonth = months.map(({ month, spent, kept }, i) => {
     const name = label(month, { month: 'long' })
@@ -93,11 +97,15 @@ async function wordsFor({ ai, once, me, ledger, db, report, today }) {
   // Five entries say too little to find anything in them.
   if (!settings.on || !settings.cloud || report.count < 5) return rules
   const names = [me.name, ...db.rows.filter((row) => row.type === 'borrow').map((row) => row.note)]
-  const about = picture({ db, today, scope: { ...report.span }, names, report: true })
-  const more = moreFigures(report, today)
+  const { before } = report
+  const about = picture({
+    ...{ db, today, names, scope: { ...report.span } },
+    report: { before: before && { from: before.from, to: before.to, period: before.name } },
+  })
+  const more = moreFigures(report)
   const facts = [...about.facts, ...more.facts]
   const input = {
-    times: { now: report.title.replace(', so far', ''), before: report.before?.name ?? 'nothing recorded' },
+    times: { now: report.title.replace(', so far', ''), before: before?.name ?? 'nothing recorded' },
     figures: [...about.lines, ...more.lines],
     question: 'What does this report have to say?',
   }

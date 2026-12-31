@@ -607,7 +607,11 @@ email + password ──► right? ──► known device? ──yes──► sig
 
 **Tests:** all totals equal the page Reports for the same days, and the sheets add up to them; formulas stay text; the third in a week is refused with the day it is possible again; three at the same moment count right; AI off, busy or writing nonsense; 20,000 entries; an empty time; odd letters; no name and no note in what AI gets; and both files in Chrome.
 
-**Still to see:** how sentences of the real AI read in a report. The tests use a pretend one.
+**The real AI was asked once,** on 31 December 2026, with a made-up report:
+
+- Reading what would be sent showed a mistake before anything was: AI got the nine months right before as "before", while the tables compare with the year before. Now both use the same time, and a test compares them. What only helps on the day itself, such as "days until the next salary", is not sent for a report any more.
+- 120B used up its 1,600 tokens with thinking and wrote nothing. 20B stepped in after three seconds. Reports now have 2,400 tokens and less effort.
+- Every figure of 20B was right, and a sentence with a "5%" of its own was left out by the check. But it chose small changes and wrote in the present tense. The instructions now say what to look for first, and to write as about a time that is over. **These new instructions were not tried with the real AI yet.**
 
 **Done when** you would be happy to hand the PDF to an accountant, and the figures match the app.
 
