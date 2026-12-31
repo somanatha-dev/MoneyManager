@@ -891,7 +891,7 @@ test('the assistant on a real server', async (t) => {
     await store.aibudget.deleteMany({})
     const renamed = await asha('categories/fruit', { name: 'Aarav' }, { method: 'PATCH' })
     const { conversation, turn } = await asha.ask(why)
-    assert.match(plain(turn.answer.text), /Aarav changed the most/)
+    assert.match(plain(turn.answer.text), /Aarav rose the most, by ₹1,600\./)
     answers.explain = ({ facts }) => ({
       sentences: [{ text: `What stands out is {${facts[0].id}}.`, certain: true }],
     })
