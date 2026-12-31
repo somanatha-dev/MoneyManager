@@ -1,0 +1,185 @@
+// Installs the finished app on a pretend phone and uses it the way a person does. A mistake in the native part shows
+// nowhere else: version 2.0.0 closed at every start, although all tests were green. GitHub does this before each new build,
+// see .github/workflows/start.yml. Nothing here touches the real server.
+//
+//   node ops/start.js prepare       points the app at the pretend server, before it is built. Only on a machine of GitHub
+//   node ops/start.js <file.apk>    needs a running emulator, adb, and the database of "npm run db"
+const { execFileSync } = require('node:child_process')
+const { readFileSync, writeFileSync } = require('node:fs')
+const path = require('node:path')
+
+const root = path.join(__dirname, '..')
+const name = 'in.falconaut.moneymanager'
+const port = 4080
+const nearby = 'http://127.0.0.1:' + port
+const pin = '274951'
+const sleep = (time) => new Promise((done) => setTimeout(done, time))
+
+/** The rest stays exactly as it is, because the native part is what is tried. */
+function prepare() {
+  // Somewhere else it would end up in the real app.
+  if (!process.env.GITHUB_ACTIONS) throw Error('Only a machine of GitHub may do this.')
+  const change = (file, edit) => {
+    const place = path.join(root, 'Frontend-Mobile', file)
+    const value = JSON.parse(readFileSync(place, 'utf8'))
+    edit(value)
+    writeFileSync(place, JSON.stringify(value, null, 2) + '\n')
+  }
+  change('src/lib/address.json', (value) => (value.server = nearby))
+  change('app.json', ({ expo }) => {
+    // Otherwise a fix from Expo could take the place of what is tried here.
+    expo.updates.url = nearby + '/no-fixes'
+    const [, options] = expo.plugins.find(([plugin]) => plugin === 'expo-build-properties')
+    options.android.usesCleartextTraffic = true
+  })
+}
+
+// ---- The phone
+
+const adb = (...args) => execFileSync('adb', args, { encoding: 'utf8', maxBuffer: 1 << 26 })
+const shell = (...args) => adb('shell', ...args)
+const quietly = (task) => {
+  try {
+    return task()
+  } catch {
+    return ''
+  }
+}
+/** Why the app was closed, in the words of the phone, or nothing. */
+const crash = () => quietly(() => adb('logcat', '-b', 'crash', '-d', '-v', 'raw')).trim()
+
+/** Everything that can be seen, as a screen reader would find it. */
+function look() {
+  quietly(() => shell('uiautomator', 'dump', '/sdcard/look.xml'))
+  const xml = quietly(() => shell('cat', '/sdcard/look.xml'))
+  quietly(() => shell('rm', '-f', '/sdcard/look.xml'))
+  return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
+    const get = (key) => (new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '').replaceAll('&amp;', '&')
+    const [left, top, right, bottom] = (get('bounds').match(/\d+/g) ?? []).map(Number)
+    return { words: [get('text'), get('content-desc')], at: [(left + right) / 2, (top + bottom) / 2] }
+  })
+}
+const seen = (words) => (node) => node.words.some((text) => (words.test ? words.test(text) : text === words))
+async function see(words, seconds = 60) {
+  let nodes = []
+  for (const end = Date.now() + seconds * 1000; Date.now() < end; await sleep(700)) {
+    const why = crash()
+    if (why) throw Error('The app was closed.\n' + why)
+    nodes = look()
+    const found = nodes.filter(seen(words))
+    if (found.length) return found.at(-1)
+  }
+  const shown = nodes.flatMap(({ words }) => words).filter(Boolean)
+  throw Error(`"${words}" did not appear. There is: ${[...new Set(shown)].join(' | ').slice(0, 900)}`)
+}
+async function tap(words) {
+  const { at } = await see(words)
+  shell('input', 'tap', ...at.map(String))
+  await sleep(500)
+}
+async function type(words, text) {
+  await tap(words)
+  shell('input', 'text', text)
+  shell('input', 'keyevent', 'KEYCODE_ENTER')
+  await sleep(500)
+}
+const digits = async () => {
+  for (const digit of pin) await tap(digit)
+}
+const begin = () => shell('am', 'start', '-W', '-n', name + '/.MainActivity')
+const end = () => shell('am', 'force-stop', name)
+const goTo = (page) =>
+  shell('am', 'start', '-W', '-a', 'android.intent.action.VIEW', '-d', 'moneymanager://' + page, name)
+
+async function use(apk) {
+  const { startTest, createClient } = require('../Backend/src/db/testStore')
+  const { fresh, clock } = require('../Frontend/src/domain/model.js')
+  const { migrateLedger } = require('../Frontend/src/domain/storage.js')
+  const test = await startTest({ now: () => Date.now() })
+  const step = async (what, task) => {
+    console.log(what)
+    await task().catch((error) => {
+      throw Error(`${what}: ${error.message}`)
+    })
+  }
+  try {
+    const { config, owner, store } = test
+    const client = createClient(config)
+    await client('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
+    const ledger = { ...migrateLedger(fresh(clock().slice(0, 10))), enabled: false }
+    const { data } = await client('imports/validate', { ledger })
+    await client('imports/' + data.importId + '/commit', { confirmed: true }, { status: 201 })
+
+    for (const scale of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'])
+      shell('settings', 'put', 'global', scale, '0')
+    quietly(() => shell('settings', 'put', 'secure', 'autofill_service', 'null'))
+    adb('install', '-r', apk)
+    adb('logcat', '-b', 'all', '-c')
+
+    await step('It starts without a connection', async () => {
+      begin()
+      await see('Welcome back')
+    })
+    await step('Somebody signs in', async () => {
+      adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
+      await type('Email', owner.email)
+      await type('Password', owner.password)
+      await see('Add an entry')
+    })
+    await step('It goes to the background and comes back', async () => {
+      shell('input', 'keyevent', 'KEYCODE_HOME')
+      await sleep(3000)
+      begin()
+      await see('Add an entry')
+    })
+    await step('The app lock is switched on', async () => {
+      goTo('profile')
+      await see('Profile')
+      for (let i = 0; i < 8 && !look().some(seen('App lock')); i++) {
+        shell('input', 'swipe', '500', '1500', '500', '900', '300')
+        await sleep(600)
+      }
+      await tap('App lock')
+      await digits()
+      await digits()
+      await see('App lock is on.')
+    })
+    await step('It starts again, locked, without a connection', async () => {
+      adb('reverse', '--remove-all')
+      end()
+      begin()
+      await see(/^Hello, /)
+      await digits()
+      await see('Add an entry')
+    })
+    await step('Nothing went wrong on the way', async () => {
+      adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
+      await sleep(8000)
+      const reports = await store.reports.find().lean()
+      const words = reports.map(({ kind, what, place }) => [kind, what, ...place.slice(0, 4)].filter(Boolean).join(' '))
+      if (words.length || crash()) throw Error([...words, crash()].join('\n'))
+    })
+    console.log('The app starts and works.')
+  } finally {
+    await test.close()
+  }
+}
+
+module.exports = { seen }
+if (require.main === module) {
+  const [what] = process.argv.slice(2)
+  const task = what === 'prepare' ? async () => prepare() : () => use(path.resolve(what))
+  task().then(
+    () => process.exit(0),
+    (error) => {
+      const words = error.message.slice(0, 3500)
+      console.error(words)
+      // Next to the check, also for somebody who may not read the whole log.
+      if (process.env.GITHUB_ACTIONS)
+        console.log(
+          '::error title=The app on a phone::' + words.replaceAll('%', '%25').replace(/\r?\n/g, '%0A')
+        )
+      process.exit(1)
+    }
+  )
+}
