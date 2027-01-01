@@ -10,6 +10,10 @@ const names: Record<string, string> = {
   reports: 'Reports',
   profile: 'Profile',
   people: 'People',
+  // The control centre opens on this one.
+  control: 'People',
+  health: 'Health',
+  you: 'You',
   ask: 'Ask',
 }
 /** `route` is the name of the file in src/app. */

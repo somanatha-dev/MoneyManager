@@ -38,15 +38,19 @@ export function Faces({ people }: { people: Person[] }) {
   )
 }
 
-export function PrivacyNote() {
+/** A promise that belongs to the page, in a box of its own. */
+export function Promised({ icon, children }: { icon: string; children: string }) {
   const c = useColors()
   return (
     <View style={[styles.note, { backgroundColor: c.raised }]}>
-      <Icon name="shield" size={21} color={c.accentText} />
-      <Text style={styles.noteText}>You decide who can sign in. Their entries and balances stay private to them.</Text>
+      <Icon name={icon} size={21} color={c.accentText} />
+      <Text style={styles.noteText}>{children}</Text>
     </View>
   )
 }
+export const PrivacyNote = () => (
+  <Promised icon="shield">You decide who can sign in. Their entries and balances stay private to them.</Promised>
+)
 
 const styles = StyleSheet.create({
   faces: { flexDirection: 'row' },

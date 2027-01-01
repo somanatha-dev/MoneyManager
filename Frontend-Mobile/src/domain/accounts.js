@@ -1,4 +1,4 @@
-// What an admin does with other people's accounts, the same in both apps. The server decides whether it is allowed.
+// What the super admin does with other people's accounts, the same in both apps. The server decides whether it is allowed.
 import { withPassword } from './account.js'
 
 /** For each signed-in account: the change that is on its way, and settings that already show but are not confirmed. */
@@ -67,8 +67,7 @@ export function peopleOf(account, confirm) {
     },
     update: (person, details) => change(person, 'PATCH', '', details),
     setAccess: (person, on) => set(person, '/access', { on }),
-    setRole: (person, role) => set(person, '/role', { role }),
-    /** Only the super admin can. It waits for the owner, as in domain/moving.js. */
+    /** It waits for the owner, as in domain/moving.js. */
     setAddress: (person, email) => change(person, 'PUT', '/address', { email }),
     keepAddress: (person) => change(person, 'DELETE', '/address'),
     /**
@@ -84,7 +83,7 @@ export function peopleOf(account, confirm) {
       await change(person, 'POST', '/erase')
       account.update({ people: list().filter(({ id }) => id !== person.id) })
     },
-    /** What admins did: to one person, or to everyone. */
+    /** What was done with the accounts: with one, or with all. */
     history: async (person) =>
       (await account.call(person ? `/admin/people/${person.id}/history` : '/admin/history')).data.events,
   }

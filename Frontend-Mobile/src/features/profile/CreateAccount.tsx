@@ -1,11 +1,9 @@
 import { useState } from 'react'
 import { Button } from '@/components/buttons'
-import { Segments } from '@/components/controls'
 import { Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
-import { Text } from '@/components/Text'
 import type { NewPerson } from '@/domain/accounts.js'
-import { firstName, personProblem, roleNotes, rolesFor } from '@/domain/people.js'
+import { firstName, personProblem } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
 import type { Person } from '@/types'
@@ -14,8 +12,7 @@ import { PersonFields } from './PersonFields'
 
 export function CreateAccount() {
   const { accounts } = useApp()
-  const choices = rolesFor(accounts.me)
-  const [draft, setDraft] = useState<NewPerson>({ name: '', email: '', phone: '', role: choices[0] })
+  const [draft, setDraft] = useState<NewPerson>({ name: '', email: '', phone: '' })
   const [password, setPassword] = useState<string | null>(null)
   const { busy, message, setMessage, run } = useTask()
   const [made, setMade] = useState<{ person: Person; password: string } | null>(null)
@@ -52,12 +49,6 @@ export function CreateAccount() {
             phone: 'You can leave it empty.',
           }}
         />
-        {choices.length > 1 && (
-          <>
-            <Segments label="Role" values={choices} value={draft.role} select={(role) => change({ role })} />
-            <Text color="muted">{roleNotes[draft.role]}</Text>
-          </>
-        )}
         <OwnPassword
           value={password}
           change={(text) => {

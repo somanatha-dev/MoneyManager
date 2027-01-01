@@ -98,6 +98,8 @@ async function open(words, expected) {
 }
 async function type(words, text) {
   await tap(words)
+  // The address of whoever was here before may still be there.
+  shell('input', 'keyevent', 'KEYCODE_MOVE_END', ...Array(40).fill('KEYCODE_DEL'))
   shell('input', 'text', text)
   shell('input', 'keyevent', 'KEYCODE_ENTER')
   await sleep(500)
@@ -133,7 +135,7 @@ async function use(apk) {
     })
   }
   try {
-    const { config, owner, store } = test
+    const { config, owner, boss, store } = test
     const client = createClient(config)
     await client('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
     const ledger = { ...migrateLedger(fresh(clock().slice(0, 10))), enabled: false }
@@ -159,10 +161,30 @@ async function use(apk) {
       begin()
       await see('Welcome back')
     })
-    await step('Somebody signs in', async () => {
+    const signIn = async ({ email, password }) => {
+      await type('Email', email)
+      await type('Password', password)
+    }
+    await step('The super admin signs in, and finds the control centre without money', async () => {
       adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
-      await type('Email', owner.email)
-      await type('Password', owner.password)
+      await signIn(boss)
+      await see('Control centre')
+      await open('Health', 'Right now')
+      if (look().some(seen('Add an entry'))) throw Object.assign(Error('There is money.'), { ofTheApp: true })
+    })
+    await step('It starts again right there, and no address leads to money', async () => {
+      end()
+      begin()
+      await see('Control centre')
+      goTo('profile')
+      await sleep(3000)
+      await open('You', /the one super admin$/)
+    })
+    await step('The super admin signs out, and somebody with money signs in', async () => {
+      await open('Sign out', 'Stay')
+      await tap('Sign out')
+      await see('Welcome back')
+      await signIn(owner)
       await see('Add an entry')
     })
     await step('It goes to the background and comes back', async () => {

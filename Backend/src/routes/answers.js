@@ -227,7 +227,7 @@ const answers = {
   /** The day on which everything is erased for good. */
   'delete /me': strict({ erasedOn: day }),
   'put /me/address': Me,
-  /** What admins did with one's own account. */
+  /** What the super admin did with one's own account. */
   'get /me/history': strict({
     events: z.array(strict({ id: objectId, action: z.string(), at: localTime })),
   }),
@@ -259,6 +259,16 @@ const answers = {
       }),
     ])
   ),
+  /** Only for the control centre. */
+  'get /admin/server': strict({
+    version: z.string(),
+    started: localTime,
+    email: z.enum(['ok', 'off', 'failing', 'checking']),
+    codes: z.enum(['email', 'mobile', '']),
+    codesFor: z.string(),
+    ai: strict({ ready: z.boolean(), reason: z.string(), hint: z.string().optional() }),
+    app: z.string(),
+  }),
   'post /reports': done,
   'get /admin/reports': strict({
     reports: z.array(Report),

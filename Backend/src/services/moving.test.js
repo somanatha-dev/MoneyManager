@@ -1,5 +1,5 @@
-// Nobody but the owner gets into an account that is in use. An admin can neither choose a password for it nor lead its
-// codes to another inbox, and the super admin can only ask for a new address.
+// Nobody but the owner gets into an account that is in use. The super admin can neither choose a password for
+// it nor lead its codes to another inbox, and can only ask for a new address.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
@@ -16,21 +16,21 @@ const mira = 'mira@example.test'
 const next = 'mira.new@example.test'
 const secret = 'Doctor, nobody may know'
 
-/** A server that sends codes by email, its super admin, an admin, and Mira with an entry that is nobody's business. */
+/** A server that sends codes by email, its super admin, Anil, and Mira with an entry that is nobody's business. */
 async function stage(t, options = {}) {
   const messages = []
   const codes = { by: 'email', send: async (to, code) => messages.push({ to, code }) }
   const test = await startTest({ codes, codesPerAddress: 10000, changesByAdmin: 10000, ...options })
   t.after(test.close)
-  const { config, owner, store } = test
+  const { config, store } = test
   config.addressNotice = async (to, moving) => messages.push({ to, moving })
   config.requestsPerMinute = 100000
   const client = (app = 'android 2.0.1 (4)') => createClient(config, { app })
   const signIn = (who, email, secret = password, status = 201) =>
     who('auth/sessions', { email, password: secret }, { status })
   const [boss, Anil, Mira] = [client(), client(), client()]
-  await signIn(boss, owner.email, owner.password)
-  await join(boss, Anil, { name: 'Anil', email: 'anil@example.test', role: 'Admin', password })
+  await signIn(boss, test.boss.email, test.boss.password)
+  await join(boss, Anil, { name: 'Anil', email: 'anil@example.test', password })
   const { id } = await join(boss, Mira, { name: 'Mira', email: mira, password })
   await store.users.updateOne({ _id: id }, { $set: { verified: true } })
   await Mira('ledger', {}, { status: 201, version: 0 })
@@ -40,7 +40,7 @@ async function stage(t, options = {}) {
     ...{ amount: 95000, date: '2026-12-27', time: '10:00', note: secret },
   })
   const stored = () => store.users.findById(id).select('+password').lean()
-  /** What an admin does with Mira's account. */
+  /** What somebody does with Mira's account. */
   const act = async (who, method, path, body, status = 200) => {
     const version = (await stored())?.revision ?? 1
     const answer = await who(`admin/people/${id}${path}`, body, { method, version, status })
@@ -82,7 +82,7 @@ async function stage(t, options = {}) {
   }
 }
 
-test('whatever an admin tries, and in whatever order, nobody else gets in', async (t) => {
+test('whatever the super admin tries, and in whatever order, nobody else gets in', async (t) => {
   const { store, config, boss, id, stored, act, forgot, client, signIn } = await stage(t)
   const evil = 'evil@example.test'
   const known = 'known-to-the-boss'
@@ -160,7 +160,7 @@ test('a new address waits for its owner', async (t) => {
   const actions = async () => (await Mira('me/history')).data.events.map(({ action }) => action)
 
   await t.test('both see it, and nothing has changed yet', async () => {
-    assert.equal((await act(Anil, 'PUT', '/address', { email: next }, 403)).code, 'NOT_ALLOWED')
+    assert.equal((await act(Anil, 'PUT', '/address', { email: next }, 403)).code, 'ADMIN_ONLY')
     const { person } = await ask()
     assert.deepEqual([person.email, person.moving.email], [mira, next])
     assert.deepEqual((await listed()).moving, person.moving)
@@ -284,7 +284,7 @@ test('without an answer it only counts when nobody uses the account', async (t) 
     await moveAll(store)
     assert.equal(await email(), mira)
   })
-  await t.test('after three quiet days somebody who lost phone, inbox and password is back', async () => {
+  await t.test('after seven quiet days somebody who lost phone, inbox and password is back', async () => {
     await earlier(wait - minute)
     await moveAll(store)
     assert.equal(await email(), mira)

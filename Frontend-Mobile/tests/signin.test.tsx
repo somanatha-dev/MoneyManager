@@ -11,7 +11,7 @@ import { keep, kept, open, pause, tap, type } from './phone'
 jest.mock('@/lib/backup', () => ({ ...jest.requireActual('@/lib/backup'), clearBackups: jest.fn() }))
 
 // The app with an account. The server is only as real as these screens need.
-const owner = { id: 'u1', name: 'Asha Rao', email: 'asha@example.com', phone: '', role: 'Admin', revision: 1 }
+const owner = { id: 'u1', name: 'Asha Rao', email: 'asha@example.com', phone: '', role: 'Member', revision: 1 }
 const person = {
   id: 'u2',
   name: 'Ravi Nair',
@@ -31,6 +31,7 @@ let refuse: Record<string, { status: number; code: string; message: string }>
 const blank = () => migrateLedger(fresh('2026-12-27'))
 
 beforeEach(() => {
+  owner.role = 'Member'
   ledger = blank()
   sent = []
   refuse = {}
@@ -225,7 +226,8 @@ test('after the server refused a change, the next one can be saved', async () =>
   expect(sent).toMatchObject([{ path: '/entries', body: { amount: 700 } }])
 })
 
-test('an admin turns off someone’s access, and confirms who they are when asked', async () => {
+test('the super admin turns off someone’s access, and confirms who they are when asked', async () => {
+  owner.role = 'Super admin'
   await open('/people')
   await signIn()
   await open('/people')

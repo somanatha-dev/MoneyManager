@@ -47,7 +47,7 @@ const answers = {
     /whey/i.test(words) ? { category: 'Health & Fitness', icon: 'cup' } : { category: 'unsure', icon: 'paw' },
 }
 const stage = await openStage({ answers, questionsPerMinute: 1000 })
-const { origin, email, errors, page, tools, groq, close } = stage
+const { origin, email, boss, errors, page, tools, groq, close } = stage
 const p = await page()
 const { d, click, tap, fill, closed, see, snapshot, visit, login } = tools(p)
 const calls = () => groq.calls.length
@@ -410,15 +410,14 @@ try {
   await see('no longer')
   console.log('PASS hiding covers chats, and history can be searched, renamed and deleted')
 
-  await visit('People')
-  await click('Create account')
-  await fill('Name', 'Ravi Test')
-  await fill('Email', 'ravi@example.test')
-  await tap('Create account')
-  await see('account is ready')
-  const given = await d().locator('.given dd').last().innerText()
-  await tap('Done')
-  await closed()
+  const chief = tools(await page())
+  await chief.login(boss.email)
+  await chief.click('Create account')
+  await chief.fill('Name', 'Ravi Test')
+  await chief.fill('Email', 'ravi@example.test')
+  await chief.tap('Create account')
+  await chief.see('account is ready')
+  const given = await chief.d().locator('.given dd').last().innerText()
   await visit('Home')
   await click('Open chat')
   await ask('How much did I spend this month?')

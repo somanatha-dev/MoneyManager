@@ -1,7 +1,7 @@
 // A code by email when somebody signs in on a device that has not proven itself yet. A stolen password alone then opens
 // nothing. LOGIN_CODES says for whom, see DEPLOY.md, Codes at sign-in.
 const { randomInt } = require('node:crypto')
-const { hiddenEmail, isAdmin, isSuper } = require('../../../Frontend/src/domain/people.js')
+const { hiddenEmail, isSuper } = require('../../../Frontend/src/domain/people.js')
 const { check, digest } = require('../middlewares/access')
 const { browserOf } = require('./devices')
 const { active, issue } = require('./identity')
@@ -9,7 +9,8 @@ const { forgetCode, guess, makeCode, wrong } = require('./recovery')
 
 /** More than for a forgotten password. Somebody without a computer of their own needs one for each sign-in. */
 const perDay = 10
-const groups = { off: null, super: isSuper, admins: isAdmin, everyone: () => true }
+// Version 2 had admins as well, and a server may still say "admins".
+const groups = { off: null, super: isSuper, admins: isSuper, everyone: () => true }
 
 /**
  * Who needs a code. Whatever is wrong with the setting means "off", and `warning` says why. Otherwise a slip of the finger

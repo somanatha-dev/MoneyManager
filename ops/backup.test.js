@@ -101,7 +101,7 @@ test('ledgers', async (t) => {
   const raw = { promoteLongs: false, promoteValues: false }
 
   await t.test('a good backup is counted and has no problems', async () => {
-    assert.deepEqual(await checkBackup(store, now), { people: 1, ledgers: 1, entries: count, problems: [] })
+    assert.deepEqual(await checkBackup(store, now), { people: 2, ledgers: 1, entries: count, problems: [] })
   })
 
   await t.test('whatever is missing or changed is found, and none of it is told', async () => {
@@ -123,7 +123,7 @@ test('ledgers', async (t) => {
     await damaged(entries, entry, { $set: { level: 7 } }, /something at rows\.\d+\.level is not allowed/)
     await damaged(ledgers, { state: 'active' }, { $inc: { entries: 1 } }, /instead of/)
     await damaged(categories, { id: 'food' }, null, /category/)
-    await damaged(users, {}, null, /its person is missing/)
+    await damaged(users, { email: owner.email }, null, /its person is missing/)
     assert.deepEqual((await checkBackup(store, now)).problems, [])
   })
 

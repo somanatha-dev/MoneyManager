@@ -73,7 +73,7 @@ const noticeEmail = ({ fresh, full }, origin) =>
       `Something went wrong in MoneyManager. ${fresh === 1 ? 'There is a new report' : `There are ${fresh} new reports`} for you.`,
     full &&
       `The free database is ${full} % full. When it is full, nobody can save anything any more. DEPLOY.md says what to do, under "When the database fills up".`,
-    `Open ${origin}/#Profile and look under Error reports.`,
+    `Open ${origin} and look under Error reports.`,
   ]
     .filter(Boolean)
     .join('\n\n') + '\n'

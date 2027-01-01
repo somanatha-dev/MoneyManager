@@ -1,18 +1,12 @@
-import type { Me, Person, Role } from '@/types'
+import type { Me, Person } from '@/types'
 
 type Who = Pick<Me, 'role'>
-type Action =
-  | ('access' | 'details' | 'password' | 'devices' | 'role' | 'email' | 'address' | 'keepAddress')
-  | ('remove' | 'restore' | 'erase' | 'history')
 
 export const isSuper: (me: Who) => boolean
-export const isAdmin: (me: Who) => boolean
+/** Runs MoneyManager and has no money in the account, so it opens the control centre. */
+export const isControl: (me: Who, ledger: unknown) => boolean
+/** Whether one looks after the other. */
 export const leads: (me: Who, person: Who) => boolean
-/** Only decides what is offered. The server checks it again. */
-export const can: (me: Who, person: Who, action: Action) => boolean
-/** The roles that this person may give to someone. */
-export const rolesFor: (me: Who) => Role[]
-export const roleNotes: Record<'Member' | 'Admin', string> & Partial<Record<Role, string>>
 /** How many of the others can sign in, in words. */
 export const accessText: (people: Person[]) => string
 /** For how many days a deleted account can be restored. */
@@ -33,7 +27,7 @@ export function personProblem(
 ): string
 export const givenText: (person: Person, password: string) => string
 export const personStatus: (person: Person) => string
-/** What an admin should know before codes at sign-in are for everybody, or nothing. */
+/** What the super admin should know before codes at sign-in are for everybody, or nothing. */
 export const personHint: (person: Person) => string
 export const historyWords: Record<string, string>
 export const historyIcons: Record<string, string>

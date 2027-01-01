@@ -3,7 +3,7 @@ import { Button } from '@/components/buttons'
 import { Message } from '@/components/fields'
 import { Text } from '@/components/Text'
 import { waitingText, waitingTitle } from '@/domain/moving.js'
-import { can, firstName } from '@/domain/people.js'
+import { firstName } from '@/domain/people.js'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
 import { useColors } from '@/theme/ThemeProvider'
@@ -28,13 +28,11 @@ export function Waiting({ person }: { person: Person & { moving: Moving } }) {
       </Text>
       <Text kind="sub">{waitingText(person)}</Text>
       <Message>{message}</Message>
-      {can(accounts.me, person, 'keepAddress') && (
-        <View style={styles.back}>
-          <Button size="small" disabled={busy} style={{ backgroundColor: sheet }} onPress={takeBack}>
-            Take back
-          </Button>
-        </View>
-      )}
+      <View style={styles.back}>
+        <Button size="small" disabled={busy} style={{ backgroundColor: sheet }} onPress={takeBack}>
+          Take back
+        </Button>
+      </View>
     </View>
   )
 }

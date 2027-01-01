@@ -22,11 +22,17 @@ export const patience = 1000 * (process.env.MONEY_SECONDS || 8)
 
 export const phone = { width: 390, height: 844 }
 export const desktop = { width: 1440, height: 900 }
-/** The super admin of every server here. */
+/** Whose money it is on every server here, and who runs it. */
 export const owner = {
   name: 'Asha Rao',
   email: 'asha@example.test',
   phone: '9000000001',
+  password: 'Test-' + randomUUID(),
+}
+export const boss = {
+  name: 'Kavya Menon',
+  email: 'control@example.test',
+  phone: '9000000002',
   password: 'Test-' + randomUUID(),
 }
 export { book }
@@ -36,27 +42,40 @@ function launch() {
   return chromium.launch(executablePath ? { executablePath } : { channel: 'chrome' })
 }
 
-/** A server with one account, which starts over for every journey. */
+/** A server with these two accounts, which starts over for every journey. */
 async function openServer() {
-  const test = await startTest({ who: owner, codesPerAddress: 1000 })
+  const test = await startTest({ who: owner, chief: boss, codesPerAddress: 1000 })
   const { store, config } = test
-  const person = await store.users.collection.findOne({})
+  const users = await store.users.collection.find({}).toArray()
+  const person = users.find(({ email }) => email === owner.email)
   return {
     ...test,
     origin: config.origin,
     person: String(person._id),
-    /** Leaves only the account, the people it looks after and this ledger. Without a ledger the account is new. */
-    async startOver(ledger, people) {
+    /**
+     * Leaves only the two accounts, more `people` and this ledger. Without a ledger the owner is new. With `both` there is
+     * one account for both, as before version 3.
+     */
+    async startOver(ledger, people, both) {
       await Promise.all(Object.values(store.db.models).map((model) => model.deleteMany({})))
-      await store.users.collection.insertOne({ ...person })
-      if (!ledger && !people.length) return
-      const { email, password } = owner
-      const client = createClient(config)
-      await client('auth/sessions', { email, password }, { status: 201 })
-      for (const guest of people) await client('admin/people', guest, { status: 201 })
-      if (!ledger) return
-      const { data } = await client('imports/validate', { ledger })
-      await client('imports/' + data.importId + '/commit', { confirmed: true }, { status: 201 })
+      await store.users.collection.insertMany(users.map((user) => ({ ...user })))
+      const client = async ({ email, password }) => {
+        const call = createClient(config)
+        await call('auth/sessions', { email, password }, { status: 201 })
+        return call
+      }
+      if (people.length) {
+        const control = await client(boss)
+        for (const guest of people) await control('admin/people', guest, { status: 201 })
+      }
+      if (ledger) {
+        const theirs = await client(owner)
+        const { data } = await theirs('imports/validate', { ledger })
+        await theirs('imports/' + data.importId + '/commit', { confirmed: true }, { status: 201 })
+      }
+      if (!both) return
+      await store.users.deleteOne({ email: boss.email })
+      await store.users.updateOne({ email: owner.email }, { $set: { role: 'Super admin' } })
     },
   }
 }
@@ -72,21 +91,21 @@ async function signIn(context, origin, { email, password }) {
 
 async function setup(browser, server, theme, options) {
   const { size = phone, motion = 'reduce', ledger = book(), people = [], prefs = {}, hash = '#Home' } = options
-  // `as` is who is signed in: the super admin, one of `people` who then has a password already, or nobody.
-  const { as = owner, start = '/' + hash } = options
+  // `as` is who is signed in: the owner, the super admin, one of `people` who then has a password already, or nobody.
+  const { as = owner, both = false, start = '/' + hash } = options
   const { origin } = server
   const isLocal = (address) => address.startsWith(origin + '/') || /^(data|blob):/.test(address)
-  await server.startOver(ledger, people)
+  await server.startOver(ledger, people, both)
   const context = await browser.newContext({
     viewport: size,
     reducedMotion: motion,
     hasTouch: size.width < 700,
     acceptDownloads: true,
   })
-  if (as && as !== owner) {
-    const boss = createClient(server.config)
-    await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
-    await joinApp(boss, createClient(server.config), as)
+  if (as && ![owner, boss].includes(as)) {
+    const control = createClient(server.config)
+    await control('auth/sessions', { email: boss.email, password: boss.password }, { status: 201 })
+    await joinApp(control, createClient(server.config), as)
   }
   if (as) await signIn(context, origin, as)
   await context.addInitScript(
@@ -121,7 +140,15 @@ async function setup(browser, server, theme, options) {
   await p.evaluate(() => document.fonts.ready)
   const signedInLongAgo = () =>
     server.store.sessions.collection.updateMany({}, { $set: { created: new Date(Date.now() - 3600000) } })
-  return { p, context, errors, outside, theme, server, origin, signedInLongAgo, ...tools(p, origin) }
+  /** Somebody else signs in, in the same browser. */
+  async function become(person) {
+    await context.clearCookies()
+    await signIn(context, origin, person)
+    await p.goto(origin + '/')
+    await p.reload()
+    await p.locator('.app').waitFor()
+  }
+  return { p, context, errors, outside, theme, server, origin, signedInLongAgo, become, ...tools(p, origin) }
 }
 
 function tools(p, origin) {

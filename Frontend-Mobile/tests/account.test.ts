@@ -78,6 +78,7 @@ function createServer(db: LedgerData | null = blank()) {
       return { data: { erasedOn: '2027-01-30' }, meta: meta() }
     }
     if (path.startsWith('/ledger/changes')) return { data: {}, meta: meta() }
+    if (path === '/auth/session') return { data: { me: server.person }, meta: meta() }
     if (path.startsWith('/bootstrap')) {
       const since = Number(path.split('.')[1] ?? -1)
       const before = history.get(since)
@@ -441,6 +442,17 @@ test('under an open sheet it only notices that access has ended, and changes not
   expect(account.get()).toBe(shown)
   await account.look()
   expect(amounts(account.get().db)).toEqual([100])
+  server.tokens.clear()
+  await account.look(true)
+  expect(account.get().me).toBeNull()
+})
+
+test('without a ledger it notices that just as well, and asks nothing about money', async () => {
+  const server = createServer(null)
+  const account = await signedIn(server)
+  server.asked.length = 0
+  await account.look(true)
+  expect(server.asked).toEqual(['GET /auth/session'])
   server.tokens.clear()
   await account.look(true)
   expect(account.get().me).toBeNull()

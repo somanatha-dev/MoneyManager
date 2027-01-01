@@ -1,12 +1,12 @@
 // Makes the super admin, or gives them a new password when they are locked out. It asks for the password, so that it is
 // never part of a command, a file or a log.
 const path = require('node:path')
-const { mobile, showMobile, validEmail } = require('../../../Frontend/src/domain/people.js')
+const { isSuper, mobile, showMobile, validEmail } = require('../../../Frontend/src/domain/people.js')
 const { connect } = require('./index')
 const { address: database, isLocal } = require('./address')
 const { problem } = require('./problem')
 const { asking } = require('./asking')
-const { makeSuperAdmin } = require('../services/identity')
+const { hasMoney, makeSuperAdmin, withMoney } = require('../services/identity')
 const { makeRecoveryCodes } = require('../services/signin')
 
 const usage = 'npm.cmd run superadmin name@example.com 9876543210 "Your name"'
@@ -22,31 +22,26 @@ async function askPassword(ask) {
   }
 }
 
-/** Which account to use. Someone who used the app before does not have to leave their entries behind. */
-async function choose(s, email, ask) {
-  const people = await s.users.find({ removed: { $exists: false } }).lean()
-  const now = people.find((u) => u.role === 'Super admin')
-  const same = people.find((u) => u.email === email)
-  if (now && now.email !== email) {
-    console.log(`\n${now.name} (${now.email}) is the super admin now, and would become an admin.`)
-    if (!/^y(es)?$/i.test((await ask('Continue? Type yes or no: ')).trim())) stop('Nothing was changed.')
-  }
-  if (same) {
-    console.log(
-      `\n${email} has an account already. It keeps its entries and gets the password you choose now.`
-    )
+/** Says what happens to the accounts that are there, and asks before one of them changes. */
+async function explain(s, email, ask) {
+  const same = await s.users.findOne({ email }).lean()
+  const now = await s.users.findOne({ role: 'Super admin' }).lean()
+  const sameHasMoney = !!same && !!(await hasMoney(s, same._id))
+  if (same && isSuper(same)) {
+    console.log('\nThis account is the super admin already. It gets the password you choose now.')
+    if (sameHasMoney)
+      console.log(
+        'There is money in it too. To keep the two apart, run this again with another email address of yours.'
+      )
     return
   }
-  const others = people.filter((u) => u.role === 'Admin' && !u.invited)
-  if (!others.length) return
-  console.log('\nThere are admin accounts already:')
-  others.forEach((u, i) => console.log(`  ${i + 1}  ${u.name}, ${u.email}`))
-  console.log(
-    'Is one of them yours? It can become the super admin, with the new email, and keep all its entries.'
-  )
-  const answer = (await ask('Type its number, or press Enter for a new, empty account: ')).trim()
-  if (!answer) return
-  return others[Number(answer) - 1]?._id ?? stop('There is no such number. Nothing was changed.')
+  if (sameHasMoney) stop(withMoney)
+  if (same) console.log(`\n${email} has an account already, with nothing in it. It becomes the super admin.`)
+  if (!now) return
+  console.log(`\n${now.name} (${now.email}) is the super admin now, and gets an ordinary account:`)
+  console.log('  - Its entries, its email and its password stay, and it stays signed in.')
+  console.log('  - It no longer sees other people or error reports. Only the new account does.')
+  if (!/^y(es)?$/i.test((await ask('Continue? Type yes or no: ')).trim())) stop('Nothing was changed.')
 }
 
 async function main([address = '', number = '', ...rest]) {
@@ -61,11 +56,15 @@ async function main([address = '', number = '', ...rest]) {
   try {
     console.log(`Super admin: ${name}, ${email}, ${showMobile(phone)}`)
     console.log(isLocal(uri) ? 'On this computer, for trying things out.' : 'IN THE REAL DATABASE.')
-    const keep = await choose(s, email, ask)
+    await explain(s, email, ask)
     const password = await askPassword(ask)
-    const { id, isNew } = await makeSuperAdmin(s, { email, phone, name, password, keep })
+    const { id, isNew } = await makeSuperAdmin(s, { email, phone, name, password })
     console.log(isNew ? '\nThe super admin account is ready.' : '\nThis account is the super admin now.')
     console.log(`Sign in with ${email} and the password you just chose.`)
+    if (!(await hasMoney(s, id)))
+      console.log(
+        'It opens the control centre. There, confirm the address under You, or no notice about errors can reach you.'
+      )
     // This command is for the day when nothing else works, so it must not end at a code that nobody can send.
     const codes = await makeRecoveryCodes(s, id)
     console.log(

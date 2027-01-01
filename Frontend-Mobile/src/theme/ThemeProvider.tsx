@@ -1,74 +1,66 @@
 import { createContext, use, type ReactNode } from 'react'
 import { StyleSheet, type ImageStyle, type TextStyle, type ViewStyle } from 'react-native'
-import { palette, type Hero, type Scheme, type Tokens } from './palette'
+import { palette, slate, type Backdrop, type Hero, type Palette, type Scheme, type Tokens } from './palette'
 
-type Theme = { scheme: Scheme; colors: Tokens; hero: Hero }
+type Ground = 'page' | 'standout' | 'inset' | 'hero' | 'paper'
+type Theme = {
+  scheme: Scheme
+  colors: Tokens
+  hero: Hero
+  /** A picture behind a standout card. */
+  backdrop: Backdrop | null
+  /** The same theme on other grounds. */
+  on: Record<Ground, Theme>
+}
 
-const themeOf = (scheme: Scheme, part: 'page' | 'standout'): Theme => ({
-  scheme,
-  colors: palette[scheme][part],
-  hero: palette[scheme].hero,
-})
 /** Page colours turned for things that sit on the coloured header. */
-function heroTheme(scheme: Scheme): Theme {
-  const { page, hero } = palette[scheme]
+function onHero({ page, hero }: Palette): Tokens {
   const { ink, muted, line, chip, solid } = hero
   const grounds = { canvas: solid, sheet: solid, card: chip, raised: chip, raisedMore: chip, navOn: chip }
   const actions = { action: ink, onAction: solid, select: ink, onSelect: solid, accentText: ink, accentSoft: chip }
-  return { scheme, hero, colors: { ...page, ...grounds, ...actions, ink, muted, line, edge: line } }
+  return { ...page, ...grounds, ...actions, ink, muted, line, edge: line }
 }
-/** Fields and tiles on a filled box take the colour of the sheet around it. */
-function insetTheme(scheme: Scheme): Theme {
-  const page = themeOf(scheme, 'page')
-  return { ...page, colors: { ...page.colors, raised: page.colors.sheet } }
+function makeTheme(scheme: Scheme, colours: Palette): Theme {
+  const { page, standout, hero, standoutBackdrop } = colours
+  const on = {} as Theme['on']
+  const make = (colors: Tokens, backdrop: Backdrop | null = null): Theme => ({ scheme, colors, hero, backdrop, on })
+  on.page = make(page)
+  on.standout = make(standout, standoutBackdrop)
+  // Fields and tiles on a filled box take the colour of the sheet around it.
+  on.inset = make({ ...page, raised: page.sheet })
+  on.hero = make(onHero(colours))
+  on.paper = scheme === 'light' ? on.page : on.standout
+  return on.page
 }
 // Built once, so every screen shares the same objects and styles are only made once per theme.
 const themes = {
-  light: {
-    inset: insetTheme('light'),
-    page: themeOf('light', 'page'),
-    standout: themeOf('light', 'standout'),
-    hero: heroTheme('light'),
-  },
-  dark: {
-    inset: insetTheme('dark'),
-    page: themeOf('dark', 'page'),
-    standout: themeOf('dark', 'standout'),
-    hero: heroTheme('dark'),
-  },
+  money: { light: makeTheme('light', palette.light), dark: makeTheme('dark', palette.dark) },
+  control: { light: makeTheme('light', slate.light), dark: makeTheme('dark', slate.dark) },
 }
-const ThemeContext = createContext<Theme>(themes.light.page)
+const ThemeContext = createContext<Theme>(themes.money.light)
 
 export const useTheme = () => use(ThemeContext)
 export const useColors = () => use(ThemeContext).colors
 
-export function ThemeProvider({ scheme, children }: { scheme: Scheme; children: ReactNode }) {
-  return <ThemeContext value={themes[scheme].page}>{children}</ThemeContext>
+type ProviderProps = { scheme: Scheme; control?: boolean; children: ReactNode }
+/** `control` is for the control centre, which has colours of its own. */
+export function ThemeProvider({ scheme, control, children }: ProviderProps) {
+  return <ThemeContext value={themes[control ? 'control' : 'money'][scheme]}>{children}</ThemeContext>
 }
 
+function on(ground: Ground) {
+  return function Ground({ children }: { children: ReactNode }) {
+    return <ThemeContext value={useTheme().on[ground]}>{children}</ThemeContext>
+  }
+}
 /** Everything inside takes the colours of a standout card. */
-export function StandoutColors({ children }: { children: ReactNode }) {
-  const { scheme } = useTheme()
-  return <ThemeContext value={themes[scheme].standout}>{children}</ThemeContext>
-}
-
+export const StandoutColors = on('standout')
 /** For fields inside a filled box on a sheet. */
-export function InsetColors({ children }: { children: ReactNode }) {
-  const { scheme } = useTheme()
-  return <ThemeContext value={themes[scheme].inset}>{children}</ThemeContext>
-}
-
+export const InsetColors = on('inset')
 /** For anything that sits on the coloured header. */
-export function HeroColors({ children }: { children: ReactNode }) {
-  const { scheme } = useTheme()
-  return <ThemeContext value={themes[scheme].hero}>{children}</ThemeContext>
-}
-
+export const HeroColors = on('hero')
 /** A white ground in both themes: the page itself in light, a standout card in dark. */
-export function PaperColors({ children }: { children: ReactNode }) {
-  const { scheme } = useTheme()
-  return <ThemeContext value={themes[scheme][scheme === 'light' ? 'page' : 'standout']}>{children}</ThemeContext>
-}
+export const PaperColors = on('paper')
 
 type Styles<T> = { [K in keyof T]: ViewStyle | TextStyle | ImageStyle }
 

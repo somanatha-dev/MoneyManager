@@ -1,10 +1,10 @@
-// What an admin changes about one person, each in a sheet of its own.
+// What the super admin changes about one person, each in a sheet of its own.
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { useTask } from '../../app/hooks.js'
 import { Field, FormError } from '../../components/fields.jsx'
 import { allowText, forgotText, lostText, moveHint } from '../../domain/moving.js'
-import { can, firstName, keptFor, personProblem, showMobile } from '../../domain/people.js'
+import { firstName, keptFor, personProblem, showMobile } from '../../domain/people.js'
 import { Given, OwnPassword } from './Given.jsx'
 import { Waiting } from './PersonSheet.jsx'
 
@@ -21,7 +21,6 @@ export function PersonDetails({ modal }) {
   const person = usePerson(modal)
   const [draft, setDraft] = useState({ ...person, phone: showMobile(person.phone) })
   const { busy, message, setMessage, run } = useTask()
-  const mayMove = can(accounts.me, person, 'email')
   const change = (patch) => {
     setDraft({ ...draft, ...patch })
     setMessage('')
@@ -33,7 +32,7 @@ export function PersonDetails({ modal }) {
     if (problem) return setMessage(problem)
     const { name, phone, email } = draft
     run(async () => {
-      const { moving } = (await accounts.update(person, { name, phone, ...(mayMove ? { email } : {}) })).person
+      const { moving } = (await accounts.update(person, { name, phone, email })).person
       setToast({
         message:
           moving && moving.email !== person.moving?.email
@@ -64,13 +63,12 @@ export function PersonDetails({ modal }) {
           onChange={(event) => change({ phone: event.target.value })}
         />
       </Field>
-      <Field label="Email" hint={mayMove ? moveHint(person) : 'Only the super admin can change it.'}>
+      <Field label="Email" hint={moveHint(person)}>
         <input
           type="email"
           value={draft.email}
           maxLength={120}
           autoComplete="off"
-          readOnly={!mayMove}
           onChange={(event) => change({ email: event.target.value })}
         />
       </Field>
@@ -93,7 +91,7 @@ function Forgotten({ person }) {
       setToast({ message: `This waits for a yes from ${firstName(person.name)}.` })
       close()
     })
-  const mayAllow = !verified && !moving && can(accounts.me, person, 'address')
+  const mayAllow = !verified && !moving
   return (
     <div className="form">
       <p>{forgotText(person)}</p>

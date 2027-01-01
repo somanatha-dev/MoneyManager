@@ -1,30 +1,31 @@
-// Accounts: getting in, a forgotten password, and what each role can do with other people.
+// Accounts: getting in, a forgotten password, and what the super admin can do with other people.
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
 import { createRequire } from 'node:module'
-import { desktop, owner, patience, phone, run } from './harness.mjs'
+import { boss, desktop, owner, patience, phone, run } from './harness.mjs'
 
 const require = createRequire(import.meta.url)
 const { createMessages } = require('../../../Backend/src/services/messages.js')
 const { createClient, join } = require('../../../Backend/src/db/testStore.js')
+const { makeSuperAdmin } = require('../../../Backend/src/services/identity.js')
 
 const password = 'Test-' + randomUUID()
-const admin = { name: 'Bela Shah', email: 'bela@example.test', role: 'Admin' }
-const member = { name: 'Mira Nair', email: 'mira@example.test', phone: '9876543210', role: 'Member' }
+const second = { name: 'Bela Shah', email: 'bela@example.test' }
+const member = { name: 'Mira Nair', email: 'mira@example.test', phone: '9876543210' }
 
 /** The super admin on another device, who has made an account for `person` that is in use since then. */
 async function elsewhereTheBoss({ server }, person) {
-  const boss = createClient(server.config)
-  await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
-  const { people } = (await boss('admin/people')).data
+  const control = createClient(server.config)
+  await control('auth/sessions', { email: boss.email, password: boss.password }, { status: 201 })
+  const { people } = (await control('admin/people')).data
   const { id } =
-    people.find(({ email }) => email === person.email) ?? (await join(boss, createClient(server.config), person))
+    people.find(({ email }) => email === person.email) ?? (await join(control, createClient(server.config), person))
   return {
     id,
     async ask(email) {
-      const { revision } = (await boss('admin/people/' + id)).data
-      await boss(`admin/people/${id}/address`, { email }, { method: 'PUT', version: revision })
+      const { revision } = (await control('admin/people/' + id)).data
+      await control(`admin/people/${id}/address`, { email }, { method: 'PUT', version: revision })
     },
   }
 }
@@ -83,14 +84,15 @@ const lastCode = async ({ p, server }, before) => {
 run({
   'super-admin': {
     size: desktop,
+    as: boss,
     hash: '#People',
-    people: [admin, member],
+    people: [second, member],
     async run(page) {
       const { p, click, tap, fill, sheet, see, closed, ask } = page
       const people = async () => (await ask('/admin/people')).people
       const find = async (email) => (await people()).find((person) => person.email === email)
-      await see('Admins')
-      await see('Members')
+      await see('Bela Shah')
+      await see('Mira Nair')
       // A new account: checked first, then its password is shown once.
       await click('Create account')
       await fill('Name', 'Test Person')
@@ -105,7 +107,6 @@ run({
       await tap('Create account')
       await sheet().getByText('ten digits').waitFor()
       await fill('Mobile number', '+91 90000 00009')
-      await tap('Admin')
       await tap('Create account')
       await sheet().getByText('Test’s account is ready').waitFor()
       const given = await sheet().locator('.given dd').last().innerText()
@@ -113,7 +114,7 @@ run({
       await tap('Done')
       await closed()
       const made = await find('test@example.com')
-      assert.deepEqual([made.role, made.phone, made.invited], ['Admin', '9000000009', true])
+      assert.deepEqual([made.role, made.phone, made.invited], ['Member', '9000000009', true])
       const row = (name) => p.locator('.person:visible', { hasText: name })
       await row('Test Person').getByText('Has not signed in yet').waitFor()
 
@@ -127,15 +128,13 @@ run({
       assert.equal((await find('test@example.com')).on, true)
 
       await click(/^Test Person/)
-      await tap('Member')
-      await sheet().getByText('Uses the app for their own money').waitFor()
       await tap(/^Details/)
       await fill('Name', 'Renamed Person')
       await fill('Email', 'renamed@example.com')
       await tap('Save')
       await sheet().getByRole('switch', { name: 'Renamed can sign in' }).waitFor()
       const changed = await find('renamed@example.com')
-      assert.deepEqual([changed.name, changed.role], ['Renamed Person', 'Member'])
+      assert.equal(changed.name, 'Renamed Person')
 
       // A password that the super admin types works once, and only to choose another one.
       await tap(/^New password/)
@@ -193,6 +192,7 @@ run({
   // Once somebody uses their account, nobody else chooses its password or its address.
   'account-in-use': {
     size: desktop,
+    as: boss,
     hash: '#People',
     async run(page) {
       const { p, click, tap, fill, sheet, see, closed, ask } = page
@@ -233,8 +233,8 @@ run({
       const { p, click, tap, sheet, see, gone, closed, ask } = page
       await tap('Fill this in later')
       await closed()
-      const boss = await elsewhereTheBoss(page, member)
-      await boss.ask('mira.new@example.test')
+      const control = await elsewhereTheBoss(page, member)
+      await control.ask('mira.new@example.test')
       await p.reload()
       if (await sheet().count()) await tap('Fill this in later')
       await closed()
@@ -257,7 +257,7 @@ run({
       await gone('Is this your new email address?')
       assert.deepEqual((await ask('/me')).moving, undefined)
 
-      await boss.ask('mira.new@example.test')
+      await control.ask('mira.new@example.test')
       await p.goto(page.origin + '/#Profile')
       await p.reload()
       if (await sheet().count()) await tap('Fill this in later')
@@ -275,42 +275,94 @@ run({
       await tap(/^What was done with your account/)
       await sheet().getByText('New email address entered').first().waitFor()
       await sheet().getByText('Account created').waitFor()
-      assert.doesNotMatch(await sheet().innerText(), /by you|Asha/)
+      assert.doesNotMatch(await sheet().innerText(), /by you|Kavya/)
     },
   },
 
-  admin: {
-    people: [{ name: 'Other Admin', email: 'other@example.test', role: 'Admin' }, member],
-    as: { ...admin, password },
-    hash: '#Profile',
-    ledger: null,
-    async run({ p, click, tap, fill, sheet, see, closed, ask }) {
-      if (await sheet().count()) await tap('Fill this in later')
+  // It has pages of its own, and nothing of it is about money.
+  'control-centre': {
+    as: boss,
+    people: [second, member],
+    async run({ p, click, tap, fill, go, sheet, see, closed, server, theme, ask }) {
+      // The address said "Home", which is not there.
+      const page = () => p.locator('.app').getAttribute('data-page')
+      const noMoney = async () =>
+        assert.doesNotMatch(await p.locator('body').innerText(), /₹|\b(?:Home|Activity|Plan|Reports|Payday)\b/)
+      assert.equal(await page(), 'People')
+      assert.equal(await p.title(), 'Control centre · MoneyManager')
+      await see('Control centre')
+      await see('3 can sign in')
+      await noMoney()
+      assert.deepEqual(await p.locator('nav:visible button').allInnerTexts(), ['People', 'Health', 'You'])
+      // No key opens a form for money, and no form asks for a start.
+      for (const key of ['n', '/', 'h']) await p.keyboard.press(key)
+      assert.equal(await sheet().count(), 0)
+
+      server.config.email = () => 'failing'
+      await go('Health')
+      await see('No emails can be sent')
+      await see('None can be sent right now')
+      await see(/of 512 MB used/)
+      await see('Nothing has gone wrong so far.')
+      await noMoney()
+      await go('You')
+      await see('There is no money in this account')
+      assert.equal(await p.getByRole('button', { name: /Delete my account|Starting plan|Assistant|Hide ₹/ }).count(), 0)
+      await click('Edit')
+      await fill('Name', 'Kavya M')
+      await tap('Save')
       await closed()
-      await see('Admin')
+      await see('Kavya M, the one super admin')
+      // The theme is the one of this browser, in other colours.
+      const canvas = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor)
+      const before = await canvas()
+      assert.ok(!['rgb(233, 239, 246)', 'rgb(13, 11, 16)'].includes(before))
+      await click(theme === 'dark' ? 'Light' : 'Dark')
+      await p.waitForFunction((old) => document.documentElement.dataset.theme !== old, theme)
+      assert.notEqual(await canvas(), before)
+
+      // Back leads through the pages, and a page stays after a reload.
+      await p.goBack()
+      assert.equal(await page(), 'Health')
+      await p.reload()
+      await p.locator('.app').waitFor()
+      assert.equal(await page(), 'Health')
+      await go('You')
+      await click('Sign out')
+      await p.waitForURL('**/account/login')
+      assert.equal(await server.store.ledgers.countDocuments({}), 1, 'only the one of the owner')
+      assert.equal(await ask('/me'), undefined)
+    },
+  },
+
+  // Before version 3 one account did both. It goes on, says how to separate the two, and then they are apart.
+  'one-account-for-both': {
+    both: true,
+    people: [member],
+    async run(page) {
+      const { p, see, gone, go, click, load, server, become } = page
+      const entries = (await load()).rows.length
+      await go('Reports')
+      await p.goto(page.origin + '/#Profile')
+      await p.reload()
+      await see('One account for two things')
+      await see('npm.cmd run superadmin')
+      await see('Error reports')
       await click(/^See all/)
       await see('Mira Nair')
-      const text = () => p.locator('main').filter({ visible: true }).innerText()
-      assert.doesNotMatch(await text(), /Other Admin|Asha Rao|Admins/)
-      assert.equal(await p.getByRole('button', { name: 'Changes' }).filter({ visible: true }).count(), 0)
-      await click('Create account')
-      assert.equal(await sheet().getByRole('group', { name: 'Role' }).count(), 0, 'only members')
-      await fill('Name', 'New Member')
-      await fill('Email', 'new@example.test')
-      await tap('Create account')
-      await sheet().getByText('New’s account is ready').waitFor()
-      await tap('Done')
-      await closed()
-      assert.equal((await ask('/admin/people')).people.at(-1).role, 'Member')
-      await click(/^Mira Nair/)
-      assert.equal(await sheet().getByText('Delete account').count(), 0)
-      assert.equal(await sheet().getByRole('group', { name: 'Role' }).count(), 0)
-      await tap(/^Details/)
-      assert.equal(await sheet().getByLabel('Email').getAttribute('readonly'), '')
-      await tap('Back')
-      await tap(/^New password/)
-      await tap('Make a new password')
-      await sheet().getByText('Mira has a new password').waitFor()
+      assert.equal(await p.getByText('Control centre').count(), 0)
+      const { name, email, phone, password } = boss
+      await makeSuperAdmin(server.store, { name, email, phone, password })
+      // The same browser goes on with the money, and with nothing else.
+      await p.reload()
+      await p.locator('.app[data-page="Profile"]').waitFor()
+      for (const text of ['One account for two things', 'Create account', 'Mira Nair']) await gone(text)
+      assert.equal(await p.locator('.profile-reports').count(), 0)
+      assert.equal((await load()).rows.length, entries)
+      await become(boss)
+      await see('Control centre')
+      await see('Mira Nair')
+      await see('Asha Rao')
     },
   },
 
@@ -371,10 +423,10 @@ run({
     },
   },
 
-  // The page of a member breaks. The super admin reads what happened, and nothing about money.
+  // The page of somebody breaks. The super admin reads what happened, and nothing about money.
   'a-crash-and-its-report': {
     async run(page) {
-      const { p, click, tap, sheet, see, closed, server, origin, errors } = page
+      const { p, click, tap, go, sheet, see, closed, server, errors, become } = page
       await click('Reports')
       await breakIt(p)
       await see('Something went wrong')
@@ -402,8 +454,10 @@ run({
         stored.place.join()
       )
 
-      await p.goto(origin + '/#Profile')
-      await p.reload()
+      server.config.email = () => 'ok'
+      await become(boss)
+      await go('Health')
+      await see('1 new error report')
       const card = p.locator('.profile-reports')
       await card.getByText('1 new').waitFor()
       await click(/^Asha Rao/, card)
@@ -560,20 +614,11 @@ run({
         await other.signIn(email, password)
         await other.p.getByText('Email or password is incorrect.').waitFor()
 
-        // The super admin cannot do it, but sees who did.
+        // The super admin sees who did it.
         config.needsCode = undefined
-        await other.signIn(owner.email, owner.password)
+        await other.signIn(boss.email, boss.password)
         await other.p.locator('.app').waitFor()
-        const button = (name) => other.p.getByRole('button', { name }).filter({ visible: true }).first()
-        // Nothing was ever entered here. That is no reason to ask for the numbers first.
-        await other.p.goto(page.origin + '/#Profile')
-        await other.p.reload()
-        await button('Fill this in later').waitFor()
-        await other.p.keyboard.press('Escape')
-        await button(/^Delete my account/).click()
-        const note = other.p.locator('dialog[open]').last()
-        await note.getByText('MoneyManager always needs a super admin').waitFor()
-        assert.equal(await note.getByLabel('Password').count(), 0)
+        await other.p.getByText(/^Erased on/).waitFor()
         const events = (await (await other.p.request.get(page.origin + '/api/v1/admin/history')).json()).data.events
         assert.deepEqual([events[0].action, events[0].name], ['left', member.name])
       } finally {
@@ -588,18 +633,18 @@ run({
     start: '/account/login',
     async run({ p, click, see, server, origin }) {
       // The super admin makes the account somewhere else.
-      const boss = await p.context().browser().newContext()
+      const control = await p.context().browser().newContext()
       const call = async (path, data) => {
-        const { csrf } = (await (await boss.request.get(origin + '/api/v1/auth/csrf')).json()).data
+        const { csrf } = (await (await control.request.get(origin + '/api/v1/auth/csrf')).json()).data
         const headers = { Origin: origin, 'X-CSRF-Token': csrf }
-        return (await (await boss.request.post(origin + '/api/v1' + path, { data, headers })).json()).data
+        return (await (await control.request.post(origin + '/api/v1' + path, { data, headers })).json()).data
       }
-      await call('/auth/sessions', { email: owner.email, password: owner.password })
+      await call('/auth/sessions', { email: boss.email, password: boss.password })
       const { password: given } = await call('/admin/people', { name: member.name, email: member.email })
-      await boss.close()
+      await control.close()
 
       await see('Welcome back')
-      await see('Ask your admin for an account')
+      await see('Ask the person who runs MoneyManager for an account')
       await p.getByLabel('Email').fill(member.email)
       await p.getByLabel('Password', { exact: true }).fill(given)
       await click('Sign in')
@@ -627,12 +672,12 @@ run({
     as: null,
     start: '/account/login',
     async run(page) {
-      const { p, click, see, server, closed, tap, sheet, errors } = page
+      const { p, click, go, see, server, closed, tap, sheet, errors } = page
       const { config, messages } = server
-      const codeFor = () => messages.findLast(({ to, where }) => to === owner.email && where).code
+      const codeFor = () => messages.findLast(({ to, where }) => to === boss.email && where).code
       const signIn = async (tab) => {
-        await tab.getByLabel('Email').fill(owner.email)
-        await tab.getByLabel('Password', { exact: true }).fill(owner.password)
+        await tab.getByLabel('Email').fill(boss.email)
+        await tab.getByLabel('Password', { exact: true }).fill(boss.password)
         await tab.getByRole('button', { name: 'Sign in' }).click()
       }
       const { signInCode } = config
@@ -641,7 +686,7 @@ run({
       try {
         await signIn(p)
         await see('Enter the code')
-        await see('a•••@example.test')
+        await see('c•••@example.test')
         assert.equal(await p.getByText('Forgot your password?').isVisible(), false)
         assert.equal(await p.getByRole('button', { name: 'Use a recovery code' }).isVisible(), false)
         assert.ok(await p.getByRole('button', { name: /Send a new code in/ }).isDisabled())
@@ -658,7 +703,7 @@ run({
         await p.locator('.app').waitFor()
 
         // Codes for paper, while everything works.
-        await click('Your profile').catch(() => p.goto('/#Profile'))
+        await go('You')
         await click(/^Recovery codes/)
         await sheet().getByText('You have none yet.').waitFor()
         await tap('Make ten codes')

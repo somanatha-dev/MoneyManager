@@ -7,7 +7,8 @@ import { reminderCommand } from '../../domain/commands.js'
 import { effective, twelve } from '../../domain/model.js'
 import { askShort, askTitle } from '../../domain/moving.js'
 import { ordinal } from '../../domain/observe.js'
-import { accessText, initials, isAdmin, isSuper, showMobile } from '../../domain/people.js'
+import { apartCommand, apartHow, apartNote, apartText, apartTitle } from '../../domain/control.js'
+import { accessText, initials, isSuper, showMobile } from '../../domain/people.js'
 import { reportsPromise } from '../../domain/privacy.js'
 import { ReportsCard } from './ErrorReports.jsx'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow.jsx'
@@ -50,11 +51,17 @@ function Detail({ icon, name, value }) {
   )
 }
 
-function Contact() {
-  const { accounts, db, month, prefs, changePrefs, toggleTheme, open } = useApp()
+function Payday() {
+  const { db, month } = useApp()
+  const { payday } = effective(db.rates, month)
+  return <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
+}
+
+/** Also in the control centre, which has no amounts to hide and no payday. */
+export function Contact() {
+  const { accounts, control, prefs, changePrefs, toggleTheme, open } = useApp()
   const { me } = accounts
   const dark = prefs.theme === 'dark'
-  const { payday } = effective(db.rates, month)
   return (
     <Standout
       ground="paper"
@@ -69,10 +76,12 @@ function Contact() {
             <Icon name={dark ? 'sun' : 'moon'} />
             {dark ? 'Light' : 'Dark'}
           </button>
-          <button type="button" aria-pressed={prefs.hidden} onClick={() => changePrefs({ hidden: !prefs.hidden })}>
-            <Icon name={prefs.hidden ? 'eyeOff' : 'eye'} />
-            {prefs.hidden ? 'Show ₹' : 'Hide ₹'}
-          </button>
+          {!control && (
+            <button type="button" aria-pressed={prefs.hidden} onClick={() => changePrefs({ hidden: !prefs.hidden })}>
+              <Icon name={prefs.hidden ? 'eyeOff' : 'eye'} />
+              {prefs.hidden ? 'Show ₹' : 'Hide ₹'}
+            </button>
+          )}
           <button type="button" onClick={accounts.signOut}>
             <Icon name="signout" />
             Sign out
@@ -82,7 +91,7 @@ function Contact() {
     >
       <Detail icon="mail" name={me.verified ? 'Email' : 'Email, not confirmed yet'} value={me.email} />
       <Detail icon="phone" name="Mobile number" value={showMobile(me.phone) || 'Not added'} />
-      <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
+      {!control && <Payday />}
     </Standout>
   )
 }
@@ -178,8 +187,9 @@ function Setup() {
   )
 }
 
-function Account() {
-  const { accounts, assist, open, prefs, changePrefs } = useApp()
+/** Also in the control centre. Its account has no plan and no assistant, and can only be handed over. */
+export function Account() {
+  const { accounts, control, assist, open, prefs, changePrefs } = useApp()
   const isSent = prefs.reports !== false
   return (
     <section className="card">
@@ -205,18 +215,37 @@ function Account() {
           onClick={() => open('recoveryCodes')}
         />
       )}
-      <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onClick={() => open('setup')} />
-      <Setting
-        icon="spark"
-        name="Assistant"
-        text="Chat, suggestions and privacy"
-        onClick={() => assist.panel('settings')}
-      />
+      {!control && (
+        <>
+          <Setting icon="wallet" name="Starting plan" text="Salary, limit and cash" onClick={() => open('setup')} />
+          <Setting
+            icon="spark"
+            name="Assistant"
+            text="Chat, suggestions and privacy"
+            onClick={() => assist.panel('settings')}
+          />
+        </>
+      )}
       <Setting icon="alert" name="Send error reports" text={reportsPromise} onClick={() => open('privacy')}>
         <Switch on={isSent} label="Send error reports" change={() => changePrefs({ reports: !isSent })} />
       </Setting>
       <Setting icon="shield" name="Your privacy" text="What is kept, and who sees it" onClick={() => open('privacy')} />
-      <Setting icon="trash" name="Delete my account" text="With everything in it" onClick={() => open('leave')} />
+      {!control && (
+        <Setting icon="trash" name="Delete my account" text="With everything in it" onClick={() => open('leave')} />
+      )}
+    </section>
+  )
+}
+
+/** For a super admin from before version 3, until they have made an account of its own for that. */
+function Apart() {
+  return (
+    <section className="card apart">
+      <h2 className="heading">{apartTitle}</h2>
+      <p>{apartText}</p>
+      <p>{apartHow}</p>
+      <code>{apartCommand}</code>
+      <p className="sub">{apartNote}</p>
     </section>
   )
 }
@@ -230,8 +259,13 @@ export function Profile() {
         <Contact />
       </div>
       <div className="page-column profile-cards">
-        {isAdmin(accounts.me) && <PeopleCard />}
-        {isSuper(accounts.me) && <ReportsCard />}
+        {isSuper(accounts.me) && (
+          <>
+            <Apart />
+            <PeopleCard />
+            <ReportsCard />
+          </>
+        )}
         <Setup />
         <Account />
       </div>

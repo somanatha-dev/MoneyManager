@@ -1,10 +1,15 @@
-// Browser chrome follows the page canvas. index.html applies the same values before first paint.
+// Browser chrome follows the page canvas. index.html applies the first two before first paint.
 const canvas = { light: '#e9eff6', dark: '#0d0b10' }
+const slate = { light: '#e7eaef', dark: '#10141a' }
 let running = null
 
-export function applyTheme(theme) {
-  document.documentElement.dataset.theme = theme
-  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', canvas[theme])
+/** `side` is "control" for the control centre, see styles/themes/control.css. */
+export function applyTheme(theme, side) {
+  const { dataset } = document.documentElement
+  dataset.theme = theme
+  if (side) dataset.side = side
+  else delete dataset.side
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', (side ? slate : canvas)[theme])
 }
 
 // The new theme opens as a circle from the pressed control. The page is updated in place, so

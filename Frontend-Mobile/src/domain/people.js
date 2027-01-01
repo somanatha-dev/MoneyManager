@@ -1,23 +1,16 @@
 // Who may do what, and the words around it. The server and both apps ask here, so they always agree.
 
-/** From the most to the least. There is one super admin, whom nobody can change from inside the app. */
-const roles = ['Super admin', 'Admin', 'Member']
-const [superAdmin, , member] = roles
-/** What only the super admin may do with another account. An admin may do the rest, with members. */
-const reserved = ['role', 'email', 'address', 'keepAddress', 'remove', 'restore', 'erase', 'history']
-
+/** One account runs MoneyManager. Everybody else has money of their own and looks after nobody. */
+const superAdmin = 'Super admin'
 export const isSuper = (me) => me.role === superAdmin
-export const isAdmin = (me) => roles.includes(me.role) && me.role !== member
-/** Everyone below. Admins do not see each other, or the super admin. */
-export const leads = (me, person) => isAdmin(me) && roles.indexOf(me.role) < roles.indexOf(person.role)
-export const can = (me, person, action) => leads(me, person) && (isSuper(me) || !reserved.includes(action))
-/** The roles this person may give to others. */
-export const rolesFor = (me) => (isSuper(me) ? [member, 'Admin'] : isAdmin(me) ? [member] : [])
+/**
+ * The account that runs MoneyManager and has no money in it. It opens the control centre, and the server refuses it
+ * everything about money. A super admin from before version 3 still has a ledger, and keeps it until they make an account
+ * of its own for this.
+ */
+export const isControl = (me, ledger) => isSuper(me) && !ledger
+export const leads = (me, person) => isSuper(me) && !isSuper(person)
 
-export const roleNotes = {
-  Member: 'Uses the app for their own money, and nothing else.',
-  Admin: 'Can also create members and switch their sign-in on or off. Never sees their money.',
-}
 /** A deleted account can be brought back for this many days. */
 export const keptFor = 30
 /** Colours for the initials of new people, one after another. */
@@ -72,7 +65,7 @@ export const personStatus = (person) =>
             ? 'Has version 1 of the app'
             : person.email
 
-/** What an admin should know before codes at sign-in are switched on for everybody, or nothing. */
+/** What the super admin should know before codes at sign-in are switched on for everybody, or nothing. */
 export const personHint = (person) =>
   person.invited || !person.on
     ? ''
@@ -83,7 +76,7 @@ export const personHint = (person) =>
         : ''
 
 /**
- * What an admin did to an account, by the name the server keeps it under. `left`, `address-yes` and `address-no` is what
+ * What the super admin did with an account, by the name the server keeps it under. `left`, `address-yes` and `address-no` is what
  * its owner did.
  */
 export const historyWords = {
@@ -95,7 +88,7 @@ export const historyWords = {
   'address-yes': 'Said yes to the new address',
   'address-no': 'Said no to the new address',
   promote: 'Made an admin',
-  demote: 'Made a member',
+  demote: 'Became an ordinary account',
   'access-on': 'Sign-in switched on',
   'access-off': 'Sign-in switched off',
   reset: 'New password given',

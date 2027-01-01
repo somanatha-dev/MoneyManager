@@ -11,7 +11,7 @@ import { lock } from './lock'
 import { releases } from './release'
 import { reports } from './reporter'
 
-/** Who is signed in, and the accounts an admin looks after. Each action throws what went wrong. */
+/** Who is signed in, and the accounts the super admin looks after. Each action throws what went wrong. */
 export type Accounts = PeopleActions & {
   me: Me
   people: Person[]
@@ -28,7 +28,7 @@ export type Accounts = PeopleActions & {
   /** Sends a link to the address in the account. Codes for a forgotten password only go to a confirmed one. */
   confirmEmail: (current: string) => Promise<unknown>
   devices: DeviceActions
-  /** Another address that waits for an answer, and what admins did with this account. */
+  /** Another address that waits for an answer, and what was done with this account. */
   address: AddressActions
   /** What broke for others. Only the super admin may read it. */
   reports: Reports

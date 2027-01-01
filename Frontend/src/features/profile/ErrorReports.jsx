@@ -18,13 +18,7 @@ import {
 } from '../../domain/reports.js'
 import { CopyButton } from './CopyButton.jsx'
 import { Sure } from './Sure.jsx'
-
-/** The last list at once, and a fresh one as soon as it is here. */
-function useReports() {
-  const { reports } = useApp().accounts
-  useEffect(() => void reports.load(), [reports])
-  return useSyncExternalStore(reports.subscribe, reports.get)
-}
+import { useReports } from './useReports.js'
 
 const tones = { new: ' warn', seen: '', solved: ' good' }
 function Row({ report }) {
@@ -51,7 +45,7 @@ function Row({ report }) {
   )
 }
 
-function Space({ space }) {
+export function Space({ space }) {
   const tight = isTight(space)
   const part = Math.min(100, Math.max(1, Math.round((space.used / space.most) * 100)))
   return (
@@ -68,26 +62,28 @@ function Space({ space }) {
   )
 }
 
-const listed = 3
+/** The rest is one press away. The control centre has more room for them. */
+const listed = { money: 3, control: 8 }
 const calm = 'Nothing has gone wrong so far.'
 
 export function ReportsCard() {
-  const { open } = useApp()
+  const { open, control } = useApp()
   const { list, space, problem } = useReports()
   const fresh = newReports(list)
+  const most = control ? listed.control : listed.money
   return (
     <section className="card profile-reports">
       <CardHead title="Error reports">
         {fresh > 0 && <span className="tag warn">{fresh} new</span>}
         <button type="button" className="text-button" onClick={() => open('reports')}>
-          {list?.length > listed ? 'See all ' + list.length : 'Open'}
+          {list?.length > most ? 'See all ' + list.length : 'Open'}
         </button>
       </CardHead>
-      {list?.slice(0, listed).map((report) => (
+      {list?.slice(0, most).map((report) => (
         <Row key={report.id} report={report} />
       ))}
       {!list?.length && <p className="sub">{list ? calm : problem || 'Looking it up'}</p>}
-      {space && isTight(space) && <Space space={space} />}
+      {!control && space && isTight(space) && <Space space={space} />}
     </section>
   )
 }

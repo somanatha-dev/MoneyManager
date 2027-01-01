@@ -4,7 +4,7 @@ const { z } = require('zod')
 const { Types } = require('mongoose')
 const { clock } = require('../../../Frontend/src/domain/model.js')
 const { quietDays } = require('../../../Frontend/src/domain/moving.js')
-const { tints, mobile } = require('../../../Frontend/src/domain/people.js')
+const { isSuper, mobile, tints } = require('../../../Frontend/src/domain/people.js')
 const { digest, token, check } = require('../middlewares/access')
 const { text } = require('./validation')
 const email = z.string().trim().max(120).email().toLowerCase()
@@ -57,7 +57,7 @@ async function endAccess(s, session, user, but) {
   await s.tokens.deleteMany({ user }, { session })
   await cancelCode(s, user, session)
 }
-/** Changes of administrators wait for each other, so that two of them cannot overlap. */
+/** Changes of the super admin wait for each other, so that two of them cannot overlap. */
 const lockAdmins = (s, session) =>
   s.locks.updateOne({ _id: 'admins' }, { $inc: { rev: 1 } }, { upsert: true, session })
 
@@ -129,31 +129,32 @@ const newAccount = (details) => {
     _id,
   }
 }
+const withMoney =
+  'That account has money in it. The super admin needs one of their own, with another email address.'
+const hasMoney = (s, owner, session) => s.ledgers.exists({ owner, state: 'active' }).session(session ?? null)
 /**
- * Makes the one super admin. Only the command on the server's own computer does this, see src/db/superadmin.js.
- * An account with this address is used, or the one in `keep`, and its entries stay. Whoever was super admin before
- * becomes an admin.
+ * Makes the one super admin. Only the command on the server's own computer does this, see src/db/superadmin.js. An
+ * account with this address is used if there is no money in it. Whoever was super admin before keeps their entries, in an
+ * ordinary account.
  */
-async function makeSuperAdmin(s, { keep, ...details }) {
+async function makeSuperAdmin(s, details) {
   const input = z.strictObject({ email, name, phone, password }).parse(details)
   const chosen = { ...input, password: await hash(input.password), role: 'Super admin' }
   Object.assign(chosen, { on: true, invited: false, temporary: false })
   return s.transaction(async (session) => {
     await lockAdmins(s, session)
-    const same = await s.users.findOne({ email: input.email }).session(session)
-    const u = keep ? await s.users.findById(keep).session(session) : same
-    check(!keep || u, 'No such account.', 404)
-    check(!same || same._id.equals(u._id), 'Another account already uses that email.', 409)
+    const u = await s.users.findOne({ email: input.email }).session(session)
+    // From before version 3 a super admin may still have some. They must be able to get a new password too.
+    check(!u || isSuper(u) || !(await hasMoney(s, u._id, session)), withMoney, 409, 'HAS_MONEY')
     const before = await s.users.findOne({ role: 'Super admin' }).session(session)
     const id = u?._id ?? new Types.ObjectId()
     if (before && !before._id.equals(id)) {
-      before.role = 'Admin'
+      before.role = 'Member'
       before.revision++
       await before.save({ session })
       await s.recoverycodes.deleteMany({ user: before._id }, { session })
     }
     if (u) {
-      if (u.email !== input.email) u.verified = false
       u.set({
         ...chosen,
         removed: undefined,
@@ -168,6 +169,21 @@ async function makeSuperAdmin(s, { keep, ...details }) {
     return { id: String(id), isNew: !u }
   })
 }
+/**
+ * Version 2 had admins as well. They become ordinary accounts, with everything that is in them. While a new version
+ * starts, the old one is still there and could make another, so the clean-up of the server looks for them every time.
+ */
+async function endAdmins(s) {
+  const found = await s.users.find({ role: 'Admin' }, { _id: 1 }).lean()
+  if (!found.length) return
+  const boss = await s.users.findOne({ role: 'Super admin' }, { _id: 1 }).lean()
+  for (const { _id } of found)
+    await s.transaction(async (session) => {
+      const change = { $set: { role: 'Member' }, $inc: { revision: 1 } }
+      const { modifiedCount } = await s.users.updateOne({ _id, role: 'Admin' }, change, { session })
+      if (modifiedCount) await audit(s, session, boss?._id ?? _id, _id, 'demote')
+    })
+}
 module.exports = {
   active,
   audit,
@@ -175,7 +191,9 @@ module.exports = {
   consume,
   email,
   endAccess,
+  endAdmins,
   hash,
+  hasMoney,
   issue,
   lockAdmins,
   makeSuperAdmin,
@@ -188,4 +206,5 @@ module.exports = {
   phone,
   profile,
   verify,
+  withMoney,
 }

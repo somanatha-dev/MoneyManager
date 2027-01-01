@@ -1,4 +1,4 @@
-import { palette } from '@/theme/palette'
+import { palette, slate } from '@/theme/palette'
 
 type Tree = { [name: string]: unknown }
 // Lists may differ in length, such as the steps of a gradient.
@@ -9,8 +9,11 @@ const shape = (value: unknown): unknown =>
       ? Object.fromEntries(Object.entries(value as Tree).map(([name, inner]) => [name, shape(inner)]))
       : typeof value
 const schemes = ['light', 'dark'] as const
-const surfaces = schemes.flatMap((scheme) =>
-  (['page', 'standout'] as const).map((on) => ({ name: `${scheme} ${on}`, c: palette[scheme][on] }))
+const sides = { money: palette, control: slate }
+const surfaces = (['money', 'control'] as const).flatMap((side) =>
+  schemes.flatMap((scheme) =>
+    (['page', 'standout'] as const).map((on) => ({ name: `${side} ${scheme} ${on}`, c: sides[side][scheme][on] }))
+  )
 )
 
 function luminance(hex: string) {
@@ -29,6 +32,16 @@ test('both themes name the same colours', () => {
   expect(shape(palette.light.page)).toEqual(shape(palette.dark.page))
   expect(shape(palette.light.standout)).toEqual(shape(palette.dark.standout))
   expect(shape(palette.light.hero)).toEqual(shape(palette.dark.hero))
+})
+
+test('the control centre is grey, and cannot be mixed up with money', () => {
+  for (const scheme of schemes) {
+    const [own, usual] = [slate[scheme], palette[scheme]]
+    for (const name of ['canvas', 'accent', 'accentText', 'accentSoft'] as const)
+      expect(own.page[name]).not.toBe(usual.page[name])
+    expect(own.hero.solid).not.toBe(usual.hero.solid)
+    for (const text of [own.hero.ink, own.hero.muted]) expect(contrast(text, own.hero.solid)).toBeGreaterThan(4.5)
+  }
 })
 
 test.each(surfaces)('text is easy to read on $name', ({ c }) => {

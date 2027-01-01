@@ -3,10 +3,12 @@ import { AppState as Phone, useColorScheme } from 'react-native'
 import { withPassword, type AccountState, type SharedPrefs } from '@/domain/account.js'
 import { startCommand } from '@/domain/commands.js'
 import { dueReview, formatAmount, fresh } from '@/domain/model.js'
+import { isControl } from '@/domain/people.js'
 import { migrateLedger } from '@/domain/storage.js'
 import { clearBackups } from '@/lib/backup'
 import { onConnected } from '@/lib/connection'
-import { goTo } from '@/lib/navigate'
+import { goTo, goToControl } from '@/lib/navigate'
+import { paletteFor } from '@/theme/palette'
 import { turnTheme } from '@/theme/turn'
 import type { LedgerData, Preferences } from '@/types'
 import { account } from './account'
@@ -57,6 +59,8 @@ export function useSavedLedger(
   const [blank] = useState(() => migrateLedger(fresh(today)))
   const { me, offline, waiting, problem: refused } = online
   const started = !!online.db
+  // While the ledger is on its way for the first time, nobody knows yet whether there is one.
+  const control = !!me && online.loaded && isControl(me, online.db)
   const db = online.db ?? blank
   const prefs: Preferences = { ...homeDefaults, ...online.prefs, ...device, hidden: !!device.hidden }
   /** Opens a sheet that asks for the password, and waits for the answer. */
@@ -90,7 +94,11 @@ export function useSavedLedger(
 
   function open(kind: SheetKind, options: object = {}) {
     setError('')
-    if (!started && !needsNothing.includes(kind)) kind = 'begin'
+    if (!started && !needsNothing.includes(kind)) {
+      // There is nothing to start in the control centre.
+      if (control) return
+      kind = 'begin'
+    }
     const sheet = { kind, ...options } as AnySheet
     const reveals =
       needsAmounts.includes(kind) ||
@@ -151,7 +159,7 @@ export function useSavedLedger(
 
   // Asks what is new when the app opens or comes back, and now and then while it is open.
   const signedIn = !!me
-  const look = useEffectEvent(() => void account.look(started && sheetOpen))
+  const look = useEffectEvent(() => void account.look((started || control) && sheetOpen))
   // What waits is sent at once, also while a sheet is open.
   const connected = useEffectEvent(() => {
     if (!offline) return
@@ -175,7 +183,7 @@ export function useSavedLedger(
     if (!signedIn) clearBackups()
   }, [signedIn])
 
-  const needsStart = signedIn && online.loaded && !started
+  const needsStart = signedIn && online.loaded && !started && !control
   const askToStart = useEffectEvent(() => open('begin'))
   useEffect(() => {
     if (!needsStart) return
@@ -212,7 +220,7 @@ export function useSavedLedger(
 
   const connection = waiting.length
     ? `Not connected. ${count(waiting.length)} will be sent as soon as possible.`
-    : 'Not connected. These are your figures from the last time.'
+    : `Not connected. ${control ? 'This is how it was' : 'These are your figures from'} the last time.`
   return {
     ...view,
     assist: null,
@@ -223,6 +231,7 @@ export function useSavedLedger(
     warning: error || (prefs.hidden ? refused.replace(/₹[\d,.]+/g, '••••') : refused) || kept.error,
     notice: signedIn && offline ? connection : '',
     accounts,
+    control,
     started,
     unsent: waiting.length,
     fmt: (paise, credit) => formatAmount(paise, prefs.hidden, credit),
@@ -239,12 +248,15 @@ export function useSavedLedger(
     save,
     restore,
     changePrefs,
-    setTheme: (theme, from) =>
-      turnTheme({ now: scheme, to: theme || phone, from, change: () => changePrefs({ theme }) }),
+    setTheme(theme, from) {
+      const to = theme || phone
+      turnTheme({ now: scheme, to, page: paletteFor(to, control).page, from, change: () => changePrefs({ theme }) })
+    },
     navigate(to, source = null) {
       if (to === 'Reports') setReportFrom(source ? { section: source } : null)
       popAll()
-      goTo(to)
+      if (control) goToControl(to)
+      else goTo(to)
     },
     showEntries(filters) {
       applyFilters(filters)
@@ -265,7 +277,8 @@ export function useSavedLedger(
       clear()
       setToast(null)
       startOver()
-      goTo('Home')
+      // Whoever signs in next begins on the first page. The control centre goes away as a whole.
+      if (!control) goTo('Home')
       account.signOut()
     },
     setToast,

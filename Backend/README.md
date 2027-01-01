@@ -18,7 +18,7 @@ You need Node 22.17 or newer and [Docker Desktop](https://www.docker.com/product
 npm.cmd run superadmin name@example.com 9876543210 "Your name"
 ```
 
-It asks for a password, which does not show while you type. If there are admin accounts already, it asks whether one of them is yours: that one can become the super admin and keep all its entries. Then sign in. Everyone else gets their account from **Profile → People**. The same command gives you a new password if you are ever locked out. It works on the database of this computer. For the real server, see [Commands for the real server](../DEPLOY.md#commands-for-the-real-server).
+It asks for a password, which does not show while you type. Then sign in. This account only runs MoneyManager: it opens the control centre, and there is no money in it, see [The border](#the-border). For your own money, create an account for yourself under **People** there, like for everybody else, with another email address. The same command gives you a new password if you are ever locked out. It works on the database of this computer. For the real server, see [Commands for the real server](../DEPLOY.md#commands-for-the-real-server).
 
 | Command                     | What it does                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -58,7 +58,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
-| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what admins do with other accounts, `moving.js` a new email address that waits for its owner, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what the super admin does with other accounts, `moving.js` a new email address that waits for its owner, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `running.js` what the server can do right now, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/export` | A report of somebody's money as Excel or PDF: the figures, the words, both files, their fonts, and the weekly limit |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
@@ -93,10 +93,10 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `dismissals`    | One observation somebody does not want to see again                                           | Person and key, unique                                                                                      |
 | `aibudget`      | One document that counts what AI used. Numbers only                                           |                                                                                                             |
 | `emailbudget` | One document with the moments when emails were sent in the last 24 hours, never to whom. Two small ones with the last notice to the super admin | |
-| `audit`         | What an admin did with whose account                                                          | Person and moment. Deleted by itself after a year                                                           |
+| `audit`         | What the super admin did with whose account                                                   | Person and moment. Deleted by itself after a year                                                           |
 | `reports` | One mistake in one person's app or in the server, however often it happened. Known words, names of files and what the person wrote, never an amount | Person and mistake, unique. Deleted by itself 90 days after the last time |
 | `exports` | For which times one person had a report made in the last days, to count two a week. Never the file | Person |
-| `locks`         | One document that keeps two changes of admins apart                                           |                                                                                                             |
+| `locks`         | One document that keeps two changes of accounts apart                                         |                                                                                                             |
 
 - **Types.** Money is whole paise as a 64-bit integer, so sums never drift. Dates and moments are real dates. Links between collections are ObjectIds. MongoDB checks every document against the schema too, so nothing malformed gets in by another way.
 - **Every index on a person's records starts with their ledger.** A question therefore only ever touches the records of one person, however many people there are. `npm test` checks that the main reads use an index and look at no more documents than they return.
@@ -134,29 +134,40 @@ Both apps apply the answers with `follow` from `Frontend/src/domain/sync.js` and
 - **Phone app:** a key in the phone's encrypted storage. It ends after 30 days without use, or after 180 days.
 - Turning off access, deleting an account and every new password end every session of that person at once.
 - Signing in is the only way in. There is no sign-up, and no link that opens an account.
-- Everything an admin does with other people, changing your own mobile number and restoring a backup need a password that was typed in the last 15 minutes.
+- Everything the super admin does with other people, changing your own mobile number and restoring a backup need a password that was typed in the last 15 minutes.
 - An address may fail to sign in 25 times in 15 minutes, and one account 50 times in an hour. Once someone is signed in, only their own requests count for them: 300 in a minute, and 25 changes of a password in 15 minutes.
 
 ### Who may do what
 
-|                                                                                                         | Super admin (one person) | Admin                | Member |
-| ------------------------------------------------------------------------------------------------------- | ------------------------ | -------------------- | ------ |
-| Looks after                                                                                             | Admins and members       | Members              | Nobody |
-| Creates accounts                                                                                        | Admins and members       | Members              | –      |
-| Switches sign-in on and off, signs out everywhere, changes name and mobile number                       | Yes                      | Yes                  | –      |
-| Gives a password, while nobody has used the account yet                                                 | Yes                      | Yes                  | –      |
-| Makes a member an admin, or an admin a member                                                           | Yes                      | –                    | –      |
-| Enters a new email for someone, who then says yes or no                                                 | Yes                      | –                    | –      |
-| Deletes, restores and erases accounts                                                                   | Yes                      | –                    | –      |
-| Deletes their own account | After handing that role over | Yes | Yes |
-| Sees everything that admins did                                                                         | Yes                      | One member at a time | –      |
-| Reads error reports | Yes | – | – |
-| Sees other people's money                                                                               | Never                    | Never                | Never  |
+There are two kinds of accounts, and nobody has both in one.
 
-- The rules are in `Frontend/src/domain/people.js`. The server checks every request with them, and both apps use the same file to show only what is allowed. `src/services/people.test.js` tries every action with every role.
-- Admins do not see other admins, or the super admin.
-- Nobody can change, demote or delete the super admin in the apps. Only the command above can make one, and the database itself refuses a second one.
-- **A password from an admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored. It can only be given while nobody has used the account (`invited`), see [Only the owner](#only-the-owner).
+|  | The super admin | Everybody else |
+| --- | --- | --- |
+| How many | One, made with the command above | As many as the super admin creates |
+| What opens | The control centre: People, Health and You | The app with their money |
+| Money | None, and never any | Their own, and nobody else's |
+| Creates, deletes, restores and erases accounts | Yes | – |
+| Switches sign-in on and off, signs out everywhere, changes name and mobile number of others | Yes | – |
+| Gives a password, while nobody has used the account yet | Yes | – |
+| Enters a new email for someone, who then says yes or no | Yes | – |
+| Sees error reports, and what the server can do | Yes | – |
+| Deletes their own account | After handing the role over | Yes |
+
+- The rules are in `Frontend/src/domain/people.js`. The server checks every request with them, and both apps use the same file to show only what is allowed.
+- Nobody can change or delete the super admin in the apps. Only the command above can make one, and the database itself refuses a second one. Whoever was super admin before gets an ordinary account, with everything that is in it.
+- **There are no admins any more.** Version 2 had them. They have ordinary accounts now and keep their entries (`endAdmins` in `src/services/identity.js`). An older app that still wants to make one hears `409` with `NO_ADMINS`.
+
+### The border
+
+Every request of the API is for one side, or for everybody: signing in, one's own details and sending an error report. `src/middlewares/access.js` has both rules.
+
+- **`control`** stands before everything under `/admin`. Whoever is not the super admin gets `403` with `ADMIN_ONLY`.
+- **`money`** stands in `src/controllers/ledger.js`, and everything that comes after it is about money, also exports and the assistant. The super admin gets `403` with `CONTROL`, so there can never be a ledger in that account.
+- `GET /bootstrap` answers both, because every app starts with it. For the super admin its `ledger` is `null`, and the apps open the control centre.
+- **A super admin from before version 3** has a ledger in the same account. Everything goes on for them as before, and **Profile** says how to separate the two: the command with another email address. The command never makes a super admin of an account with money in it.
+- `src/services/border.test.js` tries every request of the list from both sides. One that is added later is tried as well.
+
+- **A password from the super admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored. It can only be given while nobody has used the account (`invited`), see [Only the owner](#only-the-owner).
 - **A deleted account is closed at once** and can be restored for 30 days. Then the clean-up of the server erases it with everything in it. The super admin can also erase it earlier.
 - **Everybody can delete their own account** under **Profile → Delete my account** (`DELETE /me`, `src/services/leaving.js`). It takes the password, and for those who need a code to sign in also a code. Every device is signed out, an email says until when it can come back, and the history has it. From there on it is the same as above.
 - **What erasing removes** is in `eraseAccount` in `src/db/cleaner.js`. A test goes through all collections, so whoever adds one with something personal in it is told by its name. Only the list of who changed whose access stays for its year, with an id instead of a name.
@@ -167,12 +178,12 @@ Whoever knows somebody's password, or reads the inbox that codes go to, can see 
 
 - **Password:** after the first sign-in only its owner can choose one, with the old one or with a code. `PUT /admin/people/:id/password` then answers `409` with `IN_USE`.
 - **Email:** a new address from the super admin waits (`moving` in `users`, `src/services/moving.js`). Every device that is signed in asks the owner, who says yes or no (`PUT /me/address`). The old inbox gets an email, if it was confirmed. A new password with a code from the old inbox stops it.
-- **Without an answer** it counts after three days in which nobody used the account. Every use starts the three days again, with every version of the app. So does switching sign-in on again, signing somebody out and restoring an account, so nobody can be kept out until the time is over. This is for people who have lost their phone, their inbox and their password.
+- **Without an answer** it counts after seven days in which nobody used the account. Every use starts the seven days again, with every version of the app. So does switching sign-in on again, signing somebody out and restoring an account, so nobody can be kept out until the time is over. This is for people who have lost their phone, their inbox and their password.
 - **The same address** can be entered as well, for somebody who never confirmed theirs. Afterwards codes go there.
 - **On a server that sends text messages,** only the owner changes the mobile number, because codes go to it.
-- **Everybody can look it up:** **Your privacy → What was done with your account** (`GET /me/history`) lists what admins did, for a year.
+- **Everybody can look it up:** **Your privacy → What was done with your account** (`GET /me/history`) lists what somebody else did with it, for a year.
 - `src/services/moving.test.js` tries every request about a person, alone, in pairs and in long rows, and then tries to get in. A new request has to be added there, or the test fails.
-- **What this cannot prevent:** the super admin could wait until somebody has not used the app for three days, and nobody read the email. Whoever makes an account could also use it first and pass on a password of their own: the app then does not ask for a new one at the first sign-in, and that is the sign. And whoever has the database and the settings of the server needs no password at all.
+- **What this cannot prevent:** the super admin could wait until somebody has not used the app for seven days, and nobody read the email. Whoever makes an account could also use it first and pass on a password of their own: the app then does not ask for a new one at the first sign-in, and that is the sign. And whoever has the database and the settings of the server needs no password at all.
 
 ### Codes at sign-in
 
@@ -184,7 +195,7 @@ With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY
 - **A device that has entered a code is known.** A browser for 30 days, if somebody left "Remember this browser" ticked. A phone until it signs out. The key from **Your devices** proves which one it is, see `trustedUntil` in `devices`.
 - **That ends** with a new password on another device, a new address, "sign out everywhere", when the access is switched off, and when somebody signs that device out or forgets it under **Your devices**.
 - **A code** works for ten minutes and five guesses. There is one a minute and ten a day. A right one also confirms the address.
-- **When no email can be sent,** the page says so and still takes a code from paper. The super admin makes ten under **Profile → Recovery codes**, and `npm.cmd run superadmin` prints new ones.
+- **When no email can be sent,** the page says so and still takes a code from paper. The super admin makes ten under **You → Recovery codes**, and `npm.cmd run superadmin` prints new ones.
 - **Confirming a password** before something important is `POST /auth/confirm`. It is no new sign-in and needs no code.
 - **Version 1 of the phone app** has no place for a code. Whoever needs one gets `UPDATE_APP` when signing in with it. Phones that are signed in carry on.
 - **A mistake in the setting** means "off", never that nobody gets in. The log of the server says so at the start.
@@ -206,7 +217,7 @@ With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY
 
 ### Error reports
 
-When an app or the server makes a mistake, the super admin finds it under **Profile → Error reports**. [DEPLOY.md](../DEPLOY.md#error-reports) says how to read one.
+When an app or the server makes a mistake, the super admin finds it in the control centre, under **Health**. [DEPLOY.md](../DEPLOY.md#error-reports) says how to read one.
 
 - **Nothing private can get in.** An error can repeat what somebody typed, such as "Choose the first due date for Rent". So its words are not cleaned, they are compared with a list of what JavaScript, React and Expo say about a mistake. Only what is on the list is sent. The list is in `Frontend/src/domain/report.js`. The app uses it before it sends a report, and the server uses it once more.
 - **What somebody writes about a crash** is kept, without numbers, addresses and links.
@@ -219,7 +230,7 @@ When an app or the server makes a mistake, the super admin finds it under **Prof
 
 "Forgot your password?" sends a code with six digits to the email address in the account. It works for 10 minutes and allows five guesses. A person gets at most one code a minute and five a day. The answer is the same whether or not the account exists.
 
-- **Only confirmed addresses get a code.** An admin may have mistyped the address, and then a stranger would get into the account. Everyone confirms their own under **Profile → Confirm your email**: it sends a link that works for 20 minutes. Whoever forgets the password before that asks the super admin, see [Only the owner](#only-the-owner).
+- **Only confirmed addresses get a code.** The super admin may have mistyped the address, and then a stranger would get into the account. Everyone confirms their own under **Profile → Confirm your email**: it sends a link that works for 20 minutes. Whoever forgets the password before that asks the super admin, see [Only the owner](#only-the-owner).
 - Confirming the address that is there already signs nobody out. A new address does, everywhere.
 - Without a way to send emails, the code goes to the mobile number as a text message:
 
@@ -252,8 +263,9 @@ When an app or the server makes a mistake, the super admin finds it under **Prof
 | File                                            | What it makes sure of                                                                                                                                                                                     |
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `routes/contract.test.js`                       | `openapi.json` is what the server really does, and everything the apps send is accepted. **Every answer in every other test is checked against it too**                                                   |
-| `services/moving.test.js` | Nobody but the owner gets into an account that is in use, whatever an admin tries and in whatever order |
-| `services/security.test.js`                     | Every request is tried by nobody, by another website, by a member, with an ended session, with a password from an admin and with the ids of somebody else. A request that is added later is tried as well |
+| `services/moving.test.js` | Nobody but the owner gets into an account that is in use, whatever the super admin tries and in whatever order |
+| `services/border.test.js` | The account that runs MoneyManager gets nothing about money, and nobody with money gets anything about others. Every request is tried from both sides |
+| `services/security.test.js`                     | Every request is tried by nobody, by another website, by somebody without rights, with an ended session, with a password that somebody else chose and with the ids of somebody else. A request that is added later is tried as well |
 | `services/negative.test.js`                     | Odd values in every field, header and address, damaged backups, and questions about impossible dates. Nothing may be called a mistake of the server                                                       |
 | `services/usage.test.js`                        | Hundreds of changes in any order on two devices, repeated and taken back, and several at the same moment. `$env:SEED=5` and `$env:STEPS=500` try another order                                            |
 | `db/address.test.js`                            | The server, its commands and the tests refuse every database that is not on this computer                                                                                                                 |

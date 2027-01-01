@@ -1,8 +1,8 @@
 // Deleting one's own account. It is the same as when the super admin does it: closed at once, kept for 30 days so that it
 // can be brought back, and then erased by db/cleaner.js.
-const { isAdmin, isSuper } = require('../../../Frontend/src/domain/people.js')
+const { isSuper } = require('../../../Frontend/src/domain/people.js')
 const { check, conflict } = require('../middlewares/access')
-const { active, audit, endAccess, lockAdmins, verify } = require('./identity')
+const { active, audit, endAccess, verify } = require('./identity')
 const { erasedOn } = require('./people')
 const { guess } = require('./recovery')
 const { sendTo } = require('./signin')
@@ -29,7 +29,6 @@ async function leave(s, config, req, { password, code }) {
   const use = needsCode && (await guess(s, 'signincodes', me._id, code))
   const removed = new Date()
   await s.transaction(async (session) => {
-    if (isAdmin(me)) await lockAdmins(s, session)
     if (use) await use(session)
     // Their role may have changed a moment ago, and the one super admin may never go.
     const done = await s.users.updateOne(

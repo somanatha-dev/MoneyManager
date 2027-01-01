@@ -52,18 +52,20 @@ function good() {
 test('the assistant on a real server', async (t) => {
   good()
   const password = 'Test-' + randomUUID()
-  const { config, store, groq, close } = await startTest({
+  const { config, store, boss, groq, close } = await startTest({
     ...{ answers, questionsPerMinute: 1000 },
     who: { email: 'asha@example.test', name: 'asha Test', password },
   })
   t.after(close)
   const people = {}
   const key = () => randomUUID()
+  const control = createClient(config)
+  await control('auth/sessions', { email: boss.email, password: boss.password }, { status: 201 })
 
   async function join(name, ledger) {
     const person = createClient(config)
     const email = name + '@example.test'
-    if (people.asha) await joinAs(people.asha, person, { name, email, password })
+    if (people.asha) await joinAs(control, person, { name, email, password })
     else await person('auth/sessions', { email, password }, { status: 201 })
     const { data } = await person('imports/validate', { ledger })
     await person('imports/' + data.importId + '/commit', { confirmed: true }, { status: 201 })
@@ -943,21 +945,21 @@ test('the assistant on a real server', async (t) => {
 })
 
 test('only the super admin is told what the server still needs', async (t) => {
-  const { config, owner, close } = await startTest({ answers: {}, env: { GROQ_API_KEY: '' } })
+  const { config, owner, boss, store, close } = await startTest({ answers: {}, env: { GROQ_API_KEY: '' } })
   t.after(close)
-  const boss = createClient(config)
-  await boss('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
-  for (const { data } of [
-    await boss('assistant'),
-    await boss('assistant/settings', { suggest: true }, { method: 'PATCH' }),
-  ]) {
-    assert.deepEqual([data.cloud.ready, data.cloud.reason], [false, 'no-key'])
+  const [control, person] = [createClient(config), createClient(config)]
+  await control('auth/sessions', { email: boss.email, password: boss.password }, { status: 201 })
+  await person('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
+  const { ai } = (await control('admin/server')).data
+  assert.deepEqual([ai.ready, ai.reason], [false, 'no-key'])
+  assert.match(ai.hint, /GROQ_API_KEY/)
+  const settings = () => person('assistant/settings', { suggest: true }, { method: 'PATCH' })
+  for (const { data } of [await person('assistant'), await settings()])
+    assert.deepEqual(data.cloud, { ready: false, reason: 'no-key' })
+  // One from before version 3, with money in the same account.
+  await person('ledger', {}, { status: 201 })
+  await store.users.deleteOne({ email: boss.email })
+  await store.users.updateOne({ email: owner.email }, { $set: { role: 'Super admin' } })
+  for (const { data } of [await person('assistant'), await settings()])
     assert.match(data.cloud.hint, /GROQ_API_KEY/)
-  }
-  for (const role of ['Admin', 'Member']) {
-    const guest = { name: role, email: role.toLowerCase() + '@example.test', phone: '9000000002', role }
-    const other = createClient(config)
-    await joinAs(boss, other, { ...guest, password: owner.password + '-2' })
-    assert.deepEqual((await other('assistant')).data.cloud, { ready: false, reason: 'no-key' })
-  }
 })

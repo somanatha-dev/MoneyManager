@@ -1,0 +1,91 @@
+/* The control centre. Its colours are in themes/control.css. */
+.control-head {
+  margin-inline: calc(-1 * var(--gutter));
+  padding: calc(18px + env(safe-area-inset-top)) calc(var(--gutter) + 12px) 26px;
+  border-radius: 0 0 36px 36px;
+}
+.control-head .title {
+  margin-top: 16px;
+  font-size: 34px;
+}
+.control-head .sub {
+  margin-top: 4px;
+  color: var(--hero-muted);
+  font-size: 16px;
+}
+.control-name {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 6px 14px 6px 10px;
+  border-radius: 17px;
+  background: var(--hero-chip);
+  font-size: 14.5px;
+  font-weight: 600;
+}
+.control-notice {
+  order: -1;
+  margin-top: 12px;
+}
+.control .profile-contact {
+  margin-top: 0;
+}
+.control-now .row-text small {
+  overflow-wrap: anywhere;
+}
+.control-now .space {
+  margin-top: 10px;
+}
+.apart {
+  display: grid;
+  gap: 10px;
+}
+.apart code {
+  padding: 12px 14px;
+  border-radius: 16px;
+  background: var(--raised);
+  font:
+    13px/1.6 ui-monospace,
+    Consolas,
+    monospace;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+
+@media (min-width: 700px) {
+  .main.control {
+    align-items: start;
+  }
+  .control-you {
+    display: grid;
+    gap: 14px;
+  }
+}
+@media (min-width: 960px) {
+  .main.control {
+    grid-template-columns: minmax(0, 420px) minmax(0, 1fr);
+  }
+  .control-head {
+    margin: 0;
+    padding: 24px 28px 26px;
+    border-radius: 36px;
+  }
+  .control-notice {
+    margin: 0;
+  }
+  .control-mark {
+    display: grid;
+    place-items: center;
+    width: 56px;
+    height: 56px;
+    margin-bottom: 14px;
+    border-radius: 20px;
+    background: var(--hero);
+    color: var(--hero-ink);
+  }
+}
+@media (min-width: 1200px) {
+  .apart {
+    grid-column: 1 / -1;
+  }
+}

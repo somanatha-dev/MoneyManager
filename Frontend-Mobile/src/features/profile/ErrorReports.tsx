@@ -1,5 +1,5 @@
 // What broke in somebody's app. Only the super admin sees any of this.
-import { useEffect, useEffectEvent, useState, useSyncExternalStore } from 'react'
+import { useEffect, useEffectEvent, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { Button, Buttons, TextButton } from '@/components/buttons'
 import { Between, Card, CardHead, Empty, RowItem, Tag, Tile } from '@/components/cards'
@@ -24,13 +24,7 @@ import { useApp } from '@/state/app'
 import { useColors } from '@/theme/ThemeProvider'
 import { CopyButton } from './CopyButton'
 import { Sure } from './Sure'
-
-/** The last list at once, and a fresh one as soon as it is here. */
-function useReports() {
-  const { reports } = useApp().accounts
-  useEffect(() => void reports.load(), [reports])
-  return useSyncExternalStore(reports.subscribe, reports.get)
-}
+import { useReports } from './useReports'
 
 const looks = { new: ['warn', 'New, '], seen: ['plain', ''], solved: ['good', 'Solved, '] } as const
 function ReportRow({ report, first }: { report: Report; first?: boolean }) {
@@ -49,7 +43,7 @@ function ReportRow({ report, first }: { report: Report; first?: boolean }) {
   )
 }
 
-function SpaceBar({ space }: { space: Space }) {
+export function SpaceBar({ space }: { space: Space }) {
   const c = useColors()
   const tight = isTight(space)
   const part = Math.min(100, Math.max(1, Math.round((space.used / space.most) * 100)))
@@ -71,22 +65,24 @@ function SpaceBar({ space }: { space: Space }) {
   )
 }
 
-const listed = 3
+/** The rest is one press away. The control centre has more room for them. */
+const listed = { money: 3, control: 8 }
 const calm = 'Nothing has gone wrong so far.'
 
 export function ReportsCard() {
-  const { open } = useApp()
+  const { open, control } = useApp()
   const { list, space, problem } = useReports()
   const fresh = newReports(list)
+  const most = control ? listed.control : listed.money
   return (
     <Card>
       <CardHead title="Error reports">
         {fresh > 0 && <Tag tone="warn">{fresh + ' new'}</Tag>}
         <TextButton onPress={() => open('reports')}>
-          {list && list.length > listed ? 'See all ' + list.length : 'Open'}
+          {list && list.length > most ? 'See all ' + list.length : 'Open'}
         </TextButton>
       </CardHead>
-      {list?.slice(0, listed).map((report, i) => (
+      {list?.slice(0, most).map((report, i) => (
         <ReportRow key={report.id} report={report} first={!i} />
       ))}
       {!list?.length && (
@@ -94,7 +90,7 @@ export function ReportsCard() {
           {list ? calm : problem || 'Looking it up'}
         </Text>
       )}
-      {space && isTight(space) && <SpaceBar space={space} />}
+      {!control && space && isTight(space) && <SpaceBar space={space} />}
     </Card>
   )
 }

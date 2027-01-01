@@ -1,4 +1,5 @@
 import type { Account } from './account.js'
+import type { Server } from './control.js'
 import type { ReportKind } from './report.js'
 
 /** One mistake in one app, however often it happened. */
@@ -21,7 +22,13 @@ export type Report = {
 export type WholeReport = Report & { place: string[]; note: string }
 /** Bytes of the free database. */
 export type Space = { used: number; most: number }
-type ReportsState = { list: Report[] | null; space: Space | null; problem: string }
+export type ReportsState = {
+  list: Report[] | null
+  space: Space | null
+  /** Nothing with a server that cannot say it. */
+  server: Server | null
+  problem: string
+}
 export type Reports = {
   get: () => ReportsState
   subscribe: (listener: () => void) => () => void

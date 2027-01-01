@@ -10,6 +10,8 @@ const paths: Record<View, Href> = {
   Bills: '/plan/bills',
   Profile: '/profile',
   People: '/people',
+  Health: '/control/health',
+  You: '/control/you',
 }
 
 let last = { step: '', at: 0 }
@@ -21,6 +23,14 @@ function once(step: string, go: () => void) {
   if (step === last.step && Math.abs(now - last.at) < 600) return
   last = { step, at: now }
   go()
+}
+
+/** Between the three tabs of the control centre. */
+export function goToControl(view: View) {
+  once(view, () => {
+    showPage(view)
+    router.navigate(view === 'Health' || view === 'You' ? paths[view] : '/control')
+  })
 }
 
 /** Profile and People open over the tabs, and Bills over Plan. Everything else is a tab. */

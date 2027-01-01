@@ -7,7 +7,7 @@ import { byOwner, historyIcons, historyWords } from '../../domain/people.js'
 import { historyNote } from '../../domain/privacy.js'
 import { label, twelve } from '../../domain/model.js'
 
-/** What admins did: with one person, with everyone, or with one's own account. */
+/** What the super admin did: with one person, with everyone, or with one's own account. */
 export function History({ modal }) {
   const { accounts } = useApp()
   const person = accounts.people.find((item) => item.id === modal.id)

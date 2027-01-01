@@ -63,7 +63,7 @@ export type SheetOptions = {
   export: object
   filters: object
   entry: { id?: string; copy?: boolean; type?: string; date?: string; cat?: string; loan?: string }
-  /** What admins did with one person, with everyone, or with one's own account. */
+  /** What the super admin did with one person, with everyone, or with one's own account. */
   history: { id?: string; mine?: boolean }
   invite: object
   leave: object

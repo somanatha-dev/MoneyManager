@@ -1,0 +1,96 @@
+/* The control centre is slate grey in both themes. Nobody shall mix it up with their own money, which is blue or orange.
+   Whatever is not here is the same as in light.css and dark.css. */
+:root[data-side='control'][data-theme='light'] {
+  /* Ground and text */
+  --canvas: #e7eaef;
+  --raised: #f1f3f6;
+  --raised-2: #e1e5eb;
+  --line: #dde1e7;
+  --ink: #171d26;
+  --muted: #555f6e;
+  --edge: inset 0 0 0 1px #1c25330d;
+  --lift: 0 24px 44px -30px #1c253380;
+  --shade: 0 18px 36px -24px #1c253373;
+
+  /* Actions and states */
+  --accent: #46566e;
+  --accent-text: #3d4c62;
+  --accent-soft: #e6eaf0;
+  --action: #2b3442;
+  --select: #2b3442;
+  --bill: #3d4c62;
+  --bill-soft: #e6eaf0;
+  --key: #f1f3f6;
+
+  /* Hero */
+  --hero:
+    radial-gradient(78% 90% at 92% 80%, #8fa3bf3d 0%, #8fa3bf00 100%),
+    linear-gradient(172deg, #1b222c 0%, #2b3442 55%, #42516a 100%);
+  --hero-solid: #2b3442;
+  --hero-muted: #ccd4df;
+
+  /* Joined button strip and dock */
+  --notch: #e7eaef;
+  --nbtn: #2b3442;
+  --nbtn-m: #ccd4df;
+  --non: #dfe5ee;
+  --non-i: #171d26;
+  --dock-line: #d3d9e1;
+  --dock-shadow: 0 16px 34px -14px #1c253359;
+}
+:root[data-side='control'][data-theme='dark'] {
+  /* Ground and text */
+  --canvas: #10141a;
+  --sheet: #1a2029;
+  --card: #1c222c;
+  --raised: #272f3b;
+  --raised-2: #36404e;
+  --line: #2b3340;
+  --ink: #f1f4f8;
+  --muted: #a5b0be;
+
+  /* Actions and states */
+  --accent: #b9c6d8;
+  --on-accent: #10141a;
+  --accent-text: #c3cfdf;
+  --accent-soft: #2b3646;
+  --action: #dfe5ee;
+  --on-action: #171d26;
+  --select: #f1f4f8;
+  --on-select: #171d26;
+  --bill: #c3cfdf;
+  --bill-soft: #2b3646;
+  --navon: #2b3646;
+  --key: #1f2630;
+
+  /* Hero */
+  --hero:
+    radial-gradient(78% 90% at 92% 80%, #8fa3bf33 0%, #8fa3bf00 100%), linear-gradient(172deg, #1f2733 0%, #2b3442 100%);
+  --hero-solid: #2b3442;
+  --hero-ink: #f1f4f8;
+  --hero-muted: #c3ccd9;
+
+  /* Joined button strip and dock */
+  --notch: #10141a;
+  --nbtn-i: #171d26;
+  --nbtn-m: #555f6e;
+  --non: #b9c6d8;
+  --non-i: #10141a;
+  --dock: #232b36;
+}
+/* Cards on paper are white in the dark as well, see dark.css. */
+:root[data-side='control'][data-theme='dark'] [data-ground] {
+  --raised: #f1f3f6;
+  --raised-2: #e1e5eb;
+  --line: #dde1e7;
+  --ink: #171d26;
+  --muted: #555f6e;
+  --accent: #46566e;
+  --accent-text: #3d4c62;
+  --accent-soft: #e6eaf0;
+  --action: #2b3442;
+  --on-action: #ffffff;
+  --select: #2b3442;
+  --bill: #3d4c62;
+  --bill-soft: #e6eaf0;
+}

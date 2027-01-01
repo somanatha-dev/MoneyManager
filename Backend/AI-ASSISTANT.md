@@ -15,7 +15,7 @@ How the assistant works, what it may do, what leaves the server, and how to swit
 
 ## Switching AI on
 
-**A key alone does not switch it on.** Without all of these steps nothing is sent to Groq, and the assistant only answers everyday questions. Until then the chat shows "Without AI", and the super admin sees there which step is missing.
+**A key alone does not switch it on.** Without all of these steps nothing is sent to Groq, and the assistant only answers everyday questions. Until then the chat shows "Without AI", and the super admin sees in the control centre, under **Health**, which step is missing.
 
 1. In Groq, delete any key that was ever visible to somebody else and make a new one.
 2. In Groq, check that the organisation is on the **Free** plan and that no payment card is saved.
@@ -133,7 +133,7 @@ Where the two apps differ, the website's file comes first and the phone's second
 | --- | --- | --- | --- | --- | --- | --- |
 | **Ask** in the top bar, `assistant/ChatPage`, `AskPage` | Ask about your money in your own words | Answer with figures, chart, entries, follow-ups. Keeps the subject after a reload | `POST /assistant/turns` | Local for everyday questions. 120B for all others | Open questions: says that they need AI. A question that the rules may have misread: says so below the answer | B W P |
 | "Ask AI instead" below an answer, `assistant/Chat` | Get another view of an everyday question | The question is asked again below, and answered by AI | `POST /assistant/turns` with `ai: true` | 120B | Not shown | B W P |
-| "AI on", "AI off", "Without AI" beside the title, `assistant/ai` | Know whether AI answers | Opens the settings. The super admin also sees what is missing on the server | None | Local | Shown | W P |
+| "AI on", "AI off", "Without AI" beside the title, `assistant/ai` | Know whether AI answers | Opens the settings | None | Local | Shown | W P |
 | AI insights on Reports, `assistant/ai`, `useInsights.js` | Notice what the charts do not say | Up to four: what goes well, what to watch, ideas. They come by themselves, and stay on the screen until there are newer ones. "Look again" asks at once | `POST /assistant/insights` | 120B | Says that it needs AI | B W P |
 | "Explained with AI" below an answer, `assistant/Answer` | Say what stands out | Comes after the figures and is labelled | `POST /assistant/turns/{id}/explanation` | 120B | The figures stay, one line says why | B G W P |
 | Pieces above the question, `assistant/Chat` | See and change what the chat is about | Each can be taken off | With the next question | Local | Same | B W |

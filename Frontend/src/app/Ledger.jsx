@@ -1,14 +1,4 @@
-import {
-  useCallback,
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-  useSyncExternalStore,
-} from 'react'
-import { flushSync } from 'react-dom'
+import { useCallback, useEffect, useEffectEvent, useMemo, useRef, useState, useSyncExternalStore } from 'react'
 import { chatView, useAssist } from '../features/assistant/useAssist.jsx'
 import { useAssistant } from '../features/assistant/useAssistant.js'
 import { withPassword } from '../domain/account.js'
@@ -17,7 +7,7 @@ import { apply } from '../domain/apply.js'
 import { unpaid } from '../domain/bills.js'
 import { startCommand } from '../domain/commands.js'
 import { placeOf } from '../domain/filters.js'
-import { isAdmin } from '../domain/people.js'
+import { isSuper } from '../domain/people.js'
 import {
   datePart,
   dayOf,
@@ -29,14 +19,13 @@ import {
   lastDay,
   summary,
 } from '../domain/model.js'
-import { isPreferences, migrateLedger, readLocal, writeLocal } from '../domain/storage.js'
+import { migrateLedger, readLocal, writeLocal } from '../domain/storage.js'
 import { accountsOf } from './accounts.js'
 import { homeDefaults, initialFilters, pageFrom } from './context.js'
-import { useClock, useNews, useShortcuts, useSteady, useToast } from './hooks.js'
+import { useClock, useDevice, useNews, usePages, useShortcuts, useSteady, useToast } from './hooks.js'
 import { serverTime } from './http.js'
 import { account, assistantHttp, shown } from './session.js'
 import { Shell } from './Shell.jsx'
-import { applyTheme, endReveal, revealTheme } from './theme.js'
 
 // These change saved figures, so they never open while amounts are hidden.
 const protectedDialogs = ['salary', 'budget', 'opening', 'setup', 'payment', 'editBill', 'resume', 'begin']
@@ -63,21 +52,23 @@ export function Ledger() {
   const db = online.db ?? blank
   const reminderKey = 'reminders.' + me.id
 
+  const [error, setError] = useState('')
   /** The theme and hidden amounts belong to this browser. The Home page follows the account. */
-  const [kept] = useState(() => readLocal('preferences', {}, isPreferences))
-  const [device, setDevice] = useState(() => ({
-    theme: kept.value.theme || 'light',
-    hidden: !!kept.value.hidden,
-  }))
+  const { device, change: changeDevice, toggleTheme, problem: kept } = useDevice(setError)
   const prefs = useMemo(() => ({ ...homeDefaults, ...online.prefs, ...device }), [online.prefs, device])
-  const [page, setPage] = useState(() => (chatIn(location.hash) ? 'Ask' : pageFrom(location.hash.slice(1))))
-  /** Pages that were open before. They are still there, exactly as they were left. */
-  const [seen, setSeen] = useState([])
+  const { page, seen, stack, setStack, go, push, close } = usePages({
+    first: chatIn(location.hash) ? 'Ask' : pageFrom(location.hash.slice(1)),
+    sheets: started ? [] : [{ kind: 'begin' }],
+    pageOf,
+    onBack(next, from) {
+      const [, id] = chatIn(location.hash) || []
+      if (next === 'Ask' && id && active) chats.select(id)
+      if (from === 'Ask' && next !== 'Ask') requestAnimationFrame(() => window.scrollTo(0, origin.y))
+    },
+  })
   const [cursor, setCursor] = useState(null)
   const [reportFrom, setReportFrom] = useState(null)
   const [filters, setFilters] = useState(initialFilters)
-  const [stack, setStack] = useState(() => (started ? [] : [{ kind: 'begin' }]))
-  const [error, setError] = useState('')
   const [reminders, setReminders] = useState(
     () => readLocal(reminderKey, {}, (value) => !!value && typeof value === 'object').value
   )
@@ -118,7 +109,7 @@ export function Ledger() {
   useNews(() => account.look(started && !!current))
   /** Where the chat was opened from, and whether there is a page to go back to. */
   const [origin, setOrigin] = useState({ moved: false, y: 0 })
-  const allowed = (view) => (view === 'People' && !isAdmin(me) ? 'Profile' : view)
+  const allowed = (view) => (view === 'People' && !isSuper(me) ? 'Profile' : view)
 
   function selectDay(day) {
     setCursor(day === today ? null : day)
@@ -132,16 +123,8 @@ export function Ledger() {
     view = allowed(view)
     if (view === page) return close(99)
     if (view === 'Reports') setReportFrom(source)
-    // Opened from a sheet, the new page takes the sheet's place, so that Back leads to the page below it.
-    history[stack.length ? 'replaceState' : 'pushState']({ page: view, depth: 0 }, '', '#' + view)
     setOrigin({ moved: true, y: window.scrollY })
-    setStack([])
-    show(view)
-    window.scrollTo({ top: 0 })
-  }
-  function show(view) {
-    setSeen((pages) => (pages.includes(page) ? pages : [...pages, page]))
-    setPage(view)
+    go(view)
   }
   /** Opens Activity with these filters, in the month they are about. */
   function showEntries(wanted) {
@@ -160,28 +143,10 @@ export function Ledger() {
     else navigate('Home')
   }
 
-  // Rapid changes always build on the newest preferences, even while a theme is being revealed.
-  const newest = useRef(device)
   function changePrefs({ theme, hidden, ...home }) {
     if (Object.keys(home).length) account.changePrefs(home)
-    if (theme === undefined && hidden === undefined) return
-    const next = { theme: theme ?? newest.current.theme, hidden: hidden ?? newest.current.hidden }
-    const recolour = next.theme !== newest.current.theme
-    newest.current = next
-    const commit = () => setDevice(newest.current)
-    if (recolour) revealTheme(() => flushSync(commit))
-    else {
-      endReveal()
-      commit()
-    }
-    try {
-      if (kept.error) throw Error()
-      writeLocal('preferences', { ...next, version: 2 })
-    } catch {
-      setError('Preferences will last for this session. Browser storage is unavailable.')
-    }
+    changeDevice({ theme, hidden })
   }
-  const toggleTheme = () => changePrefs({ theme: newest.current.theme === 'dark' ? 'light' : 'dark' })
 
   function open(kind, options = {}) {
     setError('')
@@ -192,31 +157,9 @@ export function Ledger() {
       (kind === 'entry' && (options.id || options.type === 'salary')) ||
       // Names of chats, goals and prepared changes all repeat amounts.
       (kind === 'assist' && options.view !== 'settings')
-    history.pushState({ page, depth: stack.length + 1, sheet: kind }, '')
-    setStack((items) => [...items, prefs.hidden && reveals ? { kind: 'reveal', next: dialog } : dialog])
+    push(prefs.hidden && reveals ? { kind: 'reveal', next: dialog } : dialog, kind)
   }
 
-  function close(count = 1) {
-    const n = Math.min(stack.length, Number.isInteger(count) ? count : 1)
-    if (n && history.state?.depth >= n) history.go(-n)
-    setStack((list) => list.slice(0, -n))
-  }
-
-  const onPop = useEffectEvent((event) => {
-    const next = pageOf(event.state?.page)
-    if (next !== page) show(next)
-    setStack((list) => list.slice(0, event.state?.depth || 0))
-    const [, id] = chatIn(location.hash) || []
-    if (next === 'Ask' && id && active) chats.select(id)
-    if (page === 'Ask' && next !== 'Ask') requestAnimationFrame(() => window.scrollTo(0, origin.y))
-  })
-  useEffect(() => {
-    const chat = chatIn(location.hash)
-    history.replaceState({ page: chat ? 'Ask' : pageFrom(location.hash.slice(1)), depth: 0 }, '')
-    const pop = (event) => onPop(event)
-    window.addEventListener('popstate', pop)
-    return () => window.removeEventListener('popstate', pop)
-  }, [])
   // Keeps the address on the chat that is open, so that a reload or a bookmark finds it again.
   const { conversation } = thread
   const named = useRef(null)
@@ -328,7 +271,6 @@ export function Ledger() {
     const timer = setTimeout(() => checkReminder(), 0)
     return () => clearTimeout(timer)
   }, [now, current, db, page])
-  useLayoutEffect(() => applyTheme(prefs.theme), [prefs.theme])
 
   const add = (options) => open('entry', { date: page === 'Activity' ? date : today, ...options })
   useShortcuts(
@@ -374,7 +316,7 @@ export function Ledger() {
     <Shell
       {...{ context, chat, seen, stack, toast }}
       page={allowed(page)}
-      warning={error || masked || kept.error}
+      warning={error || masked || kept}
       notice={offline ? connection : ''}
     />
   )

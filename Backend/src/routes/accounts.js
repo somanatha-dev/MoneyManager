@@ -35,6 +35,7 @@ const { leave } = require('../services/leaving')
 const moving = require('../services/moving')
 const people = require('../services/people')
 const reports = require('../services/reports')
+const { running } = require('../services/running')
 const { spaceOf } = require('../services/space')
 const { checkCode, limits, sendCode } = require('../services/recovery')
 const { newEnough, nothing } = require('../services/release')
@@ -350,17 +351,14 @@ function routes(r, s, config, p) {
     await reports.fromApp(s, req, reports.bodies.report.parse(req.body))
     send(req, { ok: true }, {}, 202)
   })
-  r.use('/admin', p.admin)
+  r.use('/admin', p.control)
   const base = '/admin/people'
   r.get(base, async (req) => send(req, { people: await people.list(s, req.me, config.release) }))
   r.get(base + '/:id', async (req) => send(req, await people.read(s, req.me, req)))
   r.get(base + '/:id/history', async (req) => send(req, { events: await people.history(s, req.me, req) }))
-  r.get('/admin/history', async (req) => {
-    check(isSuper(req.me), 'Only the super admin can do this.', 403, 'NOT_ALLOWED')
-    send(req, { events: await people.history(s, req.me, req) })
-  })
+  r.get('/admin/history', async (req) => send(req, { events: await people.history(s, req.me, req) }))
+  r.get('/admin/server', async (req) => send(req, await running(config)))
   // Before the rule below: nobody has to type a password to tick off a report.
-  r.use('/admin/reports', forSuper)
   r.get('/admin/reports', async (req) => {
     // How full the database is belongs to what may go wrong next. Without an answer the list is still useful.
     const [list, space] = await Promise.all([reports.list(s), spaceOf(s).catch(() => undefined)])

@@ -7,9 +7,9 @@ import { book } from './fixtures/ledger.js'
 import { kept, open, pause, tap, tapTwice, type } from './phone'
 
 // Draws every screen with the phone's own components. Text outside <Text> or a missing native part,
-// which a browser would forgive, fails here. Someone with two months of entries is signed in, and the server
-// agrees with everything they do.
-const me = { id: 'u1', name: 'Asha Rao', email: 'asha@example.com', phone: '', role: 'Admin', revision: 1 }
+// which a browser would forgive, fails here. Someone with two months of entries is signed in, who also
+// looks after the accounts, as before version 3. The server agrees with everything they do.
+const me = { id: 'u1', name: 'Asha Rao', email: 'asha@example.com', phone: '', role: 'Super admin', revision: 1 }
 const person = { ...me, id: 'u2', name: 'Ravi Nair', role: 'Member', on: true, tint: 'a' }
 beforeEach(async () => {
   let revision = 1

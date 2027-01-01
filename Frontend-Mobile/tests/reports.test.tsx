@@ -33,6 +33,8 @@ let prefs: object
 let list: WholeReport[]
 let space: { used: number; most: number }
 let sent: { path: string; method: string; body: any }[]
+/** The super admin has money in the same account, as before version 3. */
+let both: boolean
 let connected: boolean
 beforeEach(() => {
   me = boss
@@ -41,6 +43,7 @@ beforeEach(() => {
   space = { used: 1048576, most: 536870912 }
   sent = []
   connected = true
+  both = false
   globalThis.fetch = jest.fn(async (address: string, { method = 'GET', body }: any) => {
     const path = address.replace('https://money.test/api/v1', '')
     if (!connected) throw new TypeError('Network request failed')
@@ -65,8 +68,10 @@ beforeEach(() => {
     }
     if (path === '/admin/people') return done({ people: [] })
     if (path === '/me/preferences') return done((prefs = { ...prefs, ...JSON.parse(body) }))
-    if (path.startsWith('/bootstrap'))
-      return done({ me, preferences: prefs, ledger: { ...migrateLedger(fresh(today)), enabled: false } })
+    if (path.startsWith('/bootstrap')) {
+      const ledger = { ...migrateLedger(fresh(today)), enabled: false }
+      return done({ me, preferences: prefs, ledger: me === boss && !both ? null : ledger })
+    }
     return { ok: false, status: 404, json: async () => ({ error: { code: 'NO', message: 'Not here.' } }) }
   }) as any
 })
@@ -217,6 +222,7 @@ const signIn = async () => {
 
 test('the super admin reads what broke, and ticks it off', async () => {
   await signIn()
+  await tap('Health')
   says('1 new')
   says('Reports page stopped · App 2.0.0 · 4 times New, today, 9:14 pm')
   says('A request failed · Server yesterday, 8:00 am')
@@ -241,7 +247,8 @@ test('the super admin reads what broke, and ticks it off', async () => {
   expect(list).toHaveLength(1)
 })
 
-test('a database that fills up is said on the card, an empty one only in the list', async () => {
+test('with one account for both, a database that fills up is said on the card, an empty one only in the list', async () => {
+  both = true
   await signIn()
   saysNot('Database')
   account.signOut()

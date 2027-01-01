@@ -15,12 +15,13 @@ const { demoBills, sample } = require('../../../Frontend/tests/fixtures/ledger.j
 const today = '2026-12-27'
 const month = (db) => summary(db, '2026-12-01', today)
 test('connected API in isolated replica set', async (t) => {
-  const { config, owner, messages, store, close } = await startTest()
+  const { config, owner, boss, messages, store, close } = await startTest()
   t.after(close)
   const { email, password } = owner
   const client = () => createClient(config)
   const a = client(),
-    b = client()
+    b = client(),
+    control = client()
   await t.test('authentication and origin checks', async () => {
     await a('ledger/changes', null, { status: 401 })
     await a('auth/sessions', { email, password: 'not-the-password' }, { status: 401 })
@@ -113,7 +114,8 @@ test('connected API in isolated replica set', async (t) => {
     assert.equal(a.db.reviewed[row.date], undefined)
   })
   await t.test('multiple devices and access isolation', async () => {
-    const { id } = await join(a, b, { email: 'member@example.test', name: 'Other', password })
+    await control('auth/sessions', { email: boss.email, password: boss.password }, { status: 201 })
+    const { id } = await join(control, b, { email: 'member@example.test', name: 'Other', password })
     await b('admin/people', null, { status: 403 })
     await b('ledger', {}, { status: 201 })
     await b('entries/' + fixture.rows[0].id, { amount: 1 }, { method: 'PATCH', status: 404 })
@@ -128,8 +130,8 @@ test('connected API in isolated replica set', async (t) => {
     await b('auth/email/confirm', { token: messages[0].link.split('#')[1] })
     await b('auth/sessions', { email: 'member@example.test', password }, { status: 201 })
     const admin = 'admin/people/' + id
-    const v = (await a(admin)).data.revision
-    await a(admin + '/access', { on: false }, { method: 'PUT', version: v })
+    const v = (await control(admin)).data.revision
+    await control(admin + '/access', { on: false }, { method: 'PUT', version: v })
     await b('ledger/changes', null, { status: 401 })
     const second = client()
     await second('auth/sessions', { email, password }, { status: 201 })

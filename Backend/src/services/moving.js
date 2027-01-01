@@ -1,6 +1,6 @@
-// A new email address for an account that somebody uses. Whoever reads that inbox can choose a new password, so an admin
-// may not simply put another address into the account: its owner says yes on a device that is signed in, or nobody uses
-// the account for a few days. That also holds for phones with version 1, which show no question.
+// A new email address for an account that somebody uses. Whoever reads that inbox can choose a new password, so the
+// super admin may not simply put another address into the account: its owner says yes on a device that is signed in, or
+// nobody uses the account for a few days. That also holds for phones with version 1, which show no question.
 const { quietDays } = require('../../../Frontend/src/domain/moving.js')
 const { check } = require('../middlewares/access')
 const { active, audit, cancelCode, movesOn } = require('./identity')

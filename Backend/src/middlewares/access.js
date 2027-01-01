@@ -1,6 +1,6 @@
 const { createHash, randomBytes, randomUUID } = require('node:crypto')
 const { z } = require('zod')
-const { isAdmin } = require('../../../Frontend/src/domain/people.js')
+const { isControl, isSuper } = require('../../../Frontend/src/domain/people.js')
 const digest = (s) => createHash('sha256').update(s).digest()
 const token = () => randomBytes(32).toString('base64url')
 function fail(status, code, message) {
@@ -189,8 +189,21 @@ function policies(store, config) {
     Object.assign(req, { me, session, ledger })
     next()
   }
-  function admin(req, res, next) {
-    if (!isAdmin(req.me)) fail(403, 'ADMIN_ONLY', 'Administrator access required.')
+  // ---- The border. On one side is the account that runs MoneyManager, on the other everybody's money. Nobody is on both.
+
+  /** For everything under `/admin`, see routes/accounts.js. */
+  function control(req, res, next) {
+    if (!isSuper(req.me)) fail(403, 'ADMIN_ONLY', 'Only the person who runs MoneyManager can do this.')
+    next()
+  }
+  /** For everything that has to do with money, see controllers/ledger.js. */
+  function money(req, res, next) {
+    if (isControl(req.me, req.ledger))
+      fail(
+        403,
+        'CONTROL',
+        'This account only runs MoneyManager. For your money, sign in with your own account.'
+      )
     next()
   }
   /** With a password that someone else chose, the only thing to do is to choose another one. */
@@ -201,7 +214,7 @@ function policies(store, config) {
   /** Some things need a password that was typed a moment ago, and not just a browser that was left open. */
   const isRecent = ({ session: { created, confirmed } }) =>
     Date.now() - Math.max(created, confirmed ?? 0) < 15 * minute
-  return { opts, guard, csrf, authenticated, admin, chosen, isRecent }
+  return { opts, guard, csrf, authenticated, chosen, control, money, isRecent }
 }
 module.exports = {
   appOf,
