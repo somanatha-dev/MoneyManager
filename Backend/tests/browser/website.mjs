@@ -150,7 +150,7 @@ try {
   console.log('PASS plan, bills, link, report and activity')
   const chief = tools(await page())
   await login(chief.p, boss.email)
-  await chief.see('Control centre')
+  await chief.see('Super admin')
   assert.equal((await stored(chief.p)).status(), 403)
   await chief.click('Create account')
   await chief.fill('Name', 'Test Member')

@@ -32,7 +32,7 @@ This takes about 20 minutes, once. You need [Docker Desktop](https://www.docker.
 
 **The key is the only way into your backups.** Nobody can make it again. Put it into your password manager and write it on paper. It is not stored on this computer, and it must never be pasted into a chat.
 
-Compare the numbers of the first backup with the app: the people under **People** in the control centre, together with yourself, and the ledgers, which is everyone who has started entering something.
+Compare the numbers of the first backup with the app: the people under **People** in the super admin page, together with yourself, and the ledgers, which is everyone who has started entering something.
 
 ## Every day
 

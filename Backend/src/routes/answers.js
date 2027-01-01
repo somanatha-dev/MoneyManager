@@ -260,7 +260,7 @@ const answers = {
       }),
     ])
   ),
-  /** Only for the control centre. */
+  /** Only for the super admin page. */
   'get /admin/server': strict({
     version: z.string(),
     started: localTime,

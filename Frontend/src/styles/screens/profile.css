@@ -1,6 +1,6 @@
 .profile-hero {
   margin-inline: calc(-1 * var(--gutter));
-  padding: 0 var(--gutter) 116px;
+  padding: 0 var(--gutter) 128px;
   border-radius: 0 0 36px 36px;
 }
 .profile-hero .icon-button {
@@ -50,8 +50,8 @@
   display: grid;
   place-items: center;
   border-radius: 50%;
-  background: var(--hero-ink);
-  color: var(--hero-solid);
+  background: var(--colour);
+  color: #fff;
   font: 600 43px var(--display);
 }
 .profile-contact .row-text small {
@@ -63,7 +63,8 @@
 .profile-contact .row:first-child {
   padding-top: 0;
 }
-.profile-contact {
+.profile .accounts {
+  position: relative;
   margin-top: -98px;
 }
 .standout.profile-contact .star {
@@ -366,7 +367,7 @@
     height: 200px;
     margin-top: 8px;
   }
-  .profile-contact {
+  .profile .accounts {
     margin-top: 0;
   }
   .profile-people .privacy-note {

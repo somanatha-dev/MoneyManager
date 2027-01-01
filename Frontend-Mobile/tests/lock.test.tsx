@@ -41,7 +41,7 @@ let password: string
 let offline: boolean
 beforeEach(() => {
   ;[who, password, offline] = ['u1', 'right', false]
-  lock.turnOff()
+  lock.forget('u1')
   jest.clearAllMocks()
   Object.defineProperty(Phone, 'currentState', { configurable: true, value: 'active' })
   hasFinger(0)

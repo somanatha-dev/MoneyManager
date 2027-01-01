@@ -199,7 +199,7 @@ export function TabBar(props: BottomTabBarProps) {
   )
 }
 
-/** The same bar in the control centre, where there is nothing to add and nothing to hide. */
+/** The same bar in the super admin page, where there is nothing to add and nothing to hide. */
 export function ControlBar(props: BottomTabBarProps) {
   const { wide } = useLayout()
   const { open } = useApp()

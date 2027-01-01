@@ -20,6 +20,12 @@ export const initials = (name) =>
 export const firstName = (name) => name.trim().split(/\s+/)[0] || ''
 export const validEmail = (email) => /^\S+@\S+\.\S+$/.test(email.trim())
 
+/** Another address that arrives in the same inbox, for the big services that allow it. */
+export function aliasOf(email, word) {
+  const [, name, place] = /^([^@+]+)(?:\+[^@]*)?@(gmail\.com|googlemail\.com|outlook\.com|hotmail\.com|proton\.me)$/i.exec(email.trim()) ?? []
+  return name ? `${name}+${word}@${place}`.toLowerCase() : ''
+}
+
 /** An Indian mobile number as ten digits, however it was typed. Anything else gives nothing. */
 export function mobile(text) {
   const digits = String(text ?? '').replace(/[\s()-]/g, '').replace(/^(?:\+?91|0)(?=\d{10}$)/, '')
@@ -36,7 +42,10 @@ export function personProblem({ name, email, phone }, others, password) {
   if (!name.trim()) return 'Enter their name.'
   if (!validEmail(email)) return 'Enter an email like name@example.com.'
   if (same?.erasedOn) return `${same.name}’s deleted account has that email. Restore or erase it first.`
-  if (same) return 'Someone already uses that email.'
+  if (same) {
+    const alias = aliasOf(email, 'two')
+    return 'Someone already uses that email.' + (alias ? ` For another account, ${alias} works too.` : '')
+  }
   if (phone.trim() && !mobile(phone)) return 'Enter a mobile number with ten digits.'
   if (typeof password === 'string' && password.length < 8) return 'Use a password of at least eight characters.'
   return ''

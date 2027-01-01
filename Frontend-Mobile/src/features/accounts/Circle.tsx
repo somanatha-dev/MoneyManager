@@ -3,18 +3,9 @@ import Svg, { Line } from 'react-native-svg'
 import { Icon } from '@/components/Icon'
 import { Text } from '@/components/Text'
 import { isSuper } from '@/domain/people.js'
-import { letterOf, tintOf, type Listed } from '@/domain/several.js'
+import { colourOf, letterOf, type Listed } from '@/domain/several.js'
 import { mix } from '@/theme/colour'
-import { palette, slate } from '@/theme/palette'
 import { fonts } from '@/theme/type'
-
-/** The colour of an account is the same in both themes, so that everybody finds theirs at a glance. */
-export function colourOf(item: Listed) {
-  const { tints } = palette.light.page
-  return isSuper(item)
-    ? slate.light.hero.solid
-    : (tints[tintOf(item) as keyof typeof tints]?.ink ?? palette.light.page.accent)
-}
 
 const count = 36
 const pattern = [5, 8, 4, 10, 7, 12, 5, 9, 6, 13, 8, 5, 11]

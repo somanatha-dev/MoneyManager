@@ -15,7 +15,7 @@ How the assistant works, what it may do, what leaves the server, and how to swit
 
 ## Switching AI on
 
-**A key alone does not switch it on.** Without all of these steps nothing is sent to Groq, and the assistant only answers everyday questions. Until then the chat shows "Without AI", and the super admin sees in the control centre, under **Health**, which step is missing.
+**A key alone does not switch it on.** Without all of these steps nothing is sent to Groq, and the assistant only answers everyday questions. Until then the chat shows "Without AI", and the super admin sees in the super admin page, under **Health**, which step is missing.
 
 1. In Groq, delete any key that was ever visible to somebody else and make a new one.
 2. In Groq, check that the organisation is on the **Free** plan and that no payment card is saved.

@@ -15,9 +15,11 @@ import { ordinal } from '@/domain/observe.js'
 import { accessText, initials, isSuper, showMobile } from '@/domain/people.js'
 import { build, fix, version } from '@/lib/version'
 import { reportsPromise } from '@/domain/privacy.js'
+import { colourIn } from '@/domain/several.js'
 import { useApp } from '@/state/app'
 import { firstToTry } from '@/state/fixes'
 import { useLock } from '@/state/lock'
+import { useSeveral } from '@/state/useSeveral'
 import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
@@ -33,6 +35,7 @@ const overlap = 98
 
 function ProfileHero() {
   const { me } = useApp().accounts
+  const { list } = useSeveral()
   const { hero } = useTheme()
   const { insets, gutter, columns } = useLayout()
   const panel = columns === 2
@@ -42,13 +45,13 @@ function ProfileHero() {
         style={[
           styles.hero,
           { backgroundColor: hero.solid },
-          panel ? styles.heroPanel : { paddingTop: insets.top, paddingHorizontal: gutter, paddingBottom: overlap + 18 },
+          panel ? styles.heroPanel : { paddingTop: insets.top, paddingHorizontal: gutter, paddingBottom: overlap + 30 },
         ]}
       >
         <Backdrop colours={hero.backdrop} />
         <PageHead plain title="Profile" back="Home" />
         <View style={styles.identity}>
-          <Ring size={panel ? 200 : 172}>{initials(me.name).charAt(0)}</Ring>
+          <Ring size={panel ? 200 : 172} colour={colourIn(list, me)}>{initials(me.name).charAt(0)}</Ring>
           <Text center accessibilityRole="header" style={[display(31, -0.035, 1.15), { marginTop: 6 }]}>
             {me.name}
           </Text>

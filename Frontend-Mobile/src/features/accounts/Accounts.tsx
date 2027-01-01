@@ -6,7 +6,7 @@ import { Icon } from '@/components/Icon'
 import { Press } from '@/components/Press'
 import { Text } from '@/components/Text'
 import { apartAction, apartText, apartTitle } from '@/domain/control.js'
-import { addTitle, circlesTitle, lineOf, type Listed } from '@/domain/several.js'
+import { addShort, addTitle, circlesTitle, lineOf, type Listed } from '@/domain/several.js'
 import { several } from '@/state/account'
 import { useApp } from '@/state/app'
 import { useSeveral } from '@/state/useSeveral'
@@ -66,7 +66,7 @@ export function Accounts() {
               </View>
             </View>
             <Text center kind="label" color="ink" numberOfLines={1} style={styles.name}>
-              {addTitle}
+              {addShort}
             </Text>
           </Press>
         )}

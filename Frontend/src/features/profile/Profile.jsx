@@ -1,4 +1,5 @@
 import { useApp } from '../../app/context.js'
+import { useSeveral } from '../../app/several.js'
 import { CardHead, Standout, Strip } from '../../components/cards.jsx'
 import { IconButton, Switch } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
@@ -7,9 +8,10 @@ import { reminderCommand } from '../../domain/commands.js'
 import { effective, twelve } from '../../domain/model.js'
 import { askShort, askTitle } from '../../domain/moving.js'
 import { ordinal } from '../../domain/observe.js'
-import { apartCommand, apartHow, apartNote, apartText, apartTitle } from '../../domain/control.js'
 import { accessText, initials, isSuper, showMobile } from '../../domain/people.js'
 import { reportsPromise } from '../../domain/privacy.js'
+import { colourIn } from '../../domain/several.js'
+import { Accounts, Separate } from '../accounts/Accounts.jsx'
 import { ReportsCard } from './ErrorReports.jsx'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow.jsx'
 import { Ring } from './Ring.jsx'
@@ -26,12 +28,14 @@ function Hero() {
         </span>
       </header>
       <div className="identity">
-        <Ring>{initials(me.name).charAt(0)}</Ring>
+        <Ring colour={colourIn(useSeveral(), me)}>{initials(me.name).charAt(0)}</Ring>
         <h2>{me.name}</h2>
-        <span className="role">
-          <Icon name="shield" size={17} />
-          {me.role}
-        </span>
+        {isSuper(me) && (
+          <span className="role">
+            <Icon name="shield" size={17} />
+            {me.role}
+          </span>
+        )}
       </div>
     </section>
   )
@@ -57,7 +61,7 @@ function Payday() {
   return <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
 }
 
-/** Also in the control centre, which has no amounts to hide and no payday. */
+/** Also on the super admin page, which has no amounts to hide and no payday. */
 export function Contact() {
   const { accounts, control, prefs, changePrefs, toggleTheme, open } = useApp()
   const { me } = accounts
@@ -187,7 +191,7 @@ function Setup() {
   )
 }
 
-/** Also in the control centre. Its account has no plan and no assistant, and can only be handed over. */
+/** Also on the super admin page. Its account has no plan and no assistant, and can only be handed over. */
 export function Account() {
   const { accounts, control, assist, open, prefs, changePrefs } = useApp()
   const isSent = prefs.reports !== false
@@ -237,31 +241,19 @@ export function Account() {
   )
 }
 
-/** For a super admin from before version 3, until they have made an account of its own for that. */
-function Apart() {
-  return (
-    <section className="card apart">
-      <h2 className="heading">{apartTitle}</h2>
-      <p>{apartText}</p>
-      <p>{apartHow}</p>
-      <code>{apartCommand}</code>
-      <p className="sub">{apartNote}</p>
-    </section>
-  )
-}
-
 export function Profile() {
   const { accounts } = useApp()
   return (
     <>
       <div className="page-column">
         <Hero />
+        <Accounts />
+        {isSuper(accounts.me) && <Separate />}
         <Contact />
       </div>
       <div className="page-column profile-cards">
         {isSuper(accounts.me) && (
           <>
-            <Apart />
             <PeopleCard />
             <ReportsCard />
           </>

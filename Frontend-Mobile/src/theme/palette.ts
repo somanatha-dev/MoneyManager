@@ -472,7 +472,7 @@ export const palette: Record<Scheme, Palette> = {
   dark: { page: darkPage, standout: darkStandout, hero: darkHero, standoutBackdrop: null },
 }
 
-// ---- The control centre. It is slate grey in both themes, so that nobody mixes it up with their own money, which is
+// ---- The super admin page. It is slate grey in both themes, so that nobody mixes it up with their own money, which is
 // blue or orange. Everything that is not here is the same as above.
 
 const slateLight: Tokens = {
@@ -567,5 +567,5 @@ export const slate: Record<Scheme, Palette> = {
     standoutBackdrop: null,
   },
 }
-/** `control` is for the control centre. */
+/** `control` is for the super admin page. */
 export const paletteFor = (scheme: Scheme, control: boolean) => (control ? slate : palette)[scheme]

@@ -15,6 +15,7 @@ export const tints: string[]
 export const initials: (name: string) => string
 export const firstName: (name: string) => string
 export const validEmail: (email: string) => boolean
+export const aliasOf: (email: string, word: string) => string
 /** Ten digits, or nothing if it is not an Indian mobile number. */
 export const mobile: (text: string) => string
 /** "r•••@example.com" */

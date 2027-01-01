@@ -65,7 +65,7 @@ export function SpaceBar({ space }: { space: Space }) {
   )
 }
 
-/** The rest is one press away. The control centre has more room for them. */
+/** The rest is one press away. The super admin page has more room for them. */
 const listed = { money: 3, control: 8 }
 const calm = 'Nothing has gone wrong so far.'
 

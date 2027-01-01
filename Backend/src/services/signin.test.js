@@ -17,8 +17,7 @@ const chrome =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
 
 test('LOGIN_CODES says who needs a code, and a mistake in it keeps nobody out', () => {
-  // An admin of version 2 has an ordinary account now.
-  const people = ['Super admin', 'Admin', 'Member'].map((role) => ({ role }))
+  const people = ['Super admin', 'Member'].map((role) => ({ role }))
   const asked = (LOGIN_CODES, signInCode = () => {}) => {
     const { needsCode, warning } = readLoginCodes({ LOGIN_CODES }, { signInCode })
     return [people.map((u) => !!needsCode?.(u)), !!warning]

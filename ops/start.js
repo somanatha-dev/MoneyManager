@@ -114,6 +114,12 @@ async function reach(words) {
     await sleep(600)
   }
 }
+/** Waits until it is no longer there. Pages that are covered are still in the list, so this is how one notices a change. */
+async function gone(words, seconds = 60) {
+  for (const until = Date.now() + seconds * 1000; Date.now() < until; await sleep(700))
+    if (!look().some(seen(words))) return
+  throw Error(`"${words}" did not go away.`)
+}
 async function type(words, text) {
   await tap(words)
   // The address of whoever was here before may still be there.
@@ -183,10 +189,10 @@ async function use(apk) {
       await type('Email', email)
       await type('Password', password)
     }
-    await step('The super admin signs in, and finds the control centre without money', async () => {
+    await step('The super admin signs in, and finds the super admin page', async () => {
       adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
       await signIn(boss)
-      await see('Control centre')
+      await see('Super admin')
       await see('Create account')
       await open('Health', 'Right now')
       if (look().some(seen('Add an entry'))) throw Object.assign(Error('There is money.'), { ofTheApp: true })
@@ -194,26 +200,54 @@ async function use(apk) {
     await step('It starts again right there, and no address leads to money', async () => {
       end()
       begin()
-      await see('Control centre')
+      await see('Super admin')
       goTo('profile')
       await sleep(3000)
-      await open('You', /the one super admin$/)
+      await open('You', 'Quick settings')
     })
-    await step('The super admin signs out, and somebody with money signs in', async () => {
-      await open('Sign out', 'Stay')
-      await tap('Sign out')
-      await see('Welcome back')
+    await step('An account with money comes beside it, without signing out', async () => {
+      await open('Add account', 'Password')
       await signIn(owner)
+      await gone('Password')
       await see('Add an entry')
     })
-    await step('They sign out too, and in again', async () => {
+    await step('The circles lead from one to the other', async () => {
       goTo('profile')
-      await open('Sign out', 'Stay')
-      await tap('Sign out')
-      await see('Welcome back')
-      await signIn(owner)
+      await open(/^Switch to Test boss/, 'Create account')
+      await open('Switch account', 'Choose an account')
+      await tap('Test owner')
+      await gone('Choose an account')
       await see('Add an entry')
     })
+    await step('It starts again, and asks which account', async () => {
+      end()
+      begin()
+      await see('Choose an account')
+      await tap(/^Test boss/)
+      await see('Create account')
+    })
+    await step(
+      'Signing out of one opens the other, and signing out of that one leads to the sign-in page',
+      async () => {
+        await open('You', 'Quick settings')
+        await open('Sign out', 'Stay')
+        await tap('Sign out')
+        await gone('Create account')
+        await see('Add an entry')
+        goTo('profile')
+        await open('Sign out', 'Stay')
+        await tap('Sign out')
+        await see('Welcome back')
+        await signIn(boss)
+        await see('Create account')
+        await open('You', 'Quick settings')
+        await open('Sign out', 'Stay')
+        await tap('Sign out')
+        await see('Welcome back')
+        await signIn(owner)
+        await see('Add an entry')
+      }
+    )
     await step('It goes to the background and comes back', async () => {
       shell('input', 'keyevent', 'KEYCODE_HOME')
       await sleep(3000)

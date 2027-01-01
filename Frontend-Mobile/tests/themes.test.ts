@@ -34,7 +34,7 @@ test('both themes name the same colours', () => {
   expect(shape(palette.light.hero)).toEqual(shape(palette.dark.hero))
 })
 
-test('the control centre is grey, and cannot be mixed up with money', () => {
+test('the super admin page is grey, and cannot be mixed up with money', () => {
   for (const scheme of schemes) {
     const [own, usual] = [slate[scheme], palette[scheme]]
     for (const name of ['canvas', 'accent', 'accentText', 'accentSoft'] as const)

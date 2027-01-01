@@ -104,7 +104,7 @@ function PeopleList() {
   )
 }
 
-/** The first page of the control centre. For a super admin from before version 3 it opens over their Profile. */
+/** The first page of the super admin page. For a super admin from before version 3 it opens over their Profile. */
 export function People() {
   const { accounts, control } = useApp()
   const { newer } = useRelease()

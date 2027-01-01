@@ -43,7 +43,7 @@ export const useTheme = () => use(ThemeContext)
 export const useColors = () => use(ThemeContext).colors
 
 type ProviderProps = { scheme: Scheme; control?: boolean; children: ReactNode }
-/** `control` is for the control centre, which has colours of its own. */
+/** `control` is for the super admin page, which has colours of its own. */
 export function ThemeProvider({ scheme, control, children }: ProviderProps) {
   return <ThemeContext value={themes[control ? 'control' : 'money'][scheme]}>{children}</ThemeContext>
 }

@@ -3,7 +3,7 @@ import { useColors } from '@/theme/ThemeProvider'
 import { useLayout } from '@/theme/useLayout'
 import { ControlBar } from './Dock'
 
-/** The three pages of the control centre. */
+/** The three pages of the super admin page. */
 export function ControlTabs() {
   const { wide } = useLayout()
   const { canvas } = useColors()

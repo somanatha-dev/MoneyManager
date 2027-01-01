@@ -21,7 +21,7 @@ export { Crash as ErrorBoundary }
 
 export const unstable_settings = { anchor: '(tabs)' }
 
-/** The pages with money, or those of the control centre. The others are not even there. */
+/** The pages with money, or those of the super admin page. The others are not even there. */
 function Pages() {
   const { control } = useApp()
   return (

@@ -10,7 +10,7 @@ const names: Record<string, string> = {
   reports: 'Reports',
   profile: 'Profile',
   people: 'People',
-  // The control centre opens on this one.
+  // The super admin page opens on this one.
   control: 'People',
   health: 'Health',
   you: 'You',

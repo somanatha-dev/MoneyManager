@@ -23,7 +23,7 @@ module.exports = function ledger(r, s, p) {
   }
   /**
    * Everything an app needs to start: who is signed in, their ledger if there is one, and the Home page settings. An app
-   * that hears of the account that runs MoneyManager opens the control centre instead.
+   * that hears of the super admin opens the super admin page instead.
    */
   r.get('/bootstrap', async (req) => {
     const { meta, ...found } = (await news(req)) || { meta: { revision: 0 }, ledger: null }

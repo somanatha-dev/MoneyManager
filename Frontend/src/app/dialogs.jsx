@@ -2,6 +2,7 @@ import { useApp } from './context.js'
 import { Dialog } from '../components/Dialog.jsx'
 import { label, levels } from '../domain/model.js'
 import { historyName } from '../domain/privacy.js'
+import { SeparateForm } from '../features/accounts/Accounts.jsx'
 import { Review } from '../features/activity/Review.jsx'
 import { Search } from '../features/activity/Search.jsx'
 import { BillDialog } from '../features/bills/BillDialog.jsx'
@@ -104,6 +105,7 @@ const contents = {
   reveal: ['Amounts are hidden', ShowAmounts],
   salary: ['Your salary', PlanForm],
   search: ['Search', Search, true],
+  separate: ['Your own account', SeparateForm],
   setup: ['Your starting plan', PlanForm],
 }
 

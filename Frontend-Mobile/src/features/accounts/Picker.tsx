@@ -98,7 +98,8 @@ export function Picker() {
     return () => back.remove()
   }, [])
   const low = height < 520
-  const size = Math.min(132, (width - 84) / 2, low ? 104 : 132)
+  // Two beside each other, also on the smallest phone.
+  const size = Math.min(132, (width - 94) / 2, low ? 104 : 132)
   return (
     <Animated.View
       exiting={FadeOut.duration(180)}

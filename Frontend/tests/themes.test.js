@@ -22,7 +22,7 @@ const blocks = (name) =>
   }))
 const tokens = (css) => new Map([...css.matchAll(/(--[\w-]+):\s*([^;]+);/g)].map(([, name, value]) => [name, value]))
 const themes = ['light', 'dark']
-/** The colours of the control centre lie over those of a theme, on the page and on one kind of surface. */
+/** The colours of the super admin page lie over those of a theme, on the page and on one kind of surface. */
 const control = [
   ...themeCss('control').matchAll(/:root\[data-side='control'\]\[data-theme='(\w+)'\]([^{]*)\{([^}]*)\}/g),
 ].map(([, theme, on, css]) => ({ theme, on: on.trim(), css }))
@@ -95,7 +95,7 @@ test('text colours keep readable contrast on every surface', () => {
   }
 })
 
-test('the control centre has colours of its own, for things that both themes have', () => {
+test('the super admin page has colours of its own, for things that both themes have', () => {
   assert.deepEqual(new Set(control.map(({ theme }) => theme)), new Set(themes))
   for (const { theme, on, css } of control) {
     const base = blocks(theme)
