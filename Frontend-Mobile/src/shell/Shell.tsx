@@ -2,10 +2,12 @@ import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
 import { useEffect, type ReactNode } from 'react'
 import { Platform, View } from 'react-native'
+import { OnTheWay, Picker } from '@/features/accounts/Picker'
 import { SignIn } from '@/features/profile/SignIn'
 import { AppContext, ToastContext, type AppState, type Toast } from '@/state/app'
 import { useLock } from '@/state/lock'
 import { SheetsContext, type SheetStack } from '@/state/sheets'
+import { useSeveral } from '@/state/useSeveral'
 import { paletteFor } from '@/theme/palette'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 import { themeDrawn } from '@/theme/turn'
@@ -19,9 +21,12 @@ type ShellProps = { app: AppState; stack: SheetStack; toast: Toast | null; child
 export function Shell({ app, stack, toast, children, cover }: ShellProps) {
   const { scheme, accounts, control } = app
   const { canvas } = paletteFor(scheme, control).page
-  const covered = stack.sheets.length > 0 || accounts.signedOut || !!cover
+  const { adding, choosing, going } = useSeveral()
+  const covered = stack.sheets.length > 0 || accounts.signedOut || !!cover || !!adding || !!going
   const guard = useLock(accounts.signedOut ? '' : accounts.me.id)
-  const shut = guard.locked || guard.covered
+  // While one account goes and another comes, its circle covers everything. The lock of the new one is next.
+  const shut = (guard.locked || guard.covered) && !going
+  const asksWho = !!adding || (accounts.signedOut && !choosing && !going)
   useEffect(() => {
     if (Platform.OS !== 'web') SystemUI.setBackgroundColorAsync(canvas).catch(() => {})
     themeDrawn()
@@ -46,8 +51,11 @@ export function Shell({ app, stack, toast, children, cover }: ShellProps) {
               </View>
               {cover ? (
                 cover
+              ) : asksWho ? (
+                // A new one each time, so that nothing typed for one account is there for the next.
+                <SignIn key={adding ? 'add ' + adding.email : 'in'} />
               ) : accounts.signedOut ? (
-                <SignIn />
+                choosing && <Picker />
               ) : (
                 <>
                   <ToastHost />
@@ -56,6 +64,7 @@ export function Shell({ app, stack, toast, children, cover }: ShellProps) {
                 </>
               )}
             </View>
+            {!!going && <OnTheWay id={going} quick={choosing} />}
             {shut && <Locked asks={guard.locked} />}
           </ThemeProvider>
         </SheetsContext>

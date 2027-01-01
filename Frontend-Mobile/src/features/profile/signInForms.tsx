@@ -7,10 +7,11 @@ import { Text } from '@/components/Text'
 import type { CodeStep } from '@/domain/account.js'
 import { leftText } from '@/domain/leaving.js'
 import { validEmail } from '@/domain/people.js'
+import { addHelp } from '@/domain/several.js'
 import { ApiError, request } from '@/lib/api'
 import { feel } from '@/lib/haptics'
 import { useTask } from '@/lib/useTask'
-import { account } from '@/state/account'
+import { account, several } from '@/state/account'
 import { useApp } from '@/state/app'
 import { onThisPhone } from '@/state/store'
 import { useColors } from '@/theme/ThemeProvider'
@@ -70,7 +71,7 @@ export function Login({ progress, go }: StepProps) {
   const [missing, setMissing] = useState('')
   const { busy, message, setMessage, run } = useTask()
   const [told, setTold] = useState(progress.told)
-  const { closed } = account.get()
+  const { closed, adding, list } = several.get()
   const second = useRef<ComponentRef<typeof TextInput>>(null)
 
   function fail(field: string, text: string) {
@@ -126,7 +127,7 @@ export function Login({ progress, go }: StepProps) {
           Forgot your password?
         </TextButton>
         <Text kind="sub" center>
-          New here? Ask the person who runs MoneyManager for an account.
+          {adding && list.length ? addHelp : 'New here? Ask the person who runs MoneyManager for an account.'}
         </Text>
       </View>
       {onPhone && (
@@ -407,7 +408,7 @@ export function ResetPassword({ progress: { email, token }, go }: StepProps) {
       <NewPassword
         action="Change password"
         save={async (password) => {
-          await account.resetPassword(token!, password)
+          await account.resetPassword(token!, password, email)
           // The new password is right here, so nobody has to type it again.
           const proof = await accounts.signIn(email, password).catch(() => go('login'))
           if (proof) go('prove', proving(proof))

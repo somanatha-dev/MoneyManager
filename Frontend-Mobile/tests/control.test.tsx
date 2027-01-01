@@ -6,8 +6,7 @@ import { account } from '@/state/account'
 import type { Me } from '@/types'
 import { find, open, pause, tap, type } from './phone'
 
-// The control centre: what opens for the account that runs MoneyManager. It has no money in it, and everybody else never
-// sees these pages.
+// The super admin page. There is no money in that account, and everybody else never sees these pages.
 const ledger = { ...migrateLedger(fresh('2026-12-27')), enabled: false }
 const boss: Me = {
   id: 'u1',
@@ -69,11 +68,11 @@ async function signIn({ email }: Me) {
 }
 const aboutMoney = /^(?:Home|Activity|Plan|Reports|Add an entry|Ask|Hide amounts|Start with your numbers)$/
 
-test('the account that runs MoneyManager opens the control centre, and never asks for money', async () => {
+test('the super admin opens the super admin page, and is never asked about money', async () => {
   await open('/')
   await signIn(boss)
   expect(screen).toHavePathname('/control')
-  expect(shown('Control centre')).toBe(true)
+  expect(shown('Super admin')).toBe(true)
   expect(shown('1 can sign in')).toBe(true)
   expect(labelled('Ravi Nair can sign in')).toBe(true)
   expect(labelled(aboutMoney)).toBe(false)
@@ -88,7 +87,7 @@ test('the account that runs MoneyManager opens the control centre, and never ask
   expect(shown('Nothing has gone wrong so far.')).toBe(true)
 
   await tap('You')
-  expect(shown('Kavya Menon, the one super admin')).toBe(true)
+  expect(shown('Kavya Menon')).toBe(true)
   expect(shown(/^There is no money in this account/)).toBe(true)
   for (const name of ['Recovery codes', 'App lock', 'Appearance', 'Your devices']) expect(shown(name)).toBe(true)
   for (const name of ['Payday', 'Starting plan', 'Assistant', 'Delete my account', 'Hide ₹', 'Nightly review'])
@@ -102,7 +101,7 @@ test('no address leads from one side to the other', async () => {
   await signIn(boss)
   for (const address of ['/', '/plan', '/plan/bills', '/profile', '/people', '/ask']) {
     await open(address)
-    expect([address, shown('Control centre'), labelled(aboutMoney)]).toEqual([address, true, false])
+    expect([address, shown('Super admin'), labelled(aboutMoney)]).toEqual([address, true, false])
   }
   account.signOut()
   await pause()
@@ -110,7 +109,7 @@ test('no address leads from one side to the other', async () => {
   await signIn(ravi)
   for (const address of ['/control', '/control/health', '/control/you']) {
     await open(address)
-    expect([address, shown('Control centre'), shown('Right now')]).toEqual([address, false, false])
+    expect([address, shown('Super admin'), shown('Right now')]).toEqual([address, false, false])
   }
 })
 
@@ -122,13 +121,13 @@ test('one after the other on the same phone, each sees only their own side', asy
   await tap('Sign out')
   await tap('Sign out')
   await signIn(boss)
-  expect(shown('Control centre')).toBe(true)
+  expect(shown('Super admin')).toBe(true)
   expect(labelled(aboutMoney)).toBe(false)
   await tap('You')
   await tap('Sign out')
   await tap('Sign out')
   await signIn(ravi)
-  expect(shown('Control centre')).toBe(false)
+  expect(shown('Super admin')).toBe(false)
   expect(find('Add an entry')).toBeTruthy()
 })
 
@@ -138,7 +137,7 @@ test('without a connection it opens as it was', async () => {
   offline = true
   await account.sync(true)
   await pause()
-  expect(shown('Control centre')).toBe(true)
+  expect(shown('Super admin')).toBe(true)
   expect(shown('Not connected. This is how it was the last time.')).toBe(true)
   expect(labelled('Ravi Nair can sign in')).toBe(true)
 })
@@ -148,20 +147,19 @@ test('one account for both goes on as before, until the two are apart', async ()
   await open('/')
   await signIn(boss)
   expect(find('Add an entry')).toBeTruthy()
-  expect(shown('Control centre')).toBe(false)
+  expect(shown('Super admin')).toBe(false)
   await open('/profile')
-  expect(shown('One account for two things')).toBe(true)
-  expect(shown(/^npm\.cmd run superadmin/)).toBe(true)
+  expect(shown('Give your money its own account')).toBe(true)
   expect(shown('Error reports')).toBe(true)
   await open('/people')
   expect(labelled('Ravi Nair can sign in')).toBe(true)
 
-  // The command on the computer has made another account for that.
+  // It was done on another device.
   who = { ...boss, role: 'Member', revision: 2 }
   await account.sync(true)
   await pause()
   expect(screen).toHavePathname('/profile')
-  expect(shown('One account for two things')).toBe(false)
+  expect(shown('Give your money its own account')).toBe(false)
   expect(shown('Error reports')).toBe(false)
   expect(account.get().db).not.toBeNull()
   expect(account.get().people).toEqual([])

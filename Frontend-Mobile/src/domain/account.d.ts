@@ -60,12 +60,14 @@ export type Account = {
   flush: () => void
   /** Gives back something when this device still needs a code. */
   signIn: (email: string, password: string) => Promise<CodeStep | undefined>
-  enterCode: (ticket: string, code: string) => Promise<void>
+  enterCode: (ticket: string, code: string, email?: string) => Promise<void>
+  /** Goes on with what signing in gave. */
+  enter: (data: SignedIn) => void
   sendCodeAgain: (ticket: string) => Promise<CodeSent>
   /** Proves that it is still the same person. It never needs a code. */
   confirm: (password: string) => Promise<unknown>
   /** `proof` is what the right code for a forgotten password gave. */
-  resetPassword: (proof: string, password: string) => Promise<void>
+  resetPassword: (proof: string, password: string, email?: string) => Promise<void>
   begin: (answer: Answer<any>) => Promise<void>
   signOut: () => void
   /** Forgets the copy on this device and brings a new one. What waits is kept. */
@@ -86,13 +88,26 @@ export type Account = {
 /** The server has decided, so sending the same again would not help. */
 export const isRefused: (error: { status?: number }) => boolean
 /** How a phone says which one it is, and remembers the key it gets for the next time. */
-type DeviceIs = { about: () => { name: string; key?: string }; keep: (key: string) => void }
+type DeviceIs = {
+  about: (email?: string) => { name: string; key?: string }
+  keep: (key: string, email?: string) => void
+}
+/** What the server gives a phone that has signed in. */
+export type SignedIn = { me: Me; token?: string; device?: string; step?: undefined }
+export function createDoor(options: { request: Request; device?: DeviceIs }): {
+  signIn: (email: string, password: string) => Promise<SignedIn | CodeStep>
+  enterCode: (ticket: string, code: string, email?: string) => Promise<SignedIn>
+  sendCodeAgain: (ticket: string) => Promise<CodeSent>
+  resetPassword: (proof: string, password: string, email?: string) => Promise<unknown>
+}
 export function createAccount(options: {
   request: Request
   secret?: Secret
   disk?: Disk
   queue?: Disk
   device?: DeviceIs
+  /** Whose account it is, on a device that holds several. */
+  owner?: Pick<Me, 'id' | 'name' | 'email' | 'role'>
 }): Account
 export function withPassword<T>(task: () => Promise<T>, confirm: () => Promise<boolean>): Promise<T>
 export function httpFor(account: Account): Http

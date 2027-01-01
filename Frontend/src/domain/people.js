@@ -1,12 +1,11 @@
 // Who may do what, and the words around it. The server and both apps ask here, so they always agree.
 
-/** One account runs MoneyManager. Everybody else has money of their own and looks after nobody. */
+/** There is one super admin. Everybody else has an ordinary account, or several, and looks after nobody. */
 const superAdmin = 'Super admin'
 export const isSuper = (me) => me.role === superAdmin
 /**
- * The account that runs MoneyManager and has no money in it. It opens the control centre, and the server refuses it
- * everything about money. A super admin from before version 3 still has a ledger, and keeps it until they make an account
- * of its own for this.
+ * The account of the super admin, with no money in it. It opens the super admin page, and the server refuses it everything
+ * about money. A super admin from before version 3 still has a ledger, until they give their money an account of its own.
  */
 export const isControl = (me, ledger) => isSuper(me) && !ledger
 export const leads = (me, person) => isSuper(me) && !isSuper(person)
@@ -87,8 +86,6 @@ export const historyWords = {
   'address-back': 'New email address taken back',
   'address-yes': 'Said yes to the new address',
   'address-no': 'Said no to the new address',
-  promote: 'Made an admin',
-  demote: 'Became an ordinary account',
   'access-on': 'Sign-in switched on',
   'access-off': 'Sign-in switched off',
   reset: 'New password given',
@@ -98,6 +95,7 @@ export const historyWords = {
   erase: 'Erased for good',
   left: 'Deleted their own account',
   super: 'Super admin handed over',
+  apart: 'Moved out of the super admin account',
   // Kept from before there was a super admin.
   invite: 'Account created',
   role: 'Role changed',
@@ -113,8 +111,6 @@ export const historyIcons = {
   'address-back': 'repeat',
   'address-yes': 'check',
   'address-no': 'close',
-  promote: 'shield',
-  demote: 'user',
   'access-on': 'check',
   'access-off': 'lock',
   reset: 'key',
@@ -124,6 +120,7 @@ export const historyIcons = {
   erase: 'trash',
   left: 'trash',
   super: 'shield',
+  apart: 'user',
 }
 /** Things that the owner of an account did, and nobody else. */
 export const byOwner = ['left', 'address-yes', 'address-no']

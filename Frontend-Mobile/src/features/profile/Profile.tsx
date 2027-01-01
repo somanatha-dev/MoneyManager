@@ -12,7 +12,6 @@ import { reminderCommand } from '@/domain/commands.js'
 import { clock, effective, label, twelve } from '@/domain/model.js'
 import { askShort, askTitle } from '@/domain/moving.js'
 import { ordinal } from '@/domain/observe.js'
-import { apartCommand, apartHow, apartNote, apartText, apartTitle } from '@/domain/control.js'
 import { accessText, initials, isSuper, showMobile } from '@/domain/people.js'
 import { build, fix, version } from '@/lib/version'
 import { reportsPromise } from '@/domain/privacy.js'
@@ -22,6 +21,7 @@ import { useLock } from '@/state/lock'
 import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
+import { Accounts, Separate } from '@/features/accounts/Accounts'
 import { waysOf } from '@/features/lock/LockSheet'
 import { ReportsCard } from './ErrorReports'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow'
@@ -52,12 +52,14 @@ function ProfileHero() {
           <Text center accessibilityRole="header" style={[display(31, -0.035, 1.15), { marginTop: 6 }]}>
             {me.name}
           </Text>
-          <View style={[styles.role, { backgroundColor: hero.chip }]}>
-            <Icon name="shield" size={17} />
-            <Text kind="label" color="ink">
-              {me.role}
-            </Text>
-          </View>
+          {isSuper(me) && (
+            <View style={[styles.role, { backgroundColor: hero.chip }]}>
+              <Icon name="shield" size={17} />
+              <Text kind="label" color="ink">
+                {me.role}
+              </Text>
+            </View>
+          )}
         </View>
       </View>
     </HeroColors>
@@ -83,7 +85,7 @@ function Payday() {
   return <Detail icon="calendar" name="Payday" value={payday ? ordinal(payday) + ' of every month' : 'Not set'} />
 }
 
-/** Also in the control centre, which has no amounts to hide and no payday. */
+/** Also on the super admin page, which has no amounts to hide and no payday. */
 export function Contact() {
   const { accounts, control, prefs, changePrefs, scheme, setTheme, open } = useApp()
   const { me } = accounts
@@ -230,7 +232,7 @@ function Appearance() {
   )
 }
 
-/** In the control centre. In the app with money both are among the rest of its setup. */
+/** On the super admin page. In the app with money both are among the rest of its setup. */
 export function ThisPhone() {
   return (
     <Card>
@@ -282,7 +284,7 @@ function Setup() {
   )
 }
 
-/** Also in the control centre. Its account has no plan and no assistant, and can only be handed over. */
+/** Also on the super admin page. Its account has no plan and no assistant, and can only be handed over. */
 export function Account() {
   const { accounts, control, assist, open } = useApp()
   const { me } = accounts
@@ -366,7 +368,7 @@ export function ThisApp() {
         title={'Version ' + version}
         text={build ? `Build ${build}${latest ?? ''}` : 'Only for trying things out'}
       />
-      {/* Whoever has it on already can also switch it off. The super admin may use this phone for their own money. */}
+      {/* Whoever has it on already can also switch it off. The super admin also has an account with money on this phone. */}
       {on !== null && (on || isSuper(accounts.me)) && (
         <RowItem
           lead={<Tile icon="download" />}
@@ -387,26 +389,6 @@ export function ThisApp() {
   )
 }
 
-/** For a super admin from before version 3, until they have made an account of its own for that. */
-function Apart() {
-  const { raised } = useTheme().colors
-  return (
-    <Card style={{ gap: 10 }}>
-      <Text kind="heading" accessibilityRole="header">
-        {apartTitle}
-      </Text>
-      <Text>{apartText}</Text>
-      <Text>{apartHow}</Text>
-      <View style={[styles.command, { backgroundColor: raised }]}>
-        <Text selectable kind="small">
-          {apartCommand}
-        </Text>
-      </View>
-      <Text kind="sub">{apartNote}</Text>
-    </Card>
-  )
-}
-
 export function Profile() {
   const { accounts } = useApp()
   const { columns, insets } = useLayout()
@@ -418,8 +400,9 @@ export function Profile() {
         <Columns
           parts={[
             panel && { key: 'hero', node: <ProfileHero /> },
+            { key: 'accounts', node: <Accounts /> },
+            isSuper(accounts.me) && { key: 'separate', node: <Separate /> },
             { key: 'contact', node: <Contact /> },
-            isSuper(accounts.me) && { key: 'apart', side: 'right', node: <Apart /> },
             isSuper(accounts.me) && { key: 'people', side: 'right', node: <PeopleCard /> },
             isSuper(accounts.me) && { key: 'reports', side: 'right', node: <ReportsCard /> },
             { key: 'setup', side: 'right', node: <Setup /> },
@@ -448,6 +431,5 @@ const styles = StyleSheet.create({
     borderRadius: 17,
   },
   detail: { flexDirection: 'row', alignItems: 'center', gap: 14, minHeight: 63, paddingVertical: 9 },
-  command: { paddingVertical: 12, paddingHorizontal: 14, borderRadius: 16 },
   short: { flexDirection: 'row', alignItems: 'center', gap: 14, marginTop: 10, marginBottom: 16 },
 })

@@ -39,16 +39,43 @@ function isTouched([path], { ledger, changes }) {
 }
 
 /**
+ * Signing in, before it is known who that is. `device` is how a phone says which one it is: `about(email)` gives its name
+ * and the key it was given for that account the last time, and `keep(key, email)` remembers the next one. A browser has
+ * cookies for that.
+ */
+export function createDoor({ request, device }) {
+  const about = (email) => (device ? { device: device.about(email) } : {})
+  async function ask(path, body, email) {
+    const { data } = await request(path, { method: 'POST', body })
+    if (data.device) device?.keep(data.device, email)
+    return data
+  }
+  return {
+    /**
+     * Gives back who it is, or what the next step needs when this device still has to prove itself with a code: a
+     * `ticket`, where the code went, and when the next one can be sent.
+     */
+    signIn: (email, password) => ask('/auth/sessions', { email, password, ...about(email) }, email),
+    /** `code` came by email, or is one of the codes on paper. */
+    enterCode: (ticket, code, email) => ask('/auth/sessions/code', { ticket, code, ...about(email) }, email),
+    sendCodeAgain: (ticket) => ask('/auth/sessions/code/again', { ticket }),
+    /** After a code for a forgotten password. This device is a known one afterwards, so signing in needs no second code. */
+    resetPassword: (proof, password, email) =>
+      ask('/auth/recovery/complete', { token: proof, password, ...about(email) }, email),
+  }
+}
+
+/**
  * The ledger of whoever is signed in. A change shows at once, waits in a list on this device, and is sent in the
  * background, so nobody waits for a save, and it also works without a connection.
  *
  * `request` asks the server. It answers with `{ data, meta }`, or throws an error with `status` and `code`. `secret`
  * holds the key of whoever is signed in, for an app that has no cookies. `disk` keeps a copy of the ledger, so that the
- * next start does not have to wait for it, and `queue` keeps what was not sent yet. `device` is how a phone says which one
- * it is: `about()` gives its name and the key it was given last, and `keep(key)` remembers the next one. A browser has a
- * cookie for that.
+ * next start does not have to wait for it, and `queue` keeps what was not sent yet. For `device` see createDoor. `owner` is
+ * whose account this is, for a device that holds several. Without it, it is whoever signed in last.
  */
-export function createAccount({ request, secret = nowhere, disk = nowhere, queue = disk, device }) {
+export function createAccount({ request, secret = nowhere, disk = nowhere, queue = disk, device, owner }) {
+  const door = createDoor({ request, device })
   let state = signedOut
   let held = nothing
   let token = secret.read()
@@ -263,26 +290,15 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
 
   // ---- Coming and going
 
-  const thisDevice = () => (device ? { device: device.about() } : {})
-  /**
-   * Signs in, or gives back what the next step needs when this device still has to prove itself with a code: a `ticket`,
-   * where the code went, and when the next one can be sent.
-   */
+  /** Signs in, or gives back what the next step needs. */
   async function signIn(email, password) {
-    const body = { email, password, ...thisDevice() }
-    const { data } = await request('/auth/sessions', { method: 'POST', body })
+    const data = await door.signIn(email, password)
     if (data.step) return data
     enter(data)
   }
-  /** `code` came by email, or is one of the codes on paper. */
-  async function enterCode(ticket, code) {
-    const { data } = await request('/auth/sessions/code', { method: 'POST', body: { ticket, code, ...thisDevice() } })
-    enter(data)
-  }
-  const sendCodeAgain = async (ticket) =>
-    (await request('/auth/sessions/code/again', { method: 'POST', body: { ticket } })).data
+  const enterCode = async (ticket, code, email) => enter(await door.enterCode(ticket, code, email))
+  /** Goes on with what signing in gave. */
   function enter(data) {
-    if (data.device) device?.keep(data.device)
     const old = token
     token = data.token
     secret.write(token)
@@ -340,12 +356,6 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
   }
   /** Proves that it is still the same person. Nothing else changes, and it never needs a code. */
   const confirm = (password) => call('/auth/confirm', { method: 'POST', body: { password } })
-  /** After a code for a forgotten password. This device is a known one afterwards, so signing in needs no second code. */
-  async function resetPassword(proof, password) {
-    const body = { token: proof, password, ...thisDevice() }
-    const { data } = await request('/auth/recovery/complete', { method: 'POST', body })
-    if (data.device) device?.keep(data.device)
-  }
   /** This signs out every device, so this one signs in again with the new password. */
   const changePassword = (password, currentPassword) =>
     alone(async () => {
@@ -419,8 +429,8 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     })
   }
 
-  const owner = disk.read('owner')
-  if (token && owner) load(owner)
+  const last = owner ?? disk.read('owner')
+  if (token && last) load(last)
 
   return {
     get: () => state,
@@ -447,9 +457,10 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     flush: () => void (writing && flush()),
     signIn,
     enterCode,
-    sendCodeAgain,
+    enter,
+    sendCodeAgain: door.sendCodeAgain,
     confirm,
-    resetPassword,
+    resetPassword: async (...words) => void (await door.resetPassword(...words)),
     begin,
     signOut,
     startAgain,

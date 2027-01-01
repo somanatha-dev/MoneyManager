@@ -77,7 +77,8 @@ test('a new phone asks for the code, and is a known one afterwards', async () =>
     device: { name: expect.any(String) },
   })
   expect(account.get().me?.id).toBe('u1')
-  expect(deviceSafe.read()).toBe(key('n'))
+  // One for each account, so nothing shows that several are on the same phone.
+  expect(JSON.parse(deviceSafe.read()!)).toEqual({ 'asha@example.com': key('n') })
   saysNot('Enter the code')
 })
 

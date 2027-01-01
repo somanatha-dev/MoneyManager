@@ -14,19 +14,20 @@ import type { LedgerData, Preferences } from '@/types'
 import { account } from './account'
 import { accountsOf } from './accounts'
 import { homeDefaults, type AppState, type SaveLedger, type Toast } from './app'
-import { lock } from './lock'
 import type { AnySheet, SheetKind, SheetStack } from './sheets'
-import { loadPhone, store, type ReminderState } from './store'
+import { loadPhone, loadReminders, store, type ReminderState } from './store'
 import { useClock } from './useClock'
 import { useLedgerView } from './useLedgerView'
 import { useNightlyReminder } from './useNightlyReminder'
+import { useSeveral } from './useSeveral'
 
 // These change saved figures, so they never open while amounts are hidden.
 const needsAmounts: SheetKind[] = ['salary', 'budget', 'opening', 'setup', 'payment', 'editBill', 'resume', 'begin']
 // These work before an account has a ledger. Everything else first asks for the starting numbers.
 const needsNothing: SheetKind[] = [
   ...(['begin', 'backup', 'choice', 'confirm', 'confirmEmail', 'custom', 'devices', 'invite', 'leave'] as const),
-  ...(['lock', 'me', 'password', 'privacy', 'recoveryCodes', 'report', 'reports', 'reveal', 'signOut'] as const),
+  ...(['lock', 'me', 'password', 'privacy', 'recoveryCodes', 'report', 'reports', 'reveal'] as const),
+  ...(['separate', 'signOut'] as const),
   ...(['history', 'newAddress', 'person', 'personDetails', 'personPassword', 'removePerson'] as const),
 ]
 const notSaved = 'Could not save. What you typed is still here. Free up some space on your phone, then try again.'
@@ -54,11 +55,16 @@ export function useSavedLedger(
   const phone = useColorScheme() === 'dark' ? 'dark' : 'light'
   const [kept] = useState(loadPhone)
   const [device, setDevice] = useState(kept.prefs)
-  const [reminders, setReminders] = useState(kept.reminders)
   // Shown behind the first questions of a new account. It is empty, and never saved.
   const [blank] = useState(() => migrateLedger(fresh(today)))
   const { me, offline, waiting, problem: refused } = online
   const started = !!online.db
+  const who = me?.id ?? ''
+  const { list } = useSeveral()
+  // What was asked already is kept for each account. Before there could be several, it was one for the phone.
+  const [asked, setAsked] = useState({ who, reminders: loadReminders(who) })
+  if (asked.who !== who) setAsked({ who, reminders: loadReminders(who) })
+  const { reminders } = asked
   // While the ledger is on its way for the first time, nobody knows yet whether there is one.
   const control = !!me && online.loaded && isControl(me, online.db)
   const db = online.db ?? blank
@@ -71,7 +77,9 @@ export function useSavedLedger(
   const sheetOpen = sheets.length > 0
 
   useNightlyReminder({
-    on: started && db.enabled && !!prefs.notify,
+    who: started ? who : '',
+    name: list.length > 1 && me ? me.name : '',
+    on: db.enabled && !!prefs.notify,
     time: db.reminder,
     today,
     reviewed: db.reviewed,
@@ -95,7 +103,7 @@ export function useSavedLedger(
   function open(kind: SheetKind, options: object = {}) {
     setError('')
     if (!started && !needsNothing.includes(kind)) {
-      // There is nothing to start in the control centre.
+      // There is nothing to start on the super admin page.
       if (control) return
       kind = 'begin'
     }
@@ -157,6 +165,22 @@ export function useSavedLedger(
 
   // ---- Keeping up with the server
 
+  // Another account is open, or none. Nothing of the one before stays on screen.
+  const before = useRef({ who, control })
+  const letGo = useEffectEvent((wasControl: boolean) => {
+    clear()
+    setToast(null)
+    setError('')
+    startOver()
+    // Whoever is next begins on the first page. The super admin page goes away as a whole.
+    if (!wasControl) goTo('Home')
+  })
+  useEffect(() => {
+    const last = before.current
+    before.current = { who, control }
+    if (last.who && last.who !== who) letGo(last.control)
+  }, [who, control])
+
   // Asks what is new when the app opens or comes back, and now and then while it is open.
   const signedIn = !!me
   const look = useEffectEvent(() => void account.look((started || control) && sheetOpen))
@@ -177,7 +201,7 @@ export function useSavedLedger(
       listener.remove()
       stop()
     }
-  }, [signedIn])
+  }, [signedIn, who])
   // Files that were made for sharing hold every entry. They go with the account, also when someone else ended it.
   useEffect(() => {
     if (!signedIn) clearBackups()
@@ -189,13 +213,13 @@ export function useSavedLedger(
     if (!needsStart) return
     const timer = setTimeout(() => askToStart(), 0)
     return () => clearTimeout(timer)
-  }, [needsStart])
+  }, [needsStart, who])
 
   // ---- The nightly review
 
   function storeReminders(next: ReminderState) {
-    setReminders(next)
-    if (!store('reminders', next)) setError('The reminder could not be saved on this phone.')
+    setAsked({ who, reminders: next })
+    if (!store('reminders.' + who, next)) setError('The reminder could not be saved on this phone.')
   }
   function snooze(day: string) {
     storeReminders({ ...reminders, snooze: { date: day, until: Date.now() + 900000, who: accounts.me.id } })
@@ -231,6 +255,7 @@ export function useSavedLedger(
     warning: error || (prefs.hidden ? refused.replace(/₹[\d,.]+/g, '••••') : refused) || kept.error,
     notice: signedIn && offline ? connection : '',
     accounts,
+    askPassword: confirm,
     control,
     started,
     unsent: waiting.length,
@@ -266,19 +291,10 @@ export function useSavedLedger(
     async leave(password, code) {
       const step = await account.closeAccount(password, code)
       if (step) return step
-      // The lock of this app belonged to them as well.
-      if (lock.get().kept?.who === accounts.me.id) lock.turnOff()
-      clear()
-      setToast(null)
-      startOver()
-      goTo('Home')
     },
     signOut() {
       clear()
       setToast(null)
-      startOver()
-      // Whoever signs in next begins on the first page. The control centre goes away as a whole.
-      if (!control) goTo('Home')
       account.signOut()
     },
     setToast,

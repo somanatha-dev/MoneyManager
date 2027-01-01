@@ -13,9 +13,11 @@ const safe = (name: string) => ({
   remove: () => void deleteItemAsync(name).catch(() => {}),
 })
 
-/** What proves to the server that this phone is signed in. */
-export const secret = safe('moneymanager.session')
+/** What proves to the server that this phone is signed in, one for each account. */
+export const sessionSafe = (id: string) => safe('moneymanager.session.' + id)
+/** The only one from before there could be several. */
+export const oldSession = safe('moneymanager.session')
 /** How the server knows this phone again when somebody signs in, see device.ts. */
 export const deviceSafe = safe('moneymanager.device')
-/** The app lock, see state/lock.ts. */
-export const lockSafe = safe('moneymanager.lock')
+/** The app lock of an account, and the only one from before there could be several. See state/lock.ts. */
+export const lockSafe = (id?: string) => safe('moneymanager.lock' + (id ? '.' + id : ''))

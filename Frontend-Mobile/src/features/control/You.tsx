@@ -1,4 +1,5 @@
 import { controlNote } from '@/domain/control.js'
+import { Accounts } from '@/features/accounts/Accounts'
 import { Promised } from '@/features/profile/PersonRow'
 import { Account, Contact, ThisApp, ThisPhone } from '@/features/profile/Profile'
 import { useApp } from '@/state/app'
@@ -10,8 +11,9 @@ export function You() {
   return (
     <ControlPage
       title="You"
-      text={me.name + ', the one super admin'}
+      text={me.name}
       parts={[
+        { key: 'accounts', node: <Accounts /> },
         { key: 'contact', node: <Contact /> },
         { key: 'note', node: <Promised icon="wallet">{controlNote}</Promised> },
         { key: 'account', side: 'right', node: <Account /> },
