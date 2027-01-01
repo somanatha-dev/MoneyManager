@@ -197,6 +197,7 @@ const answers = {
   'get /auth/csrf': strict({ csrf: secret }),
   'post /auth/sessions': strict({ me: Me, token: secret.optional(), device: secret.optional() }),
   'post /auth/sessions/code': strict({ me: Me, token: secret.optional(), device: secret.optional() }),
+  'post /me/apart': strict({ me: Me, token: secret.optional(), device: secret.optional() }),
   'post /auth/sessions/code/again': strict(codeSent),
   'post /auth/confirm': done,
   'get /me/recovery-codes': strict({ left: z.int().min(0) }),
@@ -241,7 +242,7 @@ const answers = {
   'get /admin/people/:id': Person,
   ...Object.fromEntries(
     [
-      ...['patch', 'delete', 'put /role', 'put /access', 'delete /sessions', 'post /restore', 'post /erase'],
+      ...['patch', 'delete', 'put /access', 'delete /sessions', 'post /restore', 'post /erase'],
       ...['put /address', 'delete /address'],
     ].map((action) => {
       const [method, path = ''] = action.split(' ')

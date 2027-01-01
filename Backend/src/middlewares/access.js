@@ -70,6 +70,18 @@ function cookie(req, name) {
     .find((x) => x.startsWith(name + '='))
     ?.slice(name.length + 1)
 }
+/**
+ * A browser can be signed in to several accounts at once. Each has cookies of its own: `mm_sid_` and the id of the account.
+ * Before that there was only `mm_sid`, which counts until it ends.
+ */
+const cookieOf = (name, id) => `${name}_${id}`
+/** The key of the account that a page asks for. Without a name it has to be the only one there is. */
+function sidOf(req) {
+  const who = req.get('x-account')
+  if (/^[0-9a-f]{24}$/.test(who ?? '')) return cookie(req, cookieOf('mm_sid', who)) ?? cookie(req, 'mm_sid')
+  const all = [...(req.get('cookie') ?? '').matchAll(/(?:^|;\s*)mm_sid(?:_[0-9a-f]{24})?=([^;]*)/g)]
+  return all.length === 1 ? all[0][1] : undefined
+}
 /** The version of the phone app that asks, "2.0.0 (12)". Version 1 does not say it. */
 const appOf = (req) => /^(?:android|ios) (\S{1,20} \(\w{1,9}\))/.exec(req.get('x-app') ?? '')?.[1]
 /** Somebody uses the account, so an address that waits for an answer goes on waiting. See services/moving.js. */
@@ -106,8 +118,7 @@ function policies(store, config) {
     req.native =
       !req.get('origin') &&
       !req.get('sec-fetch-site') &&
-      !cookie(req, 'mm_sid') &&
-      !cookie(req, 'mm_csrf') &&
+      !/(?:^|;\s*)mm_(?:sid|csrf)/.test(req.get('cookie') ?? '') &&
       (auth?.startsWith('Bearer ') || req.get('x-client') === 'native')
     if (!['GET', 'HEAD'].includes(req.method) && !req.native) {
       const nonce = cookie(req, 'mm_csrf')
@@ -168,7 +179,7 @@ function policies(store, config) {
   }
   async function authenticated(req, res, next) {
     const channel = req.native ? 'native' : 'web'
-    const raw = req.native ? req.get('authorization')?.slice(7) : cookie(req, 'mm_sid')
+    const raw = req.native ? req.get('authorization')?.slice(7) : sidOf(req)
     const { session, me, ledger } = raw ? await open(raw, channel) : {}
     if (!me || (req.get('x-account') && req.get('x-account') !== String(me._id)))
       fail(401, 'AUTH_REQUIRED', 'Please sign in again.')
@@ -189,11 +200,11 @@ function policies(store, config) {
     Object.assign(req, { me, session, ledger })
     next()
   }
-  // ---- The border. On one side is the account that runs MoneyManager, on the other everybody's money. Nobody is on both.
+  // ---- The border. On one side is the super admin, on the other everybody's money. Nobody is on both.
 
   /** For everything under `/admin`, see routes/accounts.js. */
   function control(req, res, next) {
-    if (!isSuper(req.me)) fail(403, 'ADMIN_ONLY', 'Only the person who runs MoneyManager can do this.')
+    if (!isSuper(req.me)) fail(403, 'ADMIN_ONLY', 'Only the super admin can do this.')
     next()
   }
   /** For everything that has to do with money, see controllers/ledger.js. */
@@ -202,7 +213,7 @@ function policies(store, config) {
       fail(
         403,
         'CONTROL',
-        'This account only runs MoneyManager. For your money, sign in with your own account.'
+        'There is no money in the super admin account. Switch to your own account for that.'
       )
     next()
   }
@@ -219,6 +230,7 @@ function policies(store, config) {
 module.exports = {
   appOf,
   cookie,
+  cookieOf,
   randomUUID,
   token,
   digest,

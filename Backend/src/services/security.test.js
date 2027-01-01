@@ -147,7 +147,7 @@ async function whoMayAsk(t, withCodes) {
     assert.ok(await works(native(token)))
     // The key of a phone is no cookie, and the other way round.
     assert.ok(!(await works({ Cookie: 'mm_sid=' + token })))
-    assert.ok(!(await works(native(cookies.mm_sid))))
+    assert.ok(!(await works(native(cookies['mm_sid_' + people.member.id]))))
     assert.ok(!(await works({ ...native(token), 'X-Account': people.victim.id })))
     const session = { _id: digest(token) }
     const change = async (set, back) => {
@@ -177,17 +177,59 @@ async function whoMayAsk(t, withCodes) {
   await t.test('a browser gets a new key each time, which no script can read', async () => {
     const planted = 'x'.repeat(43)
     const { cookies, signedIn } = await browser(people.member)
+    const name = 'mm_sid_' + people.member.id
     const again = await signIn(people.member, {
-      Cookie: `mm_sid=${planted}; mm_csrf=${cookies.mm_csrf}`,
+      Cookie: `${name}=${planted}; mm_csrf=${cookies.mm_csrf}`,
       Origin: config.origin,
       'X-CSRF-Token': cookies.mm_csrf,
     })
     const [cookie] = again.headers.getSetCookie()
-    assert.match(cookie, /^mm_sid=[\w-]{43}; /)
-    assert.ok(!cookie.includes(planted) && !cookie.includes(cookies.mm_sid))
+    assert.ok(cookie.startsWith(name + '='))
+    assert.match(cookie, /=[\w-]{43}; /)
+    assert.ok(!cookie.includes(planted) && !cookie.includes(cookies[name]))
     for (const rule of [/; HttpOnly/, /; SameSite=Strict/, /; Path=\//]) assert.match(cookie, rule)
     // Only a phone, which has no cookies, is told its key.
     assert.equal(signedIn.answer.data.token, undefined)
+  })
+
+  await t.test('one browser holds several accounts, and never mixes them up', async () => {
+    const first = await browser(people.member)
+    const as = (person, jar) => ({
+      ...first.sent(),
+      Cookie: Object.entries(jar)
+        .map((pair) => pair.join('='))
+        .join('; '),
+      ...(person ? { 'X-Account': person.id } : {}),
+    })
+    const keep = ({ headers }) =>
+      Object.fromEntries(headers.getSetCookie().map((line) => line.split(';')[0].split('=')))
+    const jar = { ...first.cookies, ...keep(await signIn(people.other, as(null, first.cookies))) }
+    const who = async (person, cookies = jar) => {
+      const { status, answer } = await ask(named('get /auth/session'), as(person, cookies))
+      return status === 200 ? answer.data.me.id : status
+    }
+    const [one, two, nobody] = [people.member, people.other, people.victim]
+    assert.deepEqual([await who(one), await who(two)], [one.id, two.id])
+    // Somebody who never signed in here, and a page that does not say whom it is for.
+    assert.deepEqual([await who(nobody), await who(null)], [401, 401])
+    // The key of one of them opens nothing under the name of another.
+    const swapped = { ...jar, ['mm_sid_' + two.id]: jar['mm_sid_' + one.id] }
+    assert.equal(await who(two, swapped), 401)
+    assert.equal(await who({ id: 'x=1; mm_sid_' + one.id }), 401)
+    // From before there were several. It counts for the one it was made for, beside the new ones.
+    const { ['mm_sid_' + one.id]: old, ...rest } = jar
+    const mixed = { ...rest, mm_sid: old }
+    assert.deepEqual(
+      [await who(one, mixed), await who(two, mixed), await who(null, mixed)],
+      [one.id, two.id, 401]
+    )
+    assert.equal(await who(null, { mm_sid: old }), one.id)
+    // Signing out of one leaves the other alone.
+    const out = await ask(named('delete /auth/session'), as(two, mixed))
+    assert.deepEqual(Object.keys(keep(out)), ['mm_sid_' + two.id])
+    assert.deepEqual([await who(two, mixed), await who(one, mixed)], [401, one.id])
+    const last = await ask(named('delete /auth/session'), as(one, mixed))
+    assert.deepEqual(Object.keys(keep(last)).sort(), ['mm_sid', 'mm_sid_' + one.id])
   })
 
   await t.test('nobody else can do anything the super admin can', async () => {

@@ -308,6 +308,9 @@ function browser(config) {
   return { ask, jar, start: async () => (csrf = (await ask('GET', '/auth/csrf')).csrf) }
 }
 
+/** The cookie of the one account that is signed in here. Its name ends with the id of the account. */
+const ownCookie = (jar, name) => [...jar.keys()].find((key) => key.startsWith(name + '_'))
+
 test('a device that has entered a code is known, for as long as it should be', async (t) => {
   const stageOf = await stage(t)
   const { store, config, owner, chief, messages, client, login, enter, signIn, lastCode, boss, mira } =
@@ -323,7 +326,7 @@ test('a device that has entered a code is known, for as long as it should be', a
     await start()
     const { ticket } = await ask('POST', '/auth/sessions', credentials(), 202)
     assert.equal(messages.at(-1).where, 'Chrome on Windows')
-    assert.ok(!jar.has('mm_sid') && !jar.has('mm_device'))
+    assert.ok(!ownCookie(jar, 'mm_sid') && !ownCookie(jar, 'mm_device'))
     await ask('POST', '/auth/sessions/code', { ticket, code: lastCode(), remember }, 201)
     return { ask, jar }
   }
@@ -331,7 +334,8 @@ test('a device that has entered a code is known, for as long as it should be', a
   await t.test('a browser for thirty days, also after signing out', async () => {
     const { ask, jar } = await known()
     await ask('DELETE', '/auth/session')
-    const key = jar.get('mm_device')
+    const cookie = ownCookie(jar, 'mm_device')
+    const key = jar.get(cookie)
     // Signed out, it is still in the list, or nobody could make it forgotten.
     const listed = async () => (await mine('auth/devices')).data.devices.filter((x) => x.knownUntil)
     const [{ name, current, knownUntil, ...rest }] = await listed()
@@ -341,12 +345,12 @@ test('a device that has entered a code is known, for as long as it should be', a
     await ask('POST', '/auth/sessions', credentials(), 201)
     assert.equal((await listed()).length, 0)
     // The key changes, and the old one is worth nothing.
-    assert.notEqual(jar.get('mm_device'), key)
+    assert.notEqual(jar.get(cookie), key)
     const thief = browser(config)
     await thief.start()
-    thief.jar.set('mm_device', key)
+    thief.jar.set(cookie, key)
     await thief.ask('POST', '/auth/sessions', credentials(), 202)
-    const device = { secret: digest(jar.get('mm_device')) }
+    const device = { secret: digest(jar.get(cookie)) }
     const { trustedUntil } = await store.devices.findOne(device).lean()
     assert.ok(Math.abs(trustedUntil - Date.now() - 30 * day) < minute)
     await store.devices.updateOne(device, { $set: { trustedUntil: new Date(Date.now() - 1000) } })

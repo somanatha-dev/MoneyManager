@@ -9,6 +9,9 @@ const chrome =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/143.0.0.0 Safari/537.36'
 const nobodysId = 'a'.repeat(24)
 
+/** The cookie of the one account that is signed in here. Its name ends with the id of the account. */
+const ownCookie = (jar, name) => [...jar.keys()].find((key) => key.startsWith(name + '_'))
+
 test('a browser is named in a few words, and nothing else of what it says is kept', () => {
   for (const [agent, name] of [
     [chrome, 'Chrome on Windows'],
@@ -67,7 +70,8 @@ test('your devices', async (t) => {
         const [name, value] = line.split(';')[0].split('=')
         if (value) jar.set(name, value)
         else jar.delete(name)
-        if (name === 'mm_device') assert.match(line, /HttpOnly.*SameSite=Strict|SameSite=Strict.*HttpOnly/i)
+        if (name.startsWith('mm_device'))
+          assert.match(line, /HttpOnly.*SameSite=Strict|SameSite=Strict.*HttpOnly/i)
       }
       const answer = await response.json()
       assert.equal(response.status, status, JSON.stringify(answer.error))
@@ -87,7 +91,8 @@ test('your devices', async (t) => {
   await t.test('a browser is one device, however often somebody signs in with it', async () => {
     const laptop = browser()
     assert.deepEqual(Object.keys(await laptop.enter()), ['me'])
-    const first = laptop.jar.get('mm_device')
+    const cookie = ownCookie(laptop.jar, 'mm_device')
+    const first = laptop.jar.get(cookie)
     await laptop.enter()
     await laptop.enter()
     assert.equal(await store.devices.countDocuments(), 1)
@@ -97,9 +102,9 @@ test('your devices', async (t) => {
       [['Chrome on Windows', 'web', true, undefined]]
     )
     // The key changes each time, so an old one that was copied leads to nothing.
-    assert.notEqual(laptop.jar.get('mm_device'), first)
+    assert.notEqual(laptop.jar.get(cookie), first)
     const thief = browser()
-    thief.jar.set('mm_device', first)
+    thief.jar.set(cookie, first)
     await thief.enter()
     assert.equal(await store.devices.countDocuments(), 2)
     await start()

@@ -4,7 +4,7 @@ const assert = require('node:assert/strict')
 const { randomUUID } = require('node:crypto')
 const { startTest, createClient, join } = require('../db/testStore')
 const { eraseAccounts } = require('../db/cleaner')
-const { endAdmins, makeSuperAdmin } = require('./identity')
+const { forgetAdmins, makeSuperAdmin } = require('./identity')
 const { createMessages } = require('./messages')
 const { sample } = require('../../../Frontend/tests/fixtures/ledger.js')
 
@@ -16,7 +16,6 @@ const base = 'admin/people'
 const requests = [
   ['PATCH', '', { name: 'New Name', phone: '98765 43210' }],
   ['PATCH', '', { email: 'moved@example.test' }],
-  ['PUT', '/role', { role: 'Member' }],
   ['PUT', '/access', { on: false }],
   ['PUT', '/access', { on: true }],
   ['DELETE', '/sessions', null],
@@ -91,42 +90,46 @@ test('roles', async (t) => {
     )
   })
 
-  await t.test('there are no admins any more, and the apps of version 2 are told so', async () => {
+  await t.test('nobody can be made an admin, because there are none', async () => {
     const add = (who, role, status) =>
       people[who](base, { name: 'X', email: randomUUID() + '@example.test', role }, { status })
     await add('boss', 'Super admin', 422)
-    const { error } = await add('boss', 'Admin', 409)
-    assert.equal(error.code, 'NO_ADMINS')
+    await add('boss', 'Admin', 422)
     await add('boss', 'Member', 201)
     await add('Mira', 'Member', 403)
-    assert.equal(
-      (await act('boss', 'Mira', 'PUT', '/role', { role: 'Admin' }, { status: 409 })).code,
-      'NO_ADMINS'
-    )
-    await act('boss', 'Mira', 'PUT', '/role', { role: 'Super admin' }, { status: 422 })
-    assert.equal((await act('boss', 'Mira', 'PUT', '/role', { role: 'Member' })).person.role, 'Member')
+    for (const role of ['Admin', 'Super admin', 'Member'])
+      await act('boss', 'Mira', 'PUT', '/role', { role }, { status: 404 })
+    assert.equal((await read('Mira')).role, 'Member')
     const again = await boss(base, { name: 'X', email: at('MIRA') }, { status: 409 })
     assert.equal(again.error.code, 'EMAIL_TAKEN')
   })
 
-  await t.test('whoever was an admin has an ordinary account now, and keeps everything', async () => {
-    await people.Anil('ledger', {}, { status: 201, version: 0 })
-    await store.users.updateOne({ _id: ids.Anil }, { $set: { role: 'Admin' } })
-    // Also before the clean-up has seen it.
-    for (const path of [base, 'admin/history', 'admin/reports'])
-      await people.Anil(path, null, { status: 403 })
-    const { revision } = await store.users.findById(ids.Anil).lean()
-    await endAdmins(store)
-    await endAdmins(store)
-    const now = await store.users.findById(ids.Anil).lean()
-    assert.deepEqual([now.role, now.revision], ['Member', revision + 1])
-    assert.ok((await people.Anil('bootstrap')).data.ledger)
-    const { events } = (await people.Anil('me/history')).data
-    assert.deepEqual(
-      events.map(({ action }) => action),
-      ['demote', 'create']
-    )
-  })
+  await t.test(
+    'whoever was an admin in version 2 has an ordinary account, and nothing tells of it',
+    async () => {
+      await people.Anil('ledger', {}, { status: 201, version: 0 })
+      const { _id } = await store.users.findById(ids.Anil).lean()
+      // As an old backup would bring it back. The database itself no longer takes it.
+      const before = { $set: { role: 'Admin' } }
+      await assert.rejects(store.users.collection.updateOne({ _id }, before), { code: 121 })
+      await store.users.collection.updateOne({ _id }, before, { bypassDocumentValidation: true })
+      await store.audit.create({ actor: ids.boss, target: _id, action: 'promote', at: new Date() })
+      // Also before the clean-up has seen it.
+      for (const path of [base, 'admin/history', 'admin/reports'])
+        await people.Anil(path, null, { status: 403 })
+      const { revision } = await store.users.findById(ids.Anil).lean()
+      await forgetAdmins(store)
+      await forgetAdmins(store)
+      const now = await store.users.findById(ids.Anil).lean()
+      assert.deepEqual([now.role, now.revision], ['Member', revision + 1])
+      assert.ok((await people.Anil('bootstrap')).data.ledger)
+      const { events } = (await people.Anil('me/history')).data
+      assert.deepEqual(
+        events.map(({ action }) => action),
+        ['create']
+      )
+    }
+  )
 
   await t.test('two changes at once: one wins, and the other is told', async () => {
     const { revision } = await read('Mira')

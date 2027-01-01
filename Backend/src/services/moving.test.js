@@ -20,7 +20,7 @@ const secret = 'Doctor, nobody may know'
 async function stage(t, options = {}) {
   const messages = []
   const codes = { by: 'email', send: async (to, code) => messages.push({ to, code }) }
-  const test = await startTest({ codes, codesPerAddress: 10000, changesByAdmin: 10000, ...options })
+  const test = await startTest({ codes, codesPerAddress: 10000, changesBySuper: 10000, ...options })
   t.after(test.close)
   const { config, store } = test
   config.addressNotice = async (to, moving) => messages.push({ to, moving })
@@ -92,7 +92,6 @@ test('whatever the super admin tries, and in whatever order, nobody else gets in
     'put /admin/people/:id/password': [{}, { password: known }],
     'put /admin/people/:id/address': [{ email: evil }, { email: mira }],
     'delete /admin/people/:id/address': [null],
-    'put /admin/people/:id/role': [{ role: 'Admin' }, { role: 'Member' }],
     'put /admin/people/:id/access': [{ on: false }, { on: true }],
     'delete /admin/people/:id/sessions': [null],
     'delete /admin/people/:id': [null],

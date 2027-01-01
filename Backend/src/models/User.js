@@ -7,7 +7,7 @@ const schema = define({
   /** Ten digits. Codes for a forgotten password only go here on a server that cannot send emails. */
   phone: text(20, { default: '' }),
   /** Who may do what is written down in Frontend/src/domain/people.js. */
-  role: { type: String, enum: ['Super admin', 'Admin', 'Member'], required: true },
+  role: { type: String, enum: ['Super admin', 'Member'], required: true },
   tint: text(20, { required: true }),
   /** Argon2id. Left out of every read that does not ask for it. */
   password: text(300, { select: false }),

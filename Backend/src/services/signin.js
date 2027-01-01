@@ -9,7 +9,7 @@ const { forgetCode, guess, makeCode, wrong } = require('./recovery')
 
 /** More than for a forgotten password. Somebody without a computer of their own needs one for each sign-in. */
 const perDay = 10
-// Version 2 had admins as well, and a server may still say "admins".
+// A server that still says "admins" must not end up without codes.
 const groups = { off: null, super: isSuper, admins: isSuper, everyone: () => true }
 
 /**

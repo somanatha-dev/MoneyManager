@@ -1,4 +1,4 @@
-// The border between the account that runs MoneyManager and everybody's money. Every request of the API is tried from both
+// The border between the super admin and everybody's money. Every request of the API is tried from both
 // sides. The list comes from the contract, so a request that is added later is tried too, and has to be on one of them.
 const { test } = require('node:test')
 const assert = require('node:assert/strict')
@@ -73,16 +73,13 @@ test('the border between control and money', async (t) => {
     assert.ok(forControl.length >= 18, String(forControl.length))
   })
 
-  await t.test(
-    'the account that runs MoneyManager gets nothing about money, and leaves nothing',
-    async () => {
-      const before = await countAll(store)
-      await tryAll(control, forMoney, 'CONTROL')
-      assert.deepEqual(await countAll(store), before)
-      const { data } = await control('bootstrap')
-      assert.deepEqual([data.me.role, data.ledger], ['Super admin', null])
-    }
-  )
+  await t.test('the super admin gets nothing about money, and leaves nothing', async () => {
+    const before = await countAll(store)
+    await tryAll(control, forMoney, 'CONTROL')
+    assert.deepEqual(await countAll(store), before)
+    const { data } = await control('bootstrap')
+    assert.deepEqual([data.me.role, data.ledger], ['Super admin', null])
+  })
 
   await t.test('no other way of writing an address leads around it', async () => {
     for (const path of [
@@ -109,7 +106,7 @@ test('the border between control and money', async (t) => {
     await control('admin/reports')
   })
 
-  await t.test('the control centre hears what the server can do, and nothing about anybody', async () => {
+  await t.test('the super admin hears what the server can do, and nothing about anybody', async () => {
     const { data } = await control('admin/server')
     assert.deepEqual(
       [data.version, data.email, data.codes, data.codesFor, data.app],
@@ -146,6 +143,7 @@ test('a super admin from before version 3, who has money in the same account', a
   await old('ledger', { opening: { start: '2026-11-01', opening: 0 } }, { status: 201 })
   await store.users.updateOne({ email: owner.email }, { $set: { role: 'Super admin' } })
   const spend = { type: 'expense', amount: 4200, cat: 'food', date: today, time: '10:00' }
+  let secret = owner.password
 
   await t.test('everything goes on as before', async () => {
     await old('entries', spend)
@@ -156,7 +154,7 @@ test('a super admin from before version 3, who has money in the same account', a
   })
 
   await t.test('locked out, the command gives a new password and touches nothing else', async () => {
-    const next = 'Test-' + randomUUID()
+    const next = (secret = 'Test-' + randomUUID())
     assert.deepEqual(await makeSuperAdmin(store, { ...details(owner), password: next }), {
       id: owner.id,
       isNew: false,
@@ -164,6 +162,69 @@ test('a super admin from before version 3, who has money in the same account', a
     await old('me', null, { status: 401 })
     await old('auth/sessions', { email: owner.email, password: next }, { status: 201 })
     assert.equal((await old('bootstrap?since=')).data.ledger.rows.length, 1)
+  })
+
+  await t.test('the money gets an account of its own, and both are ready on the same phone', async () => {
+    const before = await store.users.findById(owner.id).select('+password').lean()
+    const now = before.email
+    const input = { name: 'Asha', email: 'asha+money@example.test', password: 'Test-' + randomUUID() }
+    await store.sessions.updateMany({}, { $set: { created: new Date(Date.now() - 3600000) } })
+    assert.equal((await old('me/apart', input, { status: 403 })).error.code, 'REAUTH')
+    await old('auth/confirm', { password: secret })
+    await old('admin/people', { name: 'Mira', email: 'mira@example.test' }, { status: 201 })
+    for (const [wrong, status, code] of [
+      [{ email: now }, 422, 'SAME'],
+      [{ password: secret }, 422, 'SAME'],
+      [{ email: 'mira@example.test' }, 409, 'EMAIL_TAKEN'],
+      [{ password: 'short' }, 422, 'INVALID'],
+    ])
+      assert.equal((await old('me/apart', { ...input, ...wrong }, { status })).error.code, code)
+    const places = await countAll(store)
+    const ask = (path, key, body) =>
+      fetch(config.origin + '/api/v1/' + path, {
+        method: body ? 'POST' : 'GET',
+        headers: { 'X-Client': 'native', Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
+        body: body && JSON.stringify(body),
+      })
+    const answer = await ask('me/apart', old.headers().Authorization.slice(7), input)
+    assert.equal(answer.status, 201)
+    const { data } = await answer.json()
+    assert.deepEqual([data.me.role, data.me.email, data.me.temporary], ['Super admin', now, false])
+    assert.notEqual(data.me.id, owner.id)
+
+    // Here the phone goes on with the money, as if nothing had happened.
+    const { me, ledger } = (await old('bootstrap?since=')).data
+    assert.deepEqual([me.id, me.role, me.name, me.email], [owner.id, 'Member', 'Asha', input.email])
+    assert.deepEqual([me.verified, ledger.rows.length], [false, 1])
+    await tryAll(old, forControl, 'ADMIN_ONLY')
+    assert.deepEqual(await countAll(store), places)
+    // And what came back opens the super admin, without signing in.
+    assert.equal((await ask('admin/people', data.token)).status, 200)
+    assert.equal((await ask('ledger/changes', data.token)).status, 403)
+    const { events } = (await (await ask('admin/history', data.token)).json()).data
+    assert.deepEqual(
+      events.map(({ action, by }) => [action, by]),
+      [
+        ['apart', ''],
+        ['create', ''],
+      ]
+    )
+
+    // Each opens with its own address and password, and with no other.
+    const enter = async (email, password, status = 201) => {
+      const { data } = await createClient(config)('auth/sessions', { email, password }, { status })
+      return data?.me.role
+    }
+    assert.equal(await enter(now, secret), 'Super admin')
+    assert.equal(await enter(input.email, input.password), 'Member')
+    await enter(now, input.password, 401)
+    await enter(input.email, secret, 401)
+    // Once is enough.
+    await old('me/apart', input, { status: 403 })
+    // For the next test, one account for both again.
+    await store.users.deleteOne({ _id: data.me.id })
+    const { name, role, email, password } = before
+    await store.users.updateOne({ _id: owner.id }, { $set: { name, role, email, password } })
   })
 
   await t.test('with another address the two are apart, and nothing is lost', async () => {
