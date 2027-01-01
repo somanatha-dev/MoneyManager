@@ -22,14 +22,16 @@ test('LOGIN_CODES says who needs a code, and a mistake in it keeps nobody out', 
     const { needsCode, warning } = readLoginCodes({ LOGIN_CODES }, { signInCode })
     return [people.map((u) => !!needsCode?.(u)), !!warning]
   }
-  const nobody = [false, false, false]
+  const nobody = [false, false]
   for (const [setting, who, warned] of [
     [undefined, nobody, false],
     ['', nobody, false],
     ['off', nobody, false],
-    ['super', [true, false, false], false],
-    [' Admins ', [true, false, false], false],
-    ['everyone', [true, true, true], false],
+    ['super', [true, false], false],
+    [' Super ', [true, false], false],
+    // The word of version 2. Whoever still has it in the settings is not left without codes.
+    ['admins', [true, false], false],
+    ['everyone', [true, true], false],
     ['everybody', nobody, true],
     ['constructor', nobody, true],
   ])

@@ -346,14 +346,14 @@ run({
       await p.goto(page.origin + '/#Profile')
       await p.reload()
       await see('Give your money its own account')
-      await see('npm.cmd run superadmin')
+      await p.getByRole('button', { name: 'Create my account' }).waitFor()
       await see('Error reports')
       await click(/^See all/)
       await see('Mira Nair')
       assert.equal(await p.locator('.control-head').count(), 0)
       const { name, email, phone, password } = boss
       await makeSuperAdmin(server.store, { name, email, phone, password })
-      // The same browser goes on with the money, and with nothing else.
+      // Somebody did it on the server, with the command for emergencies. This browser goes on with the money, and with nothing else.
       await p.reload()
       await p.locator('.app[data-page="Profile"]').waitFor()
       for (const text of ['Give your money its own account', 'Create account', 'Mira Nair']) await gone(text)
@@ -619,7 +619,11 @@ run({
         await other.signIn(boss.email, boss.password)
         await other.p.locator('.app').waitFor()
         await other.p.getByText(/^Erased on/).waitFor()
-        const events = (await (await other.p.request.get(page.origin + '/api/v1/admin/history')).json()).data.events
+        // The key of the deleted account is still in this browser, so the question says whom it is for.
+        const { _id } = await store.users.findOne({ email: boss.email }).lean()
+        const asked = { headers: { 'X-Account': String(_id) } }
+        const { data } = await (await other.p.request.get(page.origin + '/api/v1/admin/history', asked)).json()
+        const { events } = data
         assert.deepEqual([events[0].action, events[0].name], ['left', member.name])
       } finally {
         Object.assign(config, { needsCode: undefined }, before)

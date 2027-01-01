@@ -138,6 +138,13 @@
 .picker button:focus-visible {
   outline-color: var(--hero-ink);
 }
+/* On the smallest phones there are still two in a row. */
+@media (max-width: 351px) {
+  .picker button {
+    width: 132px;
+    padding-inline: 0;
+  }
+}
 @media (hover: hover) {
   .picker button:hover .circle {
     filter: brightness(1.12);

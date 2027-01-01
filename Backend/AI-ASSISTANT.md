@@ -115,7 +115,7 @@ A setting can lower a limit. A number above Groq's is ignored. Groq can change i
 | `goals`, `hints` | Savings goals and remembered categories. They are part of the ledger and of its backup | Until deleted |
 | `aibudget` | One document that counts requests. Numbers only | The last 24 hours |
 
-The choices under **Profile → Assistant** are in `users.assistant`. Chats belong to one person and one ledger. Admins cannot read them. After restoring a backup the chats start empty, and undoing the restore brings them back.
+The choices under **Profile → Assistant** are in `users.assistant`. Chats belong to one person and one ledger. Nobody else can read them, not even the super admin. After restoring a backup the chats start empty, and undoing the restore brings them back.
 
 ## Switching it off, and going back
 

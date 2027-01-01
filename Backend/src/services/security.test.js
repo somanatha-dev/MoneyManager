@@ -359,7 +359,7 @@ async function whoMayAsk(t, withCodes) {
       { verified: true },
       { _id: people.victim.id },
       { 'prefs.chart': 'Pace' },
-      { $set: { role: 'Admin' } },
+      { $set: { role: 'Super admin' } },
     ])
       await client('me', { name: 'Me', ...extra }, { method: 'PATCH', version: before.revision, status: 422 })
     assert.deepEqual(await store.users.findById(id).select('+password').lean(), before)

@@ -3,11 +3,12 @@ import { act, screen } from 'expo-router/testing-library'
 import { AppState as Phone } from 'react-native'
 import { clock, fresh } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
-import { sessionSafe } from '@/lib/secret'
+import { lockSafe, oldSession, sessionSafe } from '@/lib/secret'
 import { account, several } from '@/state/account'
 import { lock } from '@/state/lock'
+import { loadReminders } from '@/state/store'
 import type { LedgerData, Me } from '@/types'
-import { find, kept, open, pause, tap, type } from './phone'
+import { find, keep, kept, open, pause, tap, type } from './phone'
 
 // Several accounts in one app, as circles to choose from. Nothing of one may ever get into another.
 const person = (id: string, name: string, role = 'Member') =>
@@ -198,6 +199,48 @@ test('opening the app shows the circles, and asks nothing for anybody before one
   await pause(900)
   expect(again.account.get()).toMatchObject({ me: { id: 'a1' }, loaded: true })
   expect(again.account.get().db.rows[0].note).toBe('Asha lunch')
+})
+
+test('an app from before there could be several goes on without signing in, and with its lock', async () => {
+  const me = { ...asha, name: 'Asha Rao' }
+  keys.add('key-a1-old')
+  ledgers.a1 = { ...ledgers.a1!, rows: [...ledgers.a1!.rows, spend('e-new', 'From elsewhere')] as LedgerData['rows'] }
+  const copy = { db: { ...ledgers.b2!, rows: [spend('e-old', 'On this phone')] }, revision: 1, mark: 'l.0' }
+  keep('owner', me)
+  keep('account:a1', { ...copy, me, people: [], prefs: {}, prefsToSend: {} })
+  keep('waiting:a1', [
+    { key: 'k1', command: ['/entries', spend('e-wait', 'Waits')], news: { changes: null }, message: '' },
+  ])
+  keep('reminders', { sent: ['2026-12-27'] })
+  oldSession.write('key-a1-old')
+  const kind = { kind: 'digits', salt: 's', hash: 'h', finger: false, after: 60, hide: true, wrong: 0, until: 0 }
+  lockSafe().write(JSON.stringify({ who: 'a1', ...kind }))
+  let now: any
+  let itsLock: any
+  const ask = globalThis.fetch
+  jest.isolateModules(() => {
+    now = require('@/state/account')
+    itsLock = require('@/state/lock').lock
+  })
+  // Loading everything anew puts the real one back.
+  globalThis.fetch = ask
+  expect(now.several.get()).toMatchObject({ open: 'a1', choosing: false, list: [{ id: 'a1', name: 'Asha Rao' }] })
+  expect(itsLock.get()).toMatchObject({ locked: true, kept: { who: 'a1' } })
+  // What is on the phone is there at once, with what waits.
+  expect(now.account.get()).toMatchObject({ me: { id: 'a1' }, loaded: true, waiting: [{ key: 'k1' }] })
+  await now.account.sync(true)
+  await pause()
+  expect(asked.filter(({ path }) => path === '/auth/sessions')).toEqual([])
+  expect(new Set(asked.map(({ who }) => who))).toEqual(new Set(['a1']))
+  expect(asked.filter(({ path }) => path === '/entries')).toHaveLength(1)
+  expect(now.account.get().db.rows.map(({ note }: any) => note)).toContain('From elsewhere')
+  expect(loadReminders('a1')).toEqual({ sent: ['2026-12-27'] })
+  // The next start finds it in its new place.
+  expect(sessionSafe('a1').read()).toBe('key-a1-old')
+  now.account.signOut()
+  expect([oldSession.read(), sessionSafe('a1').read()]).toEqual([null, null])
+  lockSafe().remove()
+  localStorage.clear()
 })
 
 test('after a while the circles come back, but not over something half typed', async () => {
