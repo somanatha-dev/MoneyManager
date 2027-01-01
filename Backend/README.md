@@ -223,7 +223,7 @@ With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY
 
 ### Error reports
 
-When an app or the server makes a mistake, the super admin finds it in the super admin page, under **Health**. [DEPLOY.md](../DEPLOY.md#error-reports) says how to read one.
+When an app or the server makes a mistake, the super admin finds it on the super admin page, under **Health**. [DEPLOY.md](../DEPLOY.md#error-reports) says how to read one.
 
 - **Nothing private can get in.** An error can repeat what somebody typed, such as "Choose the first due date for Rent". So its words are not cleaned, they are compared with a list of what JavaScript, React and Expo say about a mistake. Only what is on the list is sent. The list is in `Frontend/src/domain/report.js`. The app uses it before it sends a report, and the server uses it once more.
 - **What somebody writes about a crash** is kept, without numbers, addresses and links.

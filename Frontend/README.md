@@ -29,7 +29,7 @@ In Backend run `npm.cmd run db` once, then `npm.cmd run dev`. In another termina
 
 ## Themes and sizes
 
-Both themes share the same components and layout. Colours live only in `src/styles/themes`: `light.css`, `dark.css`, and `control.css` for what is different in the super admin page. To add one, name it in both files and use that name in a layout file. `npm test` fails if a theme misses a colour or if text is too faint to read.
+Both themes share the same components and layout. Colours live only in `src/styles/themes`: `light.css`, `dark.css`, and `control.css` for what is different on the super admin page. To add one, name it in both files and use that name in a layout file. `npm test` fails if a theme misses a colour or if text is too faint to read.
 
 The layout changes at 700 px (two columns) and 960 px (the side rail replaces the bottom bar), and it works from 320 px up. People who ask their device for less movement get none.
 

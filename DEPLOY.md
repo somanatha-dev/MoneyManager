@@ -212,7 +212,7 @@ An entry takes about 320 bytes, so the warning comes after roughly a million ent
 
 1. In Atlas, open **Browse Collections** and look which collection is the largest. Only look, and change nothing there.
 2. `turns` and `conversations` are chats. Everyone can delete their own under **Assistant**, and switch **Save my chats** off.
-3. **People** in the super admin page lists deleted accounts. **Erase** frees their room at once instead of after 30 days.
+3. **People** on the super admin page lists deleted accounts. **Erase** frees their room at once instead of after 30 days.
 4. Anything beyond that needs a larger database, and that costs money. Make a backup before you move.
 
 ## From a change to the real server
