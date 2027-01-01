@@ -80,11 +80,9 @@ export function SignIn() {
   const place = useAnimatedStyle(() => ({ transform: [{ translateY: -lifted.get() }] }))
   const greet = useAnimatedStyle(() => ({ opacity: beside ? 1 : 1 - Math.min(1, lifted.get() / 120) }))
   return (
-    <Animated.View
-      entering={FadeIn.duration(220)}
-      exiting={FadeOut.duration(200)}
-      style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }]}
-    >
+    // It is there at once. On Android something that fades in starts out invisible, and when all the pages behind it
+    // change at the same moment, as after the control centre, it sometimes stayed that way.
+    <Animated.View exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }]}>
       <Backdrop colours={hero.backdrop} />
       <StatusBar style="light" />
       <View style={[styles.room, beside && styles.beside]}>
@@ -122,7 +120,7 @@ export function SignIn() {
                 bounces={false}
                 contentContainerStyle={[styles.form, { paddingBottom: bottom + need - lift }]}
               >
-                <Animated.View key={step} entering={FadeIn.duration(220)}>
+                <Animated.View key={step} entering={at === 'login' ? undefined : FadeIn.duration(220)}>
                   <StepForm progress={progress} go={go} />
                 </Animated.View>
               </ScrollView>

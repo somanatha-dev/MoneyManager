@@ -1,7 +1,7 @@
 import { StatusBar } from 'expo-status-bar'
 import type { ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { FadeIn, FadeOut } from 'react-native-reanimated'
+import Animated, { FadeOut } from 'react-native-reanimated'
 import { Backdrop } from '@/components/Backdrop'
 import { BrandMark } from '@/components/Icon'
 import { Text } from '@/components/Text'
@@ -11,8 +11,8 @@ import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 export function Cover({ title, children }: { title: string; children: ReactNode }) {
   const { hero } = useTheme()
   return (
+    // At once, and not with a fade. See SignIn.
     <Animated.View
-      entering={FadeIn.duration(180)}
       exiting={FadeOut.duration(220)}
       style={[StyleSheet.absoluteFill, styles.room, { backgroundColor: hero.solid }]}
     >

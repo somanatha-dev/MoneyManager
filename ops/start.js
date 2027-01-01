@@ -187,6 +187,7 @@ async function use(apk) {
       adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
       await signIn(boss)
       await see('Control centre')
+      await see('Create account')
       await open('Health', 'Right now')
       if (look().some(seen('Add an entry'))) throw Object.assign(Error('There is money.'), { ofTheApp: true })
     })
@@ -199,6 +200,14 @@ async function use(apk) {
       await open('You', /the one super admin$/)
     })
     await step('The super admin signs out, and somebody with money signs in', async () => {
+      await open('Sign out', 'Stay')
+      await tap('Sign out')
+      await see('Welcome back')
+      await signIn(owner)
+      await see('Add an entry')
+    })
+    await step('They sign out too, and in again', async () => {
+      goTo('profile')
       await open('Sign out', 'Stay')
       await tap('Sign out')
       await see('Welcome back')
