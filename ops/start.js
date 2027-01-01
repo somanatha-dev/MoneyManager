@@ -87,14 +87,32 @@ const press = async ({ at }) => {
 const tap = async (words) => press(await see(words))
 /** For something in a page that may still be scrolling. Like a person, it taps again when nothing happens. */
 async function open(words, expected) {
+  let why = ''
   for (let i = 0; i < 4; i++) {
     let [before, now] = [null, await see(words)]
     for (let j = 0; j < 5 && String(before?.at) !== String(now.at); j++)
       [before, now] = [now, await see(words)]
     await press(now)
-    if (await see(expected, 12).catch((error) => error.ofTheApp && Promise.reject(error))) return
+    const came = await see(expected, 12).catch((error) => {
+      if (error.ofTheApp) throw error
+      why = `It was tapped at ${now.at}. ${error.message}`
+    })
+    if (came) return
   }
-  throw Error(`"${words}" was tapped, and "${expected}" did not come.`)
+  throw Error(`"${words}" was tapped, and "${expected}" did not come. ${why}`)
+}
+/**
+ * Scrolls down until it is well on the screen. What is only just there lies below the buttons of Android, which keep
+ * every tap for themselves.
+ */
+async function reach(words) {
+  const height = Number(/(\d+)\s*$/.exec(shell('wm', 'size').trim())[1])
+  for (let i = 0; i < 8; i++) {
+    const there = look().filter(seen(words)).at(-1)
+    if (there && there.at[1] < height * 0.75) return
+    shell('input', 'swipe', '500', '1500', '500', '900', '300')
+    await sleep(600)
+  }
 }
 async function type(words, text) {
   await tap(words)
@@ -169,6 +187,7 @@ async function use(apk) {
       adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
       await signIn(boss)
       await see('Control centre')
+      await see('Create account')
       await open('Health', 'Right now')
       if (look().some(seen('Add an entry'))) throw Object.assign(Error('There is money.'), { ofTheApp: true })
     })
@@ -187,6 +206,14 @@ async function use(apk) {
       await signIn(owner)
       await see('Add an entry')
     })
+    await step('They sign out too, and in again', async () => {
+      goTo('profile')
+      await open('Sign out', 'Stay')
+      await tap('Sign out')
+      await see('Welcome back')
+      await signIn(owner)
+      await see('Add an entry')
+    })
     await step('It goes to the background and comes back', async () => {
       shell('input', 'keyevent', 'KEYCODE_HOME')
       await sleep(3000)
@@ -196,10 +223,7 @@ async function use(apk) {
     await step('The app lock is switched on', async () => {
       goTo('profile')
       await see('Quick settings')
-      for (let i = 0; i < 8 && !look().some(seen('App lock')); i++) {
-        shell('input', 'swipe', '500', '1500', '500', '900', '300')
-        await sleep(600)
-      }
+      await reach('App lock')
       await open('App lock', '1')
       await digits()
       await see(/^Type it once more/)
