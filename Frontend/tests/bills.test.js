@@ -39,6 +39,7 @@ test('v1 migration round trips both ledgers and preserves reviews and categories
 })
 test('what a browser remembers is only used when it makes sense', () => {
   assert.ok(isPreferences({ theme: 'dark', hidden: true, version: 2 }))
+  assert.ok(isPreferences({ theme: 'phone' }))
   assert.ok(isPreferences({}))
   for (const wrong of [null, [], { theme: 'pink' }, { hidden: 'yes' }, { chart: 'Pie' }, { version: 3 }])
     assert.equal(!!isPreferences(wrong), false)

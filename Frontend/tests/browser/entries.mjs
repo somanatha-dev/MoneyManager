@@ -1,5 +1,6 @@
 // Adding, editing and reading everyday entries.
 import assert from 'node:assert/strict'
+import { recentCategories } from '../../src/domain/categories.js'
 import { book, desktop, run } from './harness.mjs'
 
 const rows = (db, amount) => db.rows.filter((row) => row.amount === amount)
@@ -72,20 +73,59 @@ run({
   },
 
   // The five categories follow the number of entries, highest first.
-  'most-used-first': {
+  'last-used-first': {
     async run({ p, click, sheet, load }) {
       await click('Add an entry')
-      const shown = await sheet().locator('.top-categories button').allInnerTexts()
-      const db = await load()
-      const count = (cat) => db.rows.filter((row) => row.type === 'expense' && row.cat === cat.id).length
-      const counts = shown.map((name) => count(db.cats.find((cat) => cat.name === name.trim())))
-      assert.equal(shown.length, 5)
+      const places = () => sheet().locator('.top-categories button').allInnerTexts()
+      const shown = await places()
       assert.deepEqual(
-        counts,
-        [...counts].sort((a, b) => b - a)
+        shown.map((name) => name.trim()),
+        recentCategories(await load()).map(({ name }) => name)
       )
       await p.keyboard.press('Alt+2')
       assert.equal((await sheet().locator('.token').innerText()).trim(), shown[1].trim())
+      // Used again, but none moves below a finger while the form is open.
+      await sheet().getByLabel('Amount', { exact: true }).fill('30')
+      await click(shown.at(-1).trim(), sheet().locator('.top-categories'))
+      await click('Save and next')
+      await sheet().locator('.receipt').waitFor()
+      assert.deepEqual(await places(), shown)
+      await click('Close')
+      await sheet().waitFor({ state: 'detached' })
+      await click('Add an entry')
+      assert.deepEqual(await places(), [shown.at(-1), ...shown.slice(0, -1)])
+    },
+  },
+
+  // Nothing of the form is behind the keys or below the edge, and the cursor says where the keys write.
+  'everything-in-reach': {
+    async run({ p, click, sheet }) {
+      const fits = () =>
+        sheet()
+          .locator('.sheet-body')
+          .evaluate((body) => body.scrollHeight - body.clientHeight)
+      const cursor = () =>
+        sheet()
+          .locator('.big-amount')
+          .evaluate((amount) => getComputedStyle(amount, '::after').display)
+      const key = () => sheet().locator('.key').first().boundingBox()
+      for (const size of [
+        { width: 412, height: 917 },
+        { width: 390, height: 844 },
+        { width: 360, height: 740 },
+      ]) {
+        await p.setViewportSize(size)
+        await click('Add an entry')
+        const before = await key()
+        assert.ok((await fits()) <= 1, size.height + ' fits')
+        const field = await sheet().getByLabel('How necessary was it?').boundingBox()
+        assert.ok(field.y + field.height <= before.y, size.height + ' shows how necessary it was')
+        assert.notEqual(await cursor(), 'none')
+        await sheet().getByLabel('What was it for?').focus()
+        assert.equal(await cursor(), 'none')
+        await click('Close')
+        await sheet().waitFor({ state: 'detached' })
+      }
     },
   },
 

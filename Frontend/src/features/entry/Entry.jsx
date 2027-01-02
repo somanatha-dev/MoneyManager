@@ -4,12 +4,13 @@ import { CloseButton, Dialog } from '../../components/Dialog.jsx'
 import { Segments } from '../../components/controls.jsx'
 import { BigAmount, Field, FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
-import { rankCategories } from '../../domain/categories.js'
 import { label, levels, names, outstanding, twelve } from '../../domain/model.js'
 import { AfterDial, AfterStrip } from './AfterThis.jsx'
 import { CategoryField, TopCategories } from './CategoryField.jsx'
 import { Keypad } from './Keypad.jsx'
 import { useEntry } from './useEntry.js'
+import { useHasLimit } from './useHasLimit.js'
+import { useRecent } from './useRecent.js'
 
 const kinds = ['Expense', 'Bill', 'Other']
 const otherTypes = Object.entries(names).filter(([type]) => type !== 'expense')
@@ -205,8 +206,10 @@ function EntryMessage({ problem, duplicate, receipt, children }) {
 }
 
 export function Entry({ modal, back }) {
-  const { assist, db, today, open, error } = useApp()
+  const { assist, today, open, error } = useApp()
   const form = useEntry(modal)
+  const recent = useRecent()
+  const hasLimit = useHasLimit()
   const { draft, change, chooseCategory, chooseType, submit, editing, isExpense, problem, duplicate, receipt } = form
   const [typing, setTyping] = useState(false)
   const [details, showDetails] = useState(editing)
@@ -234,15 +237,15 @@ export function Entry({ modal, back }) {
 
   function onKeyDown(event) {
     const index = event.altKey && isExpense ? Number(event.key) : 0
-    const cat = index >= 1 && index <= 5 && rankCategories(db)[index - 1]
+    const cat = index >= 1 && index <= 5 && recent[index - 1]
     if (!cat) return
     event.preventDefault()
-    chooseCategory(db.cats.find((item) => item.id === cat.id))
+    chooseCategory(cat)
   }
 
   return (
     <Dialog
-      className={'entry' + (isExpense ? ' with-dial' : '')}
+      className={'entry' + (isExpense && hasLimit ? ' with-dial' : '')}
       title={title}
       header={
         <header className="entry-head">
@@ -264,6 +267,8 @@ export function Entry({ modal, back }) {
         noValidate
         ref={formRef}
         data-typing={typing || undefined}
+        data-limit={hasLimit || undefined}
+        data-few={recent.length <= 5 || undefined}
         onKeyDown={onKeyDown}
         onAnimationEnd={() => nagsVisibly && form.setProblem({ ...problem, field: '' })}
         onSubmit={(event) => {
@@ -312,7 +317,7 @@ export function Entry({ modal, back }) {
               />
               {!typing && (
                 <>
-                  <TopCategories selected={draft.category?.id} choose={chooseCategory} />
+                  <TopCategories list={recent} selected={draft.category?.id} choose={chooseCategory} />
                   <Segments
                     label="How necessary was it?"
                     values={levels}
@@ -340,7 +345,7 @@ export function Entry({ modal, back }) {
             </>
           )}
         </div>
-        {isExpense && <AfterDial row={row} />}
+        {isExpense && hasLimit && <AfterDial row={row} />}
       </form>
     </Dialog>
   )

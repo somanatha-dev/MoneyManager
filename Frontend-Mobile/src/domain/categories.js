@@ -125,6 +125,39 @@ export function rankCategories(db) {
     .sort((a, b) => b.count - a.count || byDate(b.last, a.last))
 }
 
+/** Two rows of five on the form for an entry. */
+export const fewCategories = 10
+/**
+ * The ones that were used last, the newest first. Entries are kept in the order in which they were saved, so one for last
+ * week counts as just now. Paying a bill chooses nothing, so it does not count. Then come those without an entry, and the
+ * newest of them always has a place: somebody has just made it.
+ */
+export function recentCategories(db, count = fewCategories) {
+  const open = new Map(db.cats.filter((cat) => !cat.archived).map((cat) => [cat.id, cat]))
+  const used = new Set()
+  for (let i = db.rows.length - 1; i >= 0 && used.size < open.size; i--) {
+    const { type, cat, bill } = db.rows[i]
+    if (type === 'expense' && !bill && open.has(cat)) used.add(cat)
+  }
+  const paid = new Set(db.rows.filter(({ bill }) => bill).map(({ cat }) => cat))
+  const unused = [...open.values()].filter(({ id }) => !used.has(id))
+  const own = unused.filter(({ id }) => !builtIn[id]).reverse()
+  const fresh = own.find(({ id }) => !paid.has(id))
+  const rest = [...own, ...unused.filter(({ id }) => builtIn[id])]
+  const all = [...[...used].map((id) => open.get(id)), ...rest]
+  const shown = all.slice(0, count)
+  return !fresh || shown.includes(fresh) ? shown : [...shown.slice(0, -1), fresh]
+}
+
+/**
+ * The same ones while a form is open. None moves below somebody's finger: a category that was used in the meantime only
+ * takes the place of the one that it pushed out.
+ */
+export function keepPlaces(before, now) {
+  const fresh = now.filter((id) => !before.includes(id))
+  return [...before.map((id) => (now.includes(id) ? id : fresh.shift())), ...fresh].filter(Boolean)
+}
+
 // Existing categories for typed text: a matching name first, then a word that means the same.
 export function matchCategories(db, text) {
   const word = text.trim().toLowerCase()

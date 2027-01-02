@@ -1,4 +1,4 @@
-import { useDeferredValue } from 'react'
+import { useDeferredValue, useMemo } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated'
 import { Backdrop } from '@/components/Backdrop'
@@ -11,8 +11,14 @@ import { useApp } from '@/state/app'
 import { ease } from '@/theme/motion'
 import { useColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
+import { useLayout } from '@/theme/useLayout'
 import type { Row } from '@/types'
 
+/** Whether there is a limit, and so something to say about what is left of it. */
+export function useHasLimit() {
+  const { db, today, time } = useApp()
+  return useMemo(() => !!allowance(db, today, dayIsOver(db, today, time)), [db, today, time])
+}
 /** What the month looks like with this entry in it. Null when it would not change today's figures. */
 function useOutcome(row: Row) {
   const { db, today, time } = useApp()
@@ -40,6 +46,7 @@ export function AfterStrip({ row }: { row: Row }) {
 function DaysLeft({ row }: { row: Row }) {
   const { fmt, prefs, today } = useApp()
   const c = useColors()
+  const narrow = useLayout().width < 380 && styles.narrow
   const outcome = useOutcome(row)
   if (!outcome) return null
   const { after, totals } = outcome
@@ -48,8 +55,8 @@ function DaysLeft({ row }: { row: Row }) {
   const top = Math.max(1, ...recent, after.daily)
   const height = (value: number) => (prefs.hidden ? 16 : Math.max(4, (value / top) * 38))
   return (
-    <View style={styles.strip} accessible accessibilityLiveRegion="polite">
-      <View style={styles.bars}>
+    <View style={[styles.strip, narrow]} accessible accessibilityLiveRegion="polite">
+      <View style={[styles.bars, narrow]}>
         {recent.map((value, i) => (
           <Bar key={i} height={height(value)} color={i === recent.length - 1 ? c.accent : c.bar} />
         ))}
@@ -77,7 +84,15 @@ function MonthAfter({ row, width }: { row: Row; width: number }) {
   const { fmt, prefs, today } = useApp()
   const { hero } = useTheme()
   const outcome = useOutcome(row)
-  if (!outcome) return null
+  if (!outcome)
+    return (
+      <View style={[styles.side, { width, backgroundColor: hero.solid }]}>
+        <Backdrop colours={hero.backdrop} />
+        <Text center style={[styles.sideText, { color: hero.muted }]}>
+          This day is not in this month, so what is left of this month stays the same.
+        </Text>
+      </View>
+    )
   const { before, after, totals, data, month } = outcome
   const less = before.daily - after.daily
   const over = after.free < 0
@@ -120,6 +135,7 @@ function MonthAfter({ row, width }: { row: Row; width: number }) {
 
 const styles = StyleSheet.create({
   strip: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 16, marginTop: -6 },
+  narrow: { gap: 7 },
   bars: { flexDirection: 'row', alignItems: 'flex-end', gap: 8, height: 40 },
   bar: { width: 10, borderRadius: 5 },
   side: { justifyContent: 'center', gap: 10, paddingVertical: 40, paddingHorizontal: 14, overflow: 'hidden' },

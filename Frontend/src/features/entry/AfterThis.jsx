@@ -55,7 +55,12 @@ export function AfterStrip({ row }) {
 export function AfterDial({ row }) {
   const { fmt, prefs, today } = useApp()
   const outcome = useOutcome(row)
-  if (!outcome) return null
+  if (!outcome)
+    return (
+      <aside className="hero after-dial">
+        <p>This day is not in this month, so what is left of this month stays the same.</p>
+      </aside>
+    )
   const { before, after, totals, data, month } = outcome
   const less = before.daily - after.daily
   const payday = after.payday || lastDay(month)
