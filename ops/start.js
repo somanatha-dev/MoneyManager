@@ -306,7 +306,7 @@ async function use(apk) {
     console.log('STACK root ' + quietly(() => adb('root')))
     await sleep(4000)
     quietly(() => adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port))
-    for (let i = 0; i < 4; i++) {
+    for (let i = 0; i < 1; i++) {
       end()
       await sleep(1500)
       log('cold start')

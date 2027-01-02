@@ -13,6 +13,7 @@ import { ThemeReveal } from '@/shell/ThemeReveal'
 import { useApp } from '@/state/app'
 import { listenForErrors } from '@/state/reporter'
 import { SavedApp } from '@/state/SavedApp'
+import { useSeveral } from '@/state/useSeveral'
 
 SplashScreen.preventAutoHideAsync()
 listenForErrors()
@@ -24,8 +25,10 @@ export const unstable_settings = { anchor: '(tabs)' }
 /** The pages with money, or those of the super admin page. The others are not even there. */
 function Pages() {
   const { control } = useApp()
+  // While a circle covers everything, nobody sees a page slide away, and the next one would only wait for it.
+  const { covered } = useSeveral()
   return (
-    <Stack screenOptions={{ headerShown: false }}>
+    <Stack screenOptions={{ headerShown: false, animation: covered ? 'none' : 'default' }}>
       <Stack.Protected guard={!control}>
         <Stack.Screen name="(tabs)" />
         <Stack.Screen name="ask" />
