@@ -3,6 +3,8 @@ import { Dialog } from '../components/Dialog.jsx'
 import { label, levels } from '../domain/model.js'
 import { historyName } from '../domain/privacy.js'
 import { SeparateForm } from '../features/accounts/Accounts.jsx'
+import { StopForm } from '../features/control/StopForm.jsx'
+import { PersonRules } from '../features/control/PersonRules.jsx'
 import { Review } from '../features/activity/Review.jsx'
 import { Search } from '../features/activity/Search.jsx'
 import { BillDialog } from '../features/bills/BillDialog.jsx'
@@ -95,6 +97,8 @@ const contents = {
   password: ['Password', PasswordForm],
   personDetails: ['Details', PersonDetails],
   personPassword: [passwordTitle, PersonPassword],
+  personRules: ['Limits and switches', PersonRules],
+  stopPerson: ['Suspend or lock', StopForm],
   priority: [(app, modal) => levels[modal.level], PriorityDetail, true],
   privacy: ['Your privacy', Privacy],
   recoveryCodes: ['Recovery codes', RecoveryCodes],

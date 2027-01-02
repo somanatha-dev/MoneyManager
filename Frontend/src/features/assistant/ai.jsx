@@ -5,7 +5,7 @@ import { datePart } from '../../domain/model.js'
 import { Say } from './Say.jsx'
 import { useInsights } from './useInsights.js'
 import { useSmallQuestion } from './useSmallQuestion.js'
-import { aiStates, insightProblem, ledes, whyNot } from './words.js'
+import { aiLabel, insightProblem, ledes, switchedOff, whyNot } from './words.js'
 
 // Where AI shows itself: whether it is on, what it wrote, and what it can be asked for on other screens.
 
@@ -25,11 +25,11 @@ const Waiting = ({ children }) => (
 
 /** Says whether AI answers here. A tap leads to where that can be changed. */
 export function AIStatus() {
-  const { state, panel } = useApp().assist
+  const { state, info, panel } = useApp().assist
   return (
     <button type="button" className={'tag ai-status ' + state} onClick={() => panel('settings')}>
       <Icon name="spark" size={14} />
-      {aiStates[state]}
+      {aiLabel(info)}
       <span className="sr-only">. Assistant settings</span>
     </button>
   )
@@ -43,7 +43,7 @@ export function AIOffer({ children }) {
   const { hint } = info.cloud
   return (
     <div className="ai-offer">
-      <p>{children || ledes[state]}</p>
+      <p>{switchedOff(info) || children || ledes[state]}</p>
       {hint && <small className="note">{`Only you see this, as the super admin. ${hint}`}</small>}
       {state === 'offer' && (
         <button type="button" className="btn small" onClick={() => panel('settings')}>

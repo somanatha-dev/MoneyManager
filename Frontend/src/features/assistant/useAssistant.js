@@ -122,6 +122,7 @@ export function useAssistant({ http, who, ready, online = true, closed, report }
       }))
       setChats(null)
       if (turn.answer.explain === 'wait') explain(id, key, turn.id)
+      if (turn.answer.by) refresh()
     } catch (error) {
       if (control.signal.aborted) return amend(id, key, () => ({ status: 'stopped' }))
       const { code, status, message } = error
@@ -135,6 +136,12 @@ export function useAssistant({ http, who, ready, online = true, closed, report }
       }
     }
   }
+  /** AI wrote this answer, so there is one less for today. */
+  const refresh = () =>
+    http.get('/assistant').then(
+      ({ data }) => setInfo((now) => now && { ...now, cloud: data.cloud, left: data.left }),
+      () => {} // The next answer says it anyway.
+    )
   /** Adds sentences to figures that are already on the screen. It is asked for once, and never for an old answer. */
   async function explain(id, key, turn) {
     const control = new AbortController()

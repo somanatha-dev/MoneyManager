@@ -32,7 +32,7 @@ const protectedDialogs = ['salary', 'budget', 'opening', 'setup', 'payment', 'ed
 // These work before an account has a ledger. Everything else first asks for the starting numbers.
 const needsNothing = [
   ...['begin', 'backup', 'confirm', 'confirmEmail', 'custom', 'devices', 'me', 'password', 'reveal'],
-  ...['invite', 'person', 'personDetails', 'personPassword', 'removePerson', 'history'],
+  ...['invite', 'person', 'personDetails', 'personPassword', 'personRules', 'removePerson', 'stopPerson', 'history'],
   ...['leave', 'newAddress', 'privacy', 'recoveryCodes', 'reports', 'report', 'separate'],
 ]
 const notSaved = 'Could not save. What you typed is still here. This browser’s storage is full or switched off.'
