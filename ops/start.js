@@ -190,10 +190,6 @@ async function use(apk) {
     await client('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
     const today = clock().slice(0, 10)
     const ledger = { ...migrateLedger(fresh(today)), enabled: false }
-    const { data } = await client('imports/validate', { ledger })
-    await client('imports/' + data.importId + '/commit', { confirmed: true }, { status: 201 })
-    // With an entry there is something on every page.
-    await client('entries', { type: 'expense', amount: 5000, cat: 'food', date: today, time: '00:01' })
 
     /** The app reads this when it starts. */
     const movement = (on) => {
