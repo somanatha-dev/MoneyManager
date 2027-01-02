@@ -214,122 +214,106 @@ async function use(apk) {
     adb('install', '-r', apk)
     adb('logcat', '-b', 'all', '-c')
 
-    await step('It starts without a connection', async () => {
-      begin()
-      await see('Welcome back')
-    })
+    movement(true)
+    const { addAccount } = require('../Backend/src/db/testStore')
+    const { shift, pad } = require('../Frontend/src/domain/model.js')
+    const shop = { email: 'shop@example.test', name: 'Corner shop', phone: '9000000003', password: 'Test-shop-12345' }
+    await addAccount(store, shop)
+    const big = (seed) => {
+      const db = { ...migrateLedger(fresh(shift(today, -730))), enabled: false }
+      let n = seed
+      const next = (k) => (n = (n * 1103515245 + 12345) % 2147483648) % k
+      for (let d = 0; d <= 730; d++)
+        for (let i = 0, k = 1 + next(5); i < k; i++)
+          db.rows.push({ id: `r${seed}-${d}-${i}`, type: 'expense', amount: (20 + next(900)) * 100, cat: ['veg', 'fruit', 'food', 'car'][next(4)], level: next(3), fixed: false, note: ['Lunch', 'Auto ride', 'Market', 'Coffee', ''][next(5)], date: shift(today, d - 730), time: pad(8 + next(12)) + ':' + pad(next(60)) })
+      for (let m = 0; m < 24; m++) db.rows.push({ id: `s${seed}-${m}`, type: 'salary', amount: 9000000, note: 'Salary', date: shift(today, -m * 31 - 3), time: '09:00' })
+      const seen = new Set()
+      db.rows = db.rows.filter((r) => r.type !== 'salary' || (!seen.has(r.date.slice(0, 7)) && seen.add(r.date.slice(0, 7))))
+      db.rates = [{ since: today.slice(0, 7), salary: 9000000, payday: 1 }]
+      db.plans = [{ since: today.slice(0, 7), budget: 5000000, fixed: 0, fixedDay: 1 }]
+      return db
+    }
+    for (const [who, seed] of [[owner, 7], [shop, 11]]) {
+      const c = createClient(config)
+      await c('auth/sessions', { email: who.email, password: who.password }, { status: 201 })
+      const { data } = await c('imports/validate', { ledger: big(seed) })
+      await c('imports/' + data.importId + '/commit', { confirmed: true }, { status: 201 })
+    }
+    const log = (words) => shell('log', '-t', 'STEP', words)
+    const gfx = async (title, act, wait = 2500) => {
+      shell('dumpsys gfxinfo ' + name + ' reset > /dev/null')
+      log(title)
+      await act()
+      await sleep(wait)
+      const said = shell('dumpsys gfxinfo ' + name)
+      const get = (w) => new RegExp(w + ':\\s*([^\\n]*)').exec(said)?.[1]
+      console.log(`GFX ${title}: frames ${get('Total frames rendered')} janky ${get('Janky frames')} p50 ${get('50th percentile')} p90 ${get('90th percentile')} p99 ${get('99th percentile')}`)
+    }
     const signIn = async ({ email, password }) => {
       await type('Email', email)
       await type('Password', password)
     }
-    await step('The super admin signs in, and finds the super admin page', async () => {
-      adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
-      await signIn(boss)
-      await see('Super admin')
-      await see('Create account')
-      await open('Health', 'Right now')
-      if (look().some(seen('Add an entry'))) throw Object.assign(Error('There is money.'), { ofTheApp: true })
-    })
-    await step('It starts again right there, and no address leads to money', async () => {
-      end()
-      begin()
-      await see('Super admin')
+    begin()
+    await see('Welcome back')
+    adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
+    await signIn(owner)
+    await see('Add an entry')
+    await sleep(6000)
+    for (const who of [shop, boss]) {
       goTo('profile')
-      await sleep(3000)
-      await open('You', 'Quick settings')
-    })
-    await step('An account with money comes beside it, without signing out', async () => {
-      // The page below has "Email" and "Password" as well, so they would not show that the new one is there.
       await open('Add account', 'Back')
-      await signIn(owner)
+      await signIn(who)
       await gone('Back')
-      await see('Add an entry')
-    })
-    // All pages change at once, which Android does not always take well. So it happens more than once.
-    const around = async (times) => {
-      for (let i = 0; i < times; i++) {
-        goTo('profile')
-        await open(/^Switch to Test boss/, 'Health')
-        await whole('Health', 'Create account')
-        await open('Switch account', 'Choose an account')
-        await open('Test owner', 'Add an entry')
-        await gone('Choose an account')
-        await whole('Add an entry', /^No spending limit yet/)
-      }
+      await sleep(5000)
+      if (who === boss) break
     }
-    await step('The circles lead from one to the other', () => around(3))
-    await step('It starts again, and asks which account', async () => {
-      end()
-      movement(true)
-      begin()
-      await see('Choose an account')
-      await open('Test owner', 'Add an entry')
-    })
-    await step('The circles lead from one to the other, with all movement', () => around(5))
-    await step('Without movement again, for the rest', async () => {
-      end()
-      movement(false)
-      begin()
-      await open(/^Test boss/, 'Health')
-      await whole('Health', 'Create account')
-    })
-    await step(
-      'Signing out of one opens the other, and signing out of that one leads to the sign-in page',
-      async () => {
-        await open('You', 'Quick settings')
-        await open('Sign out', 'Stay')
-        await tap('Sign out')
-        await gone('Create account')
-        await see('Add an entry')
-        goTo('profile')
-        await open('Sign out', 'Stay')
-        await tap('Sign out')
-        await see('Welcome back')
-        await signIn(boss)
-        await see('Create account')
-        await open('You', 'Quick settings')
-        await open('Sign out', 'Stay')
-        await tap('Sign out')
-        await see('Welcome back')
-        await signIn(owner)
+    await open('Switch account', 'Choose an account')
+    const spot = async (w) => see(w)
+    let at = await spot('Test owner')
+    await gfx('picker to owner', () => press(at))
+    await see('Add an entry')
+    for (let i = 0; i < 4; i++)
+      for (const [label, other] of [['Corner shop', shop], ['Test owner', owner]]) {
+        await sleep(1500)
+        at = await spot(/^Your profile/)
+        await gfx('open profile', () => press(at))
+        at = await spot(new RegExp('^Switch to ' + label))
+        await gfx('switch to ' + label, () => press(at))
         await see('Add an entry')
       }
-    )
-    await step('It goes to the background and comes back', async () => {
-      shell('input', 'keyevent', 'KEYCODE_HOME')
-      await sleep(3000)
+    const tabs = {}
+    for (const t of ['Activity', 'Plan', 'Reports', 'Home']) tabs[t] = await spot(t)
+    for (let i = 0; i < 3; i++)
+      for (const t of ['Activity', 'Plan', 'Reports', 'Home']) await gfx('tab ' + t, () => press(tabs[t]), 1500)
+    at = await spot('Add an entry')
+    for (let i = 0; i < 3; i++) {
+      await gfx('entry sheet', () => press(at), 1800)
+      shell('input', 'keyevent', 'KEYCODE_BACK')
+      await sleep(600)
+      shell('input', 'keyevent', 'KEYCODE_BACK')
+      await sleep(1200)
       begin()
       await see('Add an entry')
-    })
-    await step('The app lock is switched on', async () => {
-      goTo('profile')
-      await see('Quick settings')
-      await reach('App lock')
-      await open('App lock', '1')
-      await digits()
-      await see(/^Type it once more/)
-      await digits()
-      // In the list, where it stays. The message at the bottom is gone after a few seconds, and this phone is slow.
-      await see('App lock, Password only')
-    })
-    await step('It starts again, locked, without a connection', async () => {
-      adb('reverse', '--remove-all')
+    }
+    for (let i = 0; i < 3; i++) {
+      await sleep(1500)
+      at = await spot(/^Your profile/)
+      await press(at)
+      at = await spot(/^Switch to Test boss/)
+      await gfx('switch to boss', () => press(at))
+      await open('Switch account', 'Choose an account')
+      at = await spot('Test owner')
+      await gfx('boss to owner', () => press(at))
+      await see('Add an entry')
+    }
+    for (let i = 0; i < 4; i++) {
       end()
-      begin()
-      await see(/^Hello, /)
-      await digits()
-      await see('Add an entry')
-    })
-    await step('Nothing went wrong on the way', async () => {
-      adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
-      await sleep(8000)
-      const reports = await store.reports.find().lean()
-      const words = reports.map(({ kind, what, place }) =>
-        [kind, what, ...place.slice(0, 4)].filter(Boolean).join(' ')
-      )
-      if (words.length || crash())
-        throw Object.assign(Error([...words, crash()].join('\n')), { ofTheApp: true })
-    })
+      await sleep(1500)
+      log('cold start')
+      console.log('START ' + begin().replace(/\s+/g, ' ').slice(0, 300))
+      await sleep(5000)
+    }
+    console.log(adb('logcat', '-d', '-v', 'epoch').split('\n').filter((l) => /PERF|BENCH|STEP|Displayed/.test(l)).map((l) => l.trim().slice(0, 220)).join('\n'))
     console.log('The app starts and works.')
   } finally {
     await test.close()

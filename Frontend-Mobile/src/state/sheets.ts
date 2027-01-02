@@ -1,3 +1,4 @@
+import { begin } from '@/lib/probe'
 import { createContext, isValidElement, use, useState, type Dispatch, type SetStateAction } from 'react'
 import { Keyboard } from 'react-native'
 import { showSheet } from '@/lib/shown'
@@ -142,6 +143,7 @@ function sheetActions(setSheets: Dispatch<SetStateAction<OpenSheet[]>>) {
   return {
     /** `instead` is the number of sheets on top that this one takes the place of. */
     push(sheet: AnySheet, instead = 0) {
+      begin('sheet ' + sheet.kind)
       const id = ++lastId
       // A keyboard that was up for a field below would lie over the new sheet.
       Keyboard.dismiss()

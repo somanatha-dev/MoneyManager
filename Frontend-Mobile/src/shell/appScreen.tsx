@@ -1,5 +1,6 @@
 import { useIsFocused } from 'expo-router'
 import { startTransition, useDeferredValue, useEffect, useState, type ComponentType } from 'react'
+import { bench, drawn } from '@/lib/probe'
 import { AppContext, useApp } from '@/state/app'
 import { ThemeProvider } from '@/theme/ThemeProvider'
 
@@ -22,6 +23,13 @@ export function appScreen(Screen: ComponentType, turn = 0) {
       const timer = setTimeout(() => startTransition(() => setReady(true)), focused ? 0 : 500 + turn * 450)
       return () => clearTimeout(timer)
     }, [ready, focused])
+    const name = Screen.name
+    useEffect(() => {
+      if (focused && ready) drawn(name)
+    }, [focused, ready, name, shown.accounts.me.id])
+    useEffect(() => {
+      if (focused) bench(shown.db, shown.today, shown.accounts.me.id)
+    }, [focused, shown])
     if (!ready) return null
     return (
       <AppContext value={shown}>

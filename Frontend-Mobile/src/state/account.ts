@@ -6,6 +6,7 @@ import { coverFor } from '@/lib/covered'
 import { thisPhone } from '@/lib/device'
 import { clearReminders } from '@/lib/reminders'
 import { oldSession, sessionSafe } from '@/lib/secret'
+import { begin, mark } from '@/lib/probe'
 import { lock } from './lock'
 import { disk, loadPhone } from './store'
 
@@ -130,21 +131,30 @@ function go(id: string, known = false) {
   timers.forEach(clearTimeout)
   timers = []
   open.flush()
+  begin('switch ' + item.name.replace(' ', '_'))
   coverFor(moves.all)
   set({ going: id, adding: null, closed: '' })
+  mark('going')
   later(() => {
     set({ open: '', choosing: false })
     show(nobody)
     lock.use('')
+    mark('nobody')
   }, moves.begin)
   later(() => {
     lock.use(id)
     // Whoever has just typed the password does not have to unlock it as well.
     if (known) lock.open()
-    show(accountOf(item))
+    const next = accountOf(item)
+    mark('read')
+    show(next)
     set({ open: id })
+    mark('shown')
   }, moves.begin + 30)
-  later(() => set({ going: '' }), moves.all)
+  later(() => {
+    mark('uncover')
+    set({ going: '' })
+  }, moves.all)
 }
 
 /** Somebody has just signed in. */

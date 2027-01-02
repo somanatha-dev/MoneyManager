@@ -1,3 +1,4 @@
+import { begin } from '@/lib/probe'
 import { usePathname } from 'expo-router'
 import type { BottomTabBarProps } from 'expo-router/js-tabs'
 import type { ReactNode } from 'react'
@@ -39,6 +40,7 @@ function useTabs({ state, emitter, navigateToTab, tabs }: BarProps) {
       ...{ title, icon, on },
       press() {
         // Pressing the open tab goes back to its first page, or to the top of it.
+        begin('tab ' + route.name)
         const event = emitter.emit({ type: 'tabPress', target: route.key, canPreventDefault: true })
         if (on || event.defaultPrevented) return
         showPage(title)

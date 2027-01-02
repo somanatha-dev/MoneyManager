@@ -1,5 +1,6 @@
 import { router, type Href } from 'expo-router'
 import type { View } from '@/state/app'
+import { begin, mark } from './probe'
 import { showPage } from './shown'
 
 const paths: Record<View, Href> = {
@@ -22,7 +23,9 @@ function once(step: string, go: () => void) {
   // Without the sign, so a clock that is set back cannot block anything.
   if (step === last.step && Math.abs(now - last.at) < 600) return
   last = { step, at: now }
+  begin('page ' + step)
   go()
+  mark('gone')
 }
 
 /** Between the three tabs of the super admin page. */
