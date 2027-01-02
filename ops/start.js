@@ -225,6 +225,7 @@ async function use(apk) {
       for (let m = 0; m < 24; m++) db.rows.push({ id: `s${seed}-${m}`, type: 'salary', amount: 9000000, note: 'Salary', date: shift(today, -m * 31 - 3), time: '09:00' })
       const seen = new Set()
       db.rows = db.rows.filter((r) => r.type !== 'salary' || (!seen.has(r.date.slice(0, 7)) && seen.add(r.date.slice(0, 7))))
+      db.rows = db.rows.filter((r) => r.date + 'T' + r.time < clock() && r.date >= db.start)
       db.rates = [{ since: today.slice(0, 7), salary: 9000000, payday: 1 }]
       db.plans = [{ since: today.slice(0, 7), budget: 5000000, fixed: 0, fixedDay: 1 }]
       return db
