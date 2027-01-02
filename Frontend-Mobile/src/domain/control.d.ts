@@ -3,8 +3,8 @@ import type { Report, ReportsState } from './reports.js'
 export const controlName: string
 /** Stands where others have their entries. */
 export const controlNote: string
-/** The super admin page has three parts, with their icons. */
-export const controlPages: ['People' | 'Health' | 'You', string][]
+/** The parts of the super admin page, with their icons. */
+export const controlPages: ['People' | 'Controls' | 'Health' | 'You', string][]
 
 /** What the server can do right now. */
 export type Server = {

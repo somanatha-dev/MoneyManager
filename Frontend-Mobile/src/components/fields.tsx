@@ -111,6 +111,17 @@ export function Input({ label, change, missing, style, start, end, box, onFocus,
   )
 }
 
+/** Room for a few sentences. */
+export const LongInput = (props: InputProps) => (
+  <Input
+    multiline
+    autoCapitalize="sentences"
+    box={{ minHeight: 120, alignItems: 'flex-start' }}
+    style={{ minHeight: 112, paddingVertical: 12, lineHeight: 22, textAlignVertical: 'top' }}
+    {...props}
+  />
+)
+
 /**
  * An amount, with commas in it while it is typed. Whoever uses it only ever sees the number without them. While amounts
  * are hidden there are no commas, because the dots would show where they are.

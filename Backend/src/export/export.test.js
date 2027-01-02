@@ -252,29 +252,39 @@ test('two a week, and the same one again for a day', async (t) => {
   const [hour, day] = [3600000, 86400000]
   const time = (n) => ({ from: '2026-0' + n + '-01', to: '2026-0' + n + '-20' })
   const refused = { status: 409, code: 'EXPORT_LIMIT', message: /new ones from Monday,? 28 December/ }
-  assert.deepEqual(await limit.read(store, user, thursday), {
+  assert.deepEqual(await limit.read(store, user, { now: thursday }), {
+    used: 0,
     left: 2,
     most: 2,
     next: '2026-12-28',
     again: [],
   })
   // At the same moment, one report counts once and two count twice.
-  await Promise.all([1, 1, 1].map((n) => limit.take(store, user, time(n), thursday)))
-  assert.equal((await limit.read(store, user, thursday)).left, 1)
-  const both = await Promise.allSettled([2, 3, 4].map((n) => limit.take(store, user, time(n), thursday)))
+  await Promise.all([1, 1, 1].map((n) => limit.take(store, user, time(n), { now: thursday })))
+  assert.equal((await limit.read(store, user, { now: thursday })).left, 1)
+  const both = await Promise.allSettled(
+    [2, 3, 4].map((n) => limit.take(store, user, time(n), { now: thursday }))
+  )
   assert.equal(both.filter(({ status }) => status === 'fulfilled').length, 1)
-  await assert.rejects(limit.take(store, user, time(5), thursday + hour), refused)
+  await assert.rejects(limit.take(store, user, time(5), { now: thursday + hour }), refused)
   // The first one is free for a day, and after that it counts like any other.
-  await limit.take(store, user, time(1), thursday + 23 * hour)
-  await assert.rejects(limit.take(store, user, time(1), thursday + 25 * hour), refused)
+  await limit.take(store, user, time(1), { now: thursday + 23 * hour })
+  await assert.rejects(limit.take(store, user, time(1), { now: thursday + 25 * hour }), refused)
   // Sunday night is still this week, and a minute after midnight in India it is the next one.
   const midnight = Date.parse('2026-12-27T18:30:00Z')
-  assert.equal((await limit.read(store, user, midnight - 60000)).left, 0)
-  assert.equal((await limit.read(store, user, midnight)).left, 2)
-  const { giveBack } = await limit.take(store, user, time(6), midnight + day)
-  assert.equal((await limit.read(store, user, midnight + day)).left, 1)
+  assert.equal((await limit.read(store, user, { now: midnight - 60000 })).left, 0)
+  assert.equal((await limit.read(store, user, { now: midnight })).left, 2)
+  const { giveBack } = await limit.take(store, user, time(6), { now: midnight + day })
+  assert.equal((await limit.read(store, user, { now: midnight + day })).left, 1)
   await giveBack()
-  assert.equal((await limit.read(store, user, midnight + day)).left, 2)
+  assert.equal((await limit.read(store, user, { now: midnight + day })).left, 2)
+  // Another number counts at once, also for what was made before.
+  await limit.take(store, user, time(7), { now: midnight + day })
+  assert.equal((await limit.read(store, user, { most: 1, now: midnight + day })).left, 0)
+  const one = { code: 'EXPORT_LIMIT', message: /^You have had your report for this week\./ }
+  await assert.rejects(limit.take(store, user, time(8), { most: 1, now: midnight + day }), one)
+  await limit.take(store, user, time(8), { most: 3, now: midnight + day })
+  assert.equal((await limit.read(store, user, { most: 3, now: midnight + day })).left, 1)
 })
 
 test('AI may only call something "the most" that is', async () => {
@@ -438,7 +448,7 @@ test('the request', async (t) => {
     await make(other(2))
     const { error } = await make(other(3), 409)
     assert.equal(error.code, 'EXPORT_LIMIT')
-    assert.match(error.message, /^You have had 2 reports this week\. There are new ones from Monday/)
+    assert.match(error.message, /^You have had your 2 reports for this week\. There are new ones from Monday/)
     assert.equal((await client('exports')).data.left, 0)
   })
 

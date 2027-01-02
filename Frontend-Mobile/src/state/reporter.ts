@@ -1,5 +1,6 @@
 import { createReporter } from '@/domain/report.js'
 import { createReports } from '@/domain/reports.js'
+import { createRules } from '@/domain/rules.js'
 import { modelOf, systemOf } from '@/lib/device'
 import { shown } from '@/lib/shown'
 import { appHeader } from '@/lib/version'
@@ -19,6 +20,8 @@ export const reporter = createReporter({
 })
 /** What broke for others. Only the super admin gets an answer. */
 export const reports = createReports(account)
+/** What is switched off or limited, also only for the super admin. */
+export const rules = createRules(account)
 
 type Handler = (error: unknown, isFatal?: boolean) => void
 type Phone = {

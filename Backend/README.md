@@ -58,7 +58,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
-| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what the super admin does with other accounts, `moving.js` a new email address that waits for its owner, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `running.js` what the server can do right now, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what the super admin does with other accounts, `rules.js` switches and limits, `allowed.js` whether somebody may use something now, `stopped.js` what a suspended person can still do, `moving.js` a new email address that waits for its owner, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `running.js` what the server can do right now, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/export` | A report of somebody's money as Excel or PDF: the figures, the words, both files, their fonts, and the weekly limit |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
@@ -74,7 +74,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `users`         | A person who can sign in                                                                      | Email, unique. The one super admin. Deleted accounts                                                        |
 | `sessions`      | One signed-in browser or phone. Only a hash of its key is stored                              | Person. Deleted by itself when it ends                                                                      |
 | `devices` | One phone or browser somebody signed in with: its model or "Chrome on Windows", and a hash of its key. Never an internet address or a place | Person and key. Deleted by itself after 200 days without signing in |
-| `tokens` | One proof that works once: a right code, a right password that still needs one, or a link to check an address. Only a hash is stored | Person and purpose, unique. Deleted by itself when it ends |
+| `tokens` | One proof that works once: a right code, a right password that still needs one, or a link to check an address. The one of a suspended person works for half an hour. Only a hash is stored | Person and purpose, unique. Deleted by itself when it ends |
 | `codes`         | The last code someone was sent, scrambled, and how often they asked and guessed               | Person. Deleted by itself after a day                                                                       |
 | `signincodes` | The same for signing in on a new device, so that both can be on their way at once | Person. Deleted by itself after a day |
 | `recoverycodes` | One of the ten codes on paper of the super admin, as a hash. Deleted when it is used | Person |
@@ -93,9 +93,11 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `dismissals`    | One observation somebody does not want to see again                                           | Person and key, unique                                                                                      |
 | `aibudget`      | One document that counts what AI used. Numbers only                                           |                                                                                                             |
 | `emailbudget` | One document with the moments when emails were sent in the last 24 hours, never to whom. Two small ones with the last notice to the super admin | |
-| `audit`         | What the super admin did with whose account                                                   | Person and moment. Deleted by itself after a year                                                           |
+| `audit`         | What the super admin did with whose account, or for everyone                                                   | Person and moment. Deleted by itself after a year                                                           |
 | `reports` | One mistake in one person's app or in the server, however often it happened. Known words, names of files and what the person wrote, never an amount | Person and mistake, unique. Deleted by itself 90 days after the last time |
-| `exports` | For which times one person had a report made in the last days, to count two a week. Never the file | Person |
+| `exports` | For which times one person had a report made in the last days, to count them. Never the file | Person |
+| `rules` | What is switched off or limited: one document for everyone, and one for each person who has something of their own | |
+| `usage` | How often one person, or everybody together, used something with a limit on one day. Numbers only, never what for | Person. Deleted by itself after 35 days |
 | `locks`         | One document that keeps two changes of accounts apart                                         |                                                                                                             |
 
 - **Types.** Money is whole paise as a 64-bit integer, so sums never drift. Dates and moments are real dates. Links between collections are ObjectIds. MongoDB checks every document against the schema too, so nothing malformed gets in by another way.
@@ -144,10 +146,11 @@ There are two kinds of accounts, and nobody has both in one.
 |  | The super admin | Everybody else |
 | --- | --- | --- |
 | How many | One, made with the command above | As many as the super admin creates |
-| What opens | The super admin page: People, Health and You | The app with their money |
+| What opens | The super admin page: People, Controls, Health and You | The app with their money |
 | Money | None, and never any | Their own, and nobody else's |
 | Creates, deletes, restores and erases accounts | Yes | – |
-| Switches sign-in on and off, signs out everywhere, changes name and mobile number of others | Yes | – |
+| Suspends and locks accounts, signs out everywhere, changes name and mobile number of others | Yes | – |
+| Switches AI and reports on and off, and says how many there are, for everyone or for one person | Yes | – |
 | Gives a password, while nobody has used the account yet | Yes | – |
 | Enters a new email for someone, who then says yes or no | Yes | – |
 | Sees error reports, and what the server can do | Yes | – |
@@ -156,6 +159,39 @@ There are two kinds of accounts, and nobody has both in one.
 - The rules are in `Frontend/src/domain/people.js`. The server checks every request with them, and both apps use the same file to show only what is allowed.
 - Nobody can change or delete the super admin in the apps. Only the command above can make one, and the database itself refuses a second one. Whoever was super admin before gets an ordinary account, with everything that is in it.
 - **Everybody can have several accounts,** each with an email address and a password of its own. The super admin creates them, and the apps hold up to five side by side, see [Several accounts](#several-accounts).
+
+### Switches and limits
+
+What people can use, and how often. `Frontend/src/domain/rules.js` has the list, what each means and every word about it, for the server and both apps.
+
+| | For each account | For everybody together |
+| --- | --- | --- |
+| AI answers: open questions in the chat | 5 a day | 100 a day |
+| AI suggestions: categories, icons, insights, explanations | 20 a day | 100 a day |
+| Reports as files | 2 a week | – |
+
+- **On the super admin page,** **Controls** is for everyone, and **People → a person → Limits and switches** for one. Any "off" wins, and lasts until a day or until it is switched on. For a number, the person's own counts first. Nothing of this is ever copied from everyone to a person, so a change for everyone leaves those with something of their own alone.
+- **`GET` and `PATCH /admin/rules`** or `/admin/people/:id/rules` take one change at a time and the revision in `If-Match`. They need no password, because one more tap puts everything back.
+- **`src/services/allowed.js` is the only one that reads the rules.** It takes one of a number before the work begins, in a single step in the database, so many at once never get more. What brought nothing is given back. What nobody pays for is never counted: questions that the app answers by itself, and an icon that was asked for before.
+- **The person is told,** and never that something is broken: how many AI answers are left, what is switched off and until when. `GET /assistant` and `GET /exports` say so.
+- **Saving an entry and the backup are never in this list.** The apps would lose what the server refuses, and records belong to their owner.
+- The super admin sees how often somebody used AI and reports, and never what for. `usage` has numbers only.
+
+### Suspended and locked
+
+Two ways to keep somebody out for a while (`stopped` in `users`, `PUT /admin/people/:id/stopped`, `Frontend/src/domain/stopped.js`). Both sign out every device at once, and nothing in the account is lost.
+
+| | Suspended | Locked |
+| --- | --- | --- |
+| For | Broken rules | A stolen phone, or a password that somebody else knows |
+| Ends | On a day, or when the super admin lifts it | With a code by email and a new password, or when the super admin unlocks it |
+| The right password | Answers `403` with `SUSPENDED`, why, until when, and a ticket | Answers `403` with `LOCKED`, before any code goes out |
+| What is still possible | Saving all records, asking once for a review, deleting the account: `POST /auth/stopped/backup`, `/review` and `/leave` with the ticket | Nothing, because it could be the thief |
+
+- **The ticket** works for half an hour and opens nothing else. Nobody is signed in with it. Whoever needs a code to sign in types one before they get it.
+- **A new password does not end a suspension,** and only an address that its owner has confirmed gets a code. The super admin page says so before somebody is locked.
+- **An app from before this** shows the same words where a wrong password would be shown. Its switch "can sign in" still works: off is a suspension without an end.
+- While somebody is kept out, a new email address waits, see [Only the owner](#only-the-owner).
 
 ### Several accounts
 
@@ -184,7 +220,7 @@ Whoever knows somebody's password, or reads the inbox that codes go to, can see 
 
 - **Password:** after the first sign-in only its owner can choose one, with the old one or with a code. `PUT /admin/people/:id/password` then answers `409` with `IN_USE`.
 - **Email:** a new address from the super admin waits (`moving` in `users`, `src/services/moving.js`). Every device that is signed in asks the owner, who says yes or no (`PUT /me/address`). The old inbox gets an email, if it was confirmed. A new password with a code from the old inbox stops it.
-- **Without an answer** it counts after seven days in which nobody used the account. Every use starts the seven days again, with every version of the app. So does switching sign-in on again, signing somebody out and restoring an account, so nobody can be kept out until the time is over. This is for people who have lost their phone, their inbox and their password.
+- **Without an answer** it counts after seven days in which nobody used the account. Every use starts the seven days again, with every version of the app. So does lifting a suspension, signing somebody out and restoring an account, so nobody can be kept out until the time is over. This is for people who have lost their phone, their inbox and their password.
 - **The same address** can be entered as well, for somebody who never confirmed theirs. Afterwards codes go there.
 - **On a server that sends text messages,** only the owner changes the mobile number, because codes go to it.
 - **Everybody can look it up:** **Your privacy → What was done with your account** (`GET /me/history`) lists what somebody else did with it, for a year.
@@ -199,7 +235,7 @@ With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY
 2. `POST /auth/sessions/code` takes the ticket and the code, and signs in. `/auth/sessions/code/again` sends a new one.
 
 - **A device that has entered a code is known.** A browser for 30 days, if somebody left "Remember this browser" ticked. A phone until it signs out. The key from **Your devices** proves which one it is, see `trustedUntil` in `devices`.
-- **That ends** with a new password on another device, a new address, "sign out everywhere", when the access is switched off, and when somebody signs that device out or forgets it under **Your devices**.
+- **That ends** with a new password on another device, a new address, "sign out everywhere", when the account is suspended or locked, and when somebody signs that device out or forgets it under **Your devices**.
 - **A code** works for ten minutes and five guesses. There is one a minute and ten a day. A right one also confirms the address.
 - **When no email can be sent,** the page says so and still takes a code from paper. The super admin makes ten under **You → Recovery codes**, and `npm.cmd run superadmin` prints new ones.
 - **Confirming a password** before something important is `POST /auth/confirm`. It is no new sign-in and needs no code.
@@ -214,7 +250,7 @@ With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY
 2. `words.js` lets AI write what stands out, from totals only and with every sentence checked, as for insights. Without AI, or when it is busy, fixed rules write instead. Only words by AI are marked as such.
 3. `excel.js` or `pdf.js` makes the file, in memory. It goes out in the answer as base64 and is kept nowhere.
 
-- **Two a week** for each person, Monday to Sunday in India. The same time again within a day is free, also as the other kind of file. Room is taken before the work begins and given back if no file comes of it.
+- **Two a week** for each person, Monday to Sunday in India. The super admin can change that number, see [Switches and limits](#switches-and-limits). The same time again within a day is free, also as the other kind of file. Room is taken before the work begins and given back if no file comes of it.
 - **One at a time,** because a free server has little memory. 20,000 entries take about a second and at most 75 MB. More than five in line are asked to wait.
 - **It needs a password** that was typed in the last 15 minutes, like restoring a backup.
 - **Texts stay texts.** A note such as `=HYPERLINK(…)` never becomes a formula in Excel.
@@ -270,6 +306,8 @@ When an app or the server makes a mistake, the super admin finds it on the super
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `routes/contract.test.js`                       | `openapi.json` is what the server really does, and everything the apps send is accepted. **Every answer in every other test is checked against it too**                                                   |
 | `services/moving.test.js` | Nobody but the owner gets into an account that is in use, whatever the super admin tries and in whatever order |
+| `services/rules.test.js` | A switch or a limit counts where it should, of many requests at once only the right number gets through, and the person reads why |
+| `services/stopped.test.js` | Nobody who is suspended or locked gets in, their records stay theirs, and the ticket opens nothing else |
 | `services/border.test.js` | The super admin gets nothing about money, and nobody with money gets anything about others. Every request is tried from both sides |
 | `services/security.test.js`                     | Every request is tried by nobody, by another website, by somebody without rights, with an ended session, with a password that somebody else chose and with the ids of somebody else. A request that is added later is tried as well |
 | `services/negative.test.js`                     | Odd values in every field, header and address, damaged backups, and questions about impossible dates. Nothing may be called a mistake of the server                                                       |

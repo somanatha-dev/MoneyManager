@@ -5,7 +5,7 @@ import { devicesOf } from '../domain/devices.js'
 import { exportsOf } from '../domain/exports.js'
 import { movingOf } from '../domain/moving.js'
 import { recoveryCodesOf } from '../domain/recoveryCodes.js'
-import { account, closeAccount, reports, signOut } from './session.js'
+import { account, closeAccount, reports, rules, signOut } from './session.js'
 
 /** `confirm` asks for the password again, and `warn` shows a problem. Everything else throws what went wrong. */
 export function accountsOf({ me, people }, { confirm, warn }) {
@@ -14,6 +14,7 @@ export function accountsOf({ me, people }, { confirm, warn }) {
     devices: devicesOf(account),
     address: movingOf(account),
     reports,
+    rules,
     recoveryCodes: recoveryCodesOf(account, confirm),
     exports: exportsOf(account, confirm),
     me,

@@ -89,6 +89,10 @@ const minute = 'The AI limit for this minute is reached. Please try again in a m
 const reasons = {
   cloud: 'I need AI for a question like this. You can switch it on in your assistant settings.',
   ...{ minute, busy: minute },
+  switched:
+    'I need AI for a question like this, and it is switched off for now. I can still answer questions like these from your entries.',
+  person:
+    'You have had all your AI answers for today. There are new ones tomorrow. Until then I can still answer questions like these from your entries.',
   day: 'Today’s AI limit is reached. Please try again tomorrow. Until then I can still answer questions like these from your entries.',
   invalid:
     'I had an answer, but it did not match your entries, so I am not showing it. Please ask in other words.',

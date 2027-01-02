@@ -1,4 +1,5 @@
 const { define, int, link, part, text } = require('./fields')
+const { kinds, longestReview, longestWords } = require('../../../Frontend/src/domain/stopped.js')
 
 /** A person who can sign in. Their money is in a ledger, never here. */
 const schema = define({
@@ -11,7 +12,19 @@ const schema = define({
   tint: text(20, { required: true }),
   /** Argon2id. Left out of every read that does not ask for it. */
   password: text(300, { select: false }),
+  /** From before there were suspended accounts. It is always true now, see `stopped`. */
   on: { type: Boolean, required: true },
+  /** Nobody can use the account for a while. What that means is written down in Frontend/src/domain/stopped.js. */
+  stopped: part({
+    kind: { type: String, enum: kinds, required: true },
+    since: { type: Date, required: true },
+    /** The day on which a suspended account is open again by itself. */
+    until: text(10),
+    /** Why, in words that the person reads. */
+    words: text(longestWords),
+    /** What the person wrote, once. */
+    review: part({ text: text(longestReview, { required: true }), at: { type: Date, required: true } }),
+  }),
   /** Has never chosen a password of their own, so nobody has used this account yet. */
   invited: { type: Boolean, required: true },
   /** Someone else chose the password. It only opens the page to choose another one. */
@@ -57,8 +70,9 @@ const schema = define({
 schema.index({ email: 1 }, { unique: true })
 // The database itself keeps a second super admin out.
 schema.index({ role: 1 }, { unique: true, partialFilterExpression: { role: 'Super admin' } })
-// The cleaner's lists: accounts to erase, and addresses that wait.
+// The cleaner's lists: accounts to erase, suspensions that end, and addresses that wait.
 schema.index({ removed: 1 }, { partialFilterExpression: { removed: { $exists: true } } })
+schema.index({ 'stopped.until': 1 }, { partialFilterExpression: { 'stopped.until': { $exists: true } } })
 schema.index({ 'moving.since': 1 }, { partialFilterExpression: { 'moving.since': { $exists: true } } })
 
 module.exports = { name: 'User', collection: 'users', schema }

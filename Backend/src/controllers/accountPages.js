@@ -3,6 +3,7 @@ const path = require('node:path')
 const express = require('express')
 const { glyphs } = require('../../../Frontend/src/components/glyphs.js')
 const { addHelp, addText, addTitle } = require('../../../Frontend/src/domain/several.js')
+const stopped = require('../../../Frontend/src/domain/stopped.js')
 
 /** Each page has one form, or several that follow each other. `data-does` is what ../pages/account.js does with it. */
 const pages = {
@@ -28,6 +29,28 @@ const pages = {
       text: 'It is on the paper that you printed. Each one works once.',
       fields: ['spare', 'rememberToo'],
       action: ['Continue', 'Checking'],
+    },
+    // Only for a suspended account, see ../services/stopped.js. Until when and why are filled in there.
+    {
+      does: 'backup',
+      title: stopped.pausedTitle,
+      text: '',
+      fields: ['why'],
+      action: [stopped.backupName, 'Saving'],
+    },
+    {
+      does: 'review',
+      title: stopped.reviewName,
+      text: stopped.reviewText + '.',
+      fields: ['review'],
+      action: ['Send', 'Sending'],
+    },
+    {
+      does: 'leave',
+      title: stopped.leaveName + '?',
+      text: stopped.leaveText,
+      fields: ['theirPassword'],
+      action: [stopped.leaveName, 'Deleting'],
     },
   ],
   forgot: [
@@ -106,19 +129,32 @@ const fields = {
   password: secret('Password', 'current-password', 'placeholder="Your password"'),
   newPassword: { ...secret('Password', 'new-password', 'aria-describedby="rule"'), name: 'password' },
   currentPassword: secret('Current password', 'current-password'),
+  review: {
+    label: 'Message',
+    tag: 'textarea',
+    attributes: `rows="5" maxlength="${stopped.longestReview}" aria-describedby="review-hint"`,
+    hint: stopped.reviewHint,
+  },
 }
 
 const icon = (name, state) =>
   `<svg class="${state}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="${glyphs[name]}"/></svg>`
+fields.theirPassword = { ...fields.password, label: 'Password for this account', name: 'password' }
 fields.rememberToo = { ...fields.remember, name: 'remember' }
+/** Why an account is suspended. The script puts the words in, and hides what does not fit. */
+const whyHtml = `<p class="why"></p>
+<p class="asked"></p>
+<p class="calm">${stopped.pausedCalm}</p>`
 const fieldHtml = (key) => {
-  const { label, name = key, attributes, hidden, check } = fields[key]
+  if (key === 'why') return whyHtml
+  const { label, name = key, attributes, hidden, check, hint, tag = 'input' } = fields[key]
   if (check)
     return `<label class="tick"><input type="checkbox" name="${name}" checked aria-describedby="${key}-why"><span>${label}<small id="${key}-why">${check}</small></span></label>`
   return `<div class="field"><label for="${key}">${label}</label>
-<input id="${key}" name="${name}" ${attributes} required>
+<${tag} id="${key}" name="${name}" ${attributes} required>${tag === 'input' ? '' : `</${tag}>`}
 ${hidden ? `<button type="button" class="show" aria-label="Show password" aria-pressed="false">${icon('eye', 'closed')}${icon('eyeOff', 'open')}</button>` : ''}</div>
 ${key === 'newPassword' ? '<p class="hint" id="rule">Use at least eight characters.</p>' : ''}
+${hint ? `<p class="hint" id="${key}-hint">${hint}</p>` : ''}
 ${key === 'code' ? '<p class="hint" id="sent"></p>' : ''}`
 }
 const more = {
@@ -127,7 +163,10 @@ const more = {
 <a href="/" id="others" data-for="login" hidden>Back to the accounts</a>
 <button type="button" class="again" data-for="enter" hidden></button>
 <button type="button" class="spare" data-for="enter" hidden>Use a recovery code</button>
-<a href="/account/login" data-for="enter spare" hidden>Back to sign in</a>`,
+<button type="button" data-for="backup" data-to="review" hidden>${stopped.reviewName}</button>
+<button type="button" data-for="backup" data-to="leave" hidden>${stopped.leaveName}</button>
+<button type="button" data-for="review leave" data-to="backup" hidden>Back</button>
+<a href="/account/login" data-for="enter spare backup" hidden>Back to sign in</a>`,
   forgot: `<button type="button" class="again" data-for="check" hidden></button>
 <a href="/account/login">Back to sign in</a>`,
   choose: '<a href="/account/login" id="others">Use another account</a>',
@@ -140,6 +179,17 @@ ${fields.map(fieldHtml).join('\n')}
 <p class="result" role="status"></p>
 <button class="submit" data-busy="${busy}">${label}</button>
 </form>`
+/** What the script puts somewhere later. `{day}` is a day in words, and `{text}` is what somebody wrote. */
+const words = Object.entries({
+  ...{ title: addTitle, text: addText, help: addHelp },
+  until: stopped.pausedUntilDay('{day}'),
+  open: stopped.pausedUntilDay(),
+  'no-reason': stopped.noReason,
+  asked: stopped.reviewAsked('{text}'),
+  sent: stopped.reviewSent,
+})
+  .map(([name, text]) => ` data-${name}="${text}"`)
+  .join('')
 const html = (key, forms) => `<!doctype html>
 <html lang="en-IN">
 <head>
@@ -151,7 +201,7 @@ const html = (key, forms) => `<!doctype html>
 <link rel="stylesheet" href="/account/account.css">
 <script src="/account/account.js"></script>
 </head>
-<body${key === 'login' ? ` data-title="${addTitle}" data-text="${addText}" data-help="${addHelp}"` : ''}>
+<body${key === 'login' ? words : ''}>
 <header class="greeting">
 <svg viewBox="0 0 34 25" fill="none" role="img" aria-label="MoneyManager"><path d="M3 20 9 6Q10 4 11 6L17 18 22 6Q23 4 24 6L31 20" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <div aria-live="polite"><h1>${forms[0].title}</h1><p>${forms[0].text}</p></div>

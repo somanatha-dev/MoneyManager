@@ -285,6 +285,16 @@ Until version 3, one account did both: it was the super admin and had your own m
 
 For a second or third account, for you or for somebody who asks: as the super admin **People → Create account**, and then **Profile → Add account** on the phone where it belongs. Each account needs an email address of its own.
 
+## Controls
+
+On the super admin page, **Controls** has what people can use. Everything there counts at once, on every phone and with every version of the app.
+
+- **AI or reports misbehave, or the free AI is used up too early:** switch it off for everyone, or lower **All together**. Choose until when, and it comes back by itself.
+- **One person needs more, or less:** **People → the person → Limits and switches**.
+- **Somebody breaks the rules:** **People → the person → Suspend or lock → Suspend**. Say why, in friendly words, because they read it. They can still save their records, write to you once, and delete the account. Whoever asks for a review stands in the list with "Asks for a review".
+- **Somebody's phone is stolen:** **Lock** instead. They get back in with a code by email and a new password. That needs a confirmed address, and the page says so if it is not.
+- **Changes** lists everything you did, for a year. Each person sees what was done with their own account.
+
 ## Later
 
 - **A new version of the server:** the website is new at once. Phones keep the version they have, see [A new version of the app](#a-new-version-of-the-app), so do not remove or rename what the API gives them. Afterwards run `ops\Install-Backup.ps1` once more, because backups are checked with the code of the server.

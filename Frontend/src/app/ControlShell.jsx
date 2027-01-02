@@ -5,11 +5,12 @@ import { IconButton } from '../components/controls.jsx'
 import { FormError } from '../components/fields.jsx'
 import { Icon } from '../components/icons.jsx'
 import { controlName, controlPages } from '../domain/control.js'
+import { Controls } from '../features/control/Controls.jsx'
 import { Health } from '../features/control/Health.jsx'
 import { You } from '../features/control/You.jsx'
 import { People } from '../features/profile/People.jsx'
 
-const screens = { People, Health, You }
+const screens = { People, Controls, Health, You }
 
 function NavLinks({ page }) {
   const { navigate } = useApp()

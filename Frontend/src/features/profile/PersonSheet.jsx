@@ -2,13 +2,15 @@ import { useApp } from '../../app/context.js'
 import { useTask } from '../../app/hooks.js'
 import { CloseButton, Dialog } from '../../components/Dialog.jsx'
 import { Avatar } from '../../components/cards.jsx'
-import { Empty, Switch } from '../../components/controls.jsx'
+import { Empty } from '../../components/controls.jsx'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { label } from '../../domain/model.js'
 import { waitingText, waitingTitle } from '../../domain/moving.js'
-import { firstName, initials, personHint, personStatus, showMobile } from '../../domain/people.js'
-import { useAccess } from './useAccess.js'
+import { firstName, initials, personHint, personStatus, showMobile, stoppedTitle } from '../../domain/people.js'
+import { rulesText } from '../../domain/rules.js'
+import { liftWords, reviewLine, stoppedText, stoppedToast } from '../../domain/stopped.js'
+import { useRules } from '../control/useRules.js'
 
 function Action({ icon, name, text, onClick, children }) {
   const inside = (
@@ -98,15 +100,56 @@ export function Waiting({ person }) {
   )
 }
 
-function Controls({ person }) {
+/** Somebody who cannot use the account for a while, and what they wrote about it. */
+function Stopped({ person }) {
   const { accounts, open, setToast } = useApp()
-  const toggle = useAccess()
+  const { busy, message, run } = useTask()
+  const { stopped } = person
+  return (
+    <div className="waits">
+      <strong>{stoppedTitle(stopped)}</strong>
+      <p>{stoppedText(stopped, person.name)}</p>
+      {stopped.review && (
+        <blockquote>
+          <small>{reviewLine(person)}</small>
+          <p>{stopped.review.text}</p>
+        </blockquote>
+      )}
+      <FormError>{message}</FormError>
+      <div className="buttons">
+        <button
+          type="button"
+          className="btn small"
+          disabled={busy}
+          onClick={() =>
+            run(async () => {
+              await accounts.lift(person)
+              setToast({ message: stoppedToast(person.name, {}) })
+            })
+          }
+        >
+          {liftWords[stopped.kind]}
+        </button>
+        {stopped.kind === 'suspended' && (
+          <button type="button" className="btn small" onClick={() => open('stopPerson', { id: person.id })}>
+            Change
+          </button>
+        )}
+      </div>
+    </div>
+  )
+}
+
+function Controls({ person }) {
+  const { accounts, open, setToast, today } = useApp()
+  const { own } = useRules(person.id)
   const { busy, message, run } = useTask()
   const name = firstName(person.name)
   const to = (kind) => () => open(kind, { id: person.id })
   const hint = personHint(person)
   return (
     <div className="form">
+      {person.stopped && <Stopped person={person} />}
       {person.moving && <Waiting person={person} />}
       {hint && !person.moving && (
         <p className="note">
@@ -115,9 +158,12 @@ function Controls({ person }) {
         </p>
       )}
       <div>
-        <Action icon="lock" name="Can sign in" text={person.on ? 'On' : `Off. Nothing ${name} saved is lost`}>
-          <Switch on={person.on} label={name + ' can sign in'} change={() => toggle(person)} />
-        </Action>
+        <Action
+          icon="sliders"
+          name="Limits and switches"
+          text={rulesText(own[person.id], today) || 'The same as everyone'}
+          onClick={to('personRules')}
+        />
         <Action
           icon="edit"
           name="Details"
@@ -146,6 +192,14 @@ function Controls({ person }) {
               Sign out
             </button>
           </Action>
+        )}
+        {!person.stopped && (
+          <Action
+            icon="pause"
+            name="Suspend or lock"
+            text="When rules are broken, or a phone is stolen"
+            onClick={to('stopPerson')}
+          />
         )}
         <Action icon="clock" name="Changes" text="What was done with this account" onClick={to('history')} />
       </div>

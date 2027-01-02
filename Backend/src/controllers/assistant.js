@@ -2,6 +2,7 @@ const { check, send } = require('../middlewares/access')
 const { byPerson, limiter } = require('../middlewares/limits')
 const { z, strict, text, day } = require('../services/validation')
 const { proposed } = require('../services/money')
+const { allowed: allowedFor, counted } = require('../services/allowed')
 const { byProposal, commit } = require('../db/ledger')
 const { scope } = require('../assistant/shape')
 const { names, terms, settingsOf } = require('../assistant/settings')
@@ -61,16 +62,19 @@ function assistant(r, s, config) {
     check(settingsOf(req.me).on, 'The assistant is switched off.', 403, 'ASSISTANT_OFF')
     next()
   }
-  /** Whether AI could be used at all. Asking this never contacts Groq. */
-  async function show(user) {
-    const { ready, reason } = await ai.ready()
-    const hint = !ready && isSuper(user) ? hintFor(reason) : undefined
-    return { settings: settingsOf(user), cloud: { ready, reason, ...(hint && { hint }) } }
+  /** Whether AI could be used at all, and how much of it is left. Asking this never contacts Groq. */
+  async function show(req, user = req.me) {
+    const [{ ready, reason }, now] = await Promise.all([ai.ready(), allowedFor(s, req)])
+    const { on, by, until } = now.switches.ai
+    const cloud = on
+      ? { ready, reason, ...(!ready && isSuper(user) && hintFor(reason) ? { hint: hintFor(reason) } : {}) }
+      : { ready: false, reason: 'switched', by, ...(until ? { until } : {}) }
+    return { settings: settingsOf(user), cloud, left: now.left }
   }
 
   r.get('/assistant', async (req) => {
     const [state, dismissed] = await Promise.all([
-      show(req.me),
+      show(req),
       req.ledger ? s.dismissals.find(own(req)).select('key').lean() : [],
     ])
     send(req, { ...state, dismissed: dismissed.map(({ key }) => key) })
@@ -90,7 +94,7 @@ function assistant(r, s, config) {
     const user = await s.users
       .findByIdAndUpdate(req.me._id, { $set: patch }, { returnDocument: 'after' })
       .lean()
-    send(req, await show(user))
+    send(req, await show(req, user))
   })
 
   r.use('/assistant', needsLedger)
@@ -202,7 +206,9 @@ function assistant(r, s, config) {
     // A new category starts with a capital letter, and is still the same word. Whoever asked first can leave, because
     // the other question waits for the same answer.
     const key = [req.ledger._id, 'name', version, words.toLowerCase(), task.answer.shape.category.options]
-    const { value, problem } = await turns.once(key, () => ai.ask(task, input, { automatic }))
+    const { value, problem } = await turns.once(key, () =>
+      counted(s, req, 'help', () => ai.ask(task, input, { automatic }))
+    )
     return { problem, icon: value?.icon, cat: open.find(({ name }) => name === value?.category)?.id }
   }
   r.post('/assistant/category', often, async (req) => {
@@ -224,7 +230,7 @@ function assistant(r, s, config) {
     const sent = redact(text, personal)
     const key = [req.ledger._id, kind, version, sent, req.today, open.map(({ name }) => name)]
     const { value, problem } = await turns.once(key, () =>
-      ai.ask(task, { text: sent }, { signal: turns.stopped(req) })
+      counted(s, req, 'help', () => ai.ask(task, { text: sent }, { signal: turns.stopped(req) }))
     )
     if (problem) return send(req, { items: [], problem })
     const db = { cats, rows: [], bills: [], hints: [] }

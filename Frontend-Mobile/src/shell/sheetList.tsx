@@ -12,6 +12,8 @@ import { BillSheet } from '@/features/bills/BillSheet'
 import { Categories, CategoryForm } from '@/features/entry/Categories'
 import { CategorySheet } from '@/features/entry/CategorySheet'
 import { Entry } from '@/features/entry/Entry'
+import { PersonRules } from '@/features/control/PersonRules'
+import { StopForm } from '@/features/control/StopForm'
 import { LockSheet } from '@/features/lock/LockSheet'
 import { Loan } from '@/features/plan/Borrowing'
 import { PlanForm } from '@/features/plan/PlanForm'
@@ -83,6 +85,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   person: (options) => <PersonSheet {...options} />,
   personDetails: (options) => <PersonDetails {...options} />,
   personPassword: (options) => <PersonPassword {...options} />,
+  personRules: (options) => <PersonRules {...options} />,
   priority: (options) => <PriorityDetail {...options} />,
   privacy: () => <Privacy />,
   recoveryCodes: () => <RecoveryCodes />,
@@ -98,6 +101,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   setup: (options) => <PlanForm {...options} />,
   separate: () => <SeparateSheet />,
   signOut: () => <SignOut />,
+  stopPerson: (options) => <StopForm {...options} />,
   time: (options) => <TimeSheet {...options} />,
 }
 

@@ -83,7 +83,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        part: [entries bills people, accounts places looks, journeys]
+        part: [entries bills people, controls accounts places looks, journeys]
     env:
       CHROME_PATH: /usr/bin/google-chrome
       PLAYWRIGHT_PATH: ${{ github.workspace }}/../playwright/node_modules/playwright-core

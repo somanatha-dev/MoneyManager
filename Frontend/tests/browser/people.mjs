@@ -118,21 +118,12 @@ run({
       const row = (name) => p.locator('.person:visible', { hasText: name })
       await row('Test Person').getByText('Has not signed in yet').waitFor()
 
-      // Switching sign-in off shows at once, and Undo takes it back.
-      const access = p.getByRole('switch', { name: 'Test Person can sign in' }).filter({ visible: true })
-      await access.click()
-      assert.equal(await access.getAttribute('aria-checked'), 'false')
-      await see('can no longer sign in')
-      await click('Undo')
-      await p.waitForFunction(() => !document.querySelector('.toast'))
-      assert.equal((await find('test@example.com')).on, true)
-
       await click(/^Test Person/)
       await tap(/^Details/)
       await fill('Name', 'Renamed Person')
       await fill('Email', 'renamed@example.com')
       await tap('Save')
-      await sheet().getByRole('switch', { name: 'Renamed can sign in' }).waitFor()
+      await sheet().getByText('Renamed Person').last().waitFor()
       const changed = await find('renamed@example.com')
       assert.equal(changed.name, 'Renamed Person')
 
@@ -293,7 +284,7 @@ run({
       await see('Super admin')
       await see('3 can sign in')
       await noMoney()
-      assert.deepEqual(await p.locator('nav:visible button').allInnerTexts(), ['People', 'Health', 'You'])
+      assert.deepEqual(await p.locator('nav:visible button').allInnerTexts(), ['People', 'Controls', 'Health', 'You'])
       // No key opens a form for money, and no form asks for a start.
       for (const key of ['n', '/', 'h']) await p.keyboard.press(key)
       assert.equal(await sheet().count(), 0)

@@ -56,6 +56,57 @@
   display: grid;
   gap: 10px;
 }
+.control-column {
+  display: grid;
+  gap: 14px;
+  align-content: start;
+}
+.control-switch .choice {
+  padding: 0;
+}
+.control-switch .choice strong {
+  font-size: 18px;
+}
+.control-switch .chips {
+  margin-top: 14px;
+}
+.numbers {
+  margin-top: 16px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+.number-row {
+  display: flex;
+  gap: 12px;
+  align-items: center;
+  margin-top: 12px;
+}
+.number-row .row-text {
+  flex: 1;
+  min-width: 0;
+  font-weight: 500;
+}
+.number-row .stepper {
+  flex: none;
+  width: min(178px, 56%);
+  min-height: 52px;
+}
+.number-row .stepper strong {
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.number-row .stepper small {
+  color: var(--muted);
+  font-size: 14px;
+  font-weight: 400;
+}
+.person-rules section + section {
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+.off-for-now {
+  font-size: 16px;
+}
 @media (min-width: 700px) {
   .main.control {
     align-items: start;

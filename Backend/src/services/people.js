@@ -2,8 +2,9 @@
 const { randomInt } = require('node:crypto')
 const { z } = require('zod')
 const { Types } = require('mongoose')
-const { clock } = require('../../../Frontend/src/domain/model.js')
 const { byOwner, firstName, isSuper, keptFor, leads } = require('../../../Frontend/src/domain/people.js')
+const { clock, shift } = require('../../../Frontend/src/domain/model.js')
+const { longestWords, stoppedDetail, stoppedNow } = require('../../../Frontend/src/domain/stopped.js')
 const { check, conflict, revision } = require('../middlewares/access')
 const { eraseAccount, gone } = require('../db/cleaner')
 const {
@@ -21,6 +22,7 @@ const {
   phone,
 } = require('./identity')
 const { ask, forgetInbox, startAgain } = require('./moving')
+const { day, text } = require('./validation')
 
 /** What each request may say. Without a password, one is made up and given back once. */
 const bodies = {
@@ -31,17 +33,38 @@ const bodies = {
     }),
   edit: z.strictObject({ name, email, phone }).partial(),
   access: z.strictObject({ on: z.boolean() }),
+  /** Without one of the two, the account is open again. */
+  stop: z.union([
+    z.strictObject({
+      kind: z.literal('suspended'),
+      until: day.optional(),
+      words: text().trim().max(longestWords).default(''),
+    }),
+    z.strictObject({ kind: z.literal('locked') }),
+    z.strictObject({ kind: z.null() }),
+  ]),
   password: z.strictObject({ password }).partial(),
   address: z.strictObject({ email }),
 }
 /** The day a deleted account is erased for good. */
 const erasedOn = (removed) => clock(removed.getTime() + keptFor * 86400000).slice(0, 10)
-const person = (u) => ({
+const moment = (date) => clock(date.getTime()).slice(0, 16)
+/** Why somebody cannot use their account now, and what they wrote about it. */
+function stoppedOf(u, today) {
+  const now = stoppedNow(u.stopped, today)
+  if (!now) return {}
+  const { kind, since, until, words, review } = now
+  const more = { ...(until ? { until } : {}), ...(words ? { words } : {}) }
+  const asked = review ? { review: { text: review.text, at: moment(review.at) } } : {}
+  return { stopped: { kind, since: moment(since), ...more, ...asked } }
+}
+const person = (u, today) => ({
   id: String(u._id),
   name: u.name,
   email: u.email,
   phone: u.phone || '',
-  on: u.on,
+  // Whether they can sign in, which is all that an older app knows.
+  on: u.on && !stoppedNow(u.stopped, today),
   invited: u.invited,
   temporary: !!u.temporary,
   // Codes only go to an address that its owner has confirmed.
@@ -50,6 +73,7 @@ const person = (u) => ({
   tint: u.tint,
   revision: u.revision,
   ...movingOf(u),
+  ...stoppedOf(u, today),
   ...(u.removed ? { erasedOn: erasedOn(u.removed) } : {}),
 })
 const unknown = 'No such account.'
@@ -79,7 +103,7 @@ const withOldApp = async (s, release) =>
         expires: { $gt: new Date() },
       })
     : []
-async function list(s, me, release) {
+async function list(s, me, release, today) {
   const [people, old] = await Promise.all([
     s.users.find({ _id: { $ne: me._id } }).lean(),
     withOldApp(s, release),
@@ -87,13 +111,15 @@ async function list(s, me, release) {
   const hasOld = new Set(old.map(String))
   return people
     .filter((u) => reaches(me, u))
-    .map((u) => ({ ...person(u), ...(hasOld.has(String(u._id)) ? { oldApp: true } : {}) }))
+    .map((u) => ({ ...person(u, today), ...(hasOld.has(String(u._id)) ? { oldApp: true } : {}) }))
 }
-async function read(s, me, req) {
+/** Somebody whom this super admin looks after. A deleted one only while they can still be restored. */
+async function find(s, me, req) {
   const u = await s.users.findById(personId(req)).lean()
   check(reaches(me, u), unknown, 404, 'NOT_FOUND')
-  return person(u)
+  return u
 }
+const read = async (s, me, req) => person(await find(s, me, req), req.today)
 const byOthers = { $expr: { $ne: ['$actor', '$target'] } }
 /**
  * What the super admin did, newest first. Of what people do with their own account, only that they deleted it is here,
@@ -109,15 +135,16 @@ async function history(s, me, req) {
     .sort({ at: -1 })
     .limit(60)
     .lean()
-  const ids = events.flatMap(({ actor, target }) => [actor, target])
+  const ids = events.flatMap(({ actor, target }) => [actor, target ?? []].flat())
   const found = await s.users.find({ _id: { $in: ids } }, { name: 1 }).lean()
   const names = Object.fromEntries(found.map((u) => [u._id, u.name]))
-  return events.map(({ _id, actor, target, action, at }) => ({
+  return events.map(({ _id, actor, target, action, at, detail }) => ({
     id: String(_id),
     by: String(actor) === String(me._id) ? '' : names[actor] || 'A deleted account',
-    name: names[target] || 'A deleted account',
+    name: target ? names[target] || 'A deleted account' : 'Everyone',
     action,
-    at: clock(at.getTime()).slice(0, 16),
+    at: moment(at),
+    ...(detail ? { detail } : {}),
   }))
 }
 
@@ -128,10 +155,11 @@ async function ownHistory(s, { _id }) {
     .sort({ at: -1 })
     .limit(60)
     .lean()
-  return events.map(({ _id, action, at }) => ({
+  return events.map(({ _id, action, at, detail }) => ({
     id: String(_id),
     action,
-    at: clock(at.getTime()).slice(0, 16),
+    at: moment(at),
+    ...(detail ? { detail } : {}),
   }))
 }
 
@@ -158,7 +186,7 @@ async function create(s, req) {
     await isFree(s, session, input.email)
     const [u] = await s.users.create([newAccount({ ...input, password: secret })], { session })
     await audit(s, session, me._id, u._id, 'create')
-    return { person: person(u), password: made }
+    return { person: person(u, req.today), password: made }
   })
 }
 
@@ -201,11 +229,28 @@ const steps = {
     u.moving = undefined
     return 'address-back'
   },
-  async access(s, session, u, { on }) {
-    u.on = on
-    if (on) startAgain(u)
-    else await leave(s, session, u)
-    return on ? 'access-on' : 'access-off'
+  /** The switch of an app from before there were suspended accounts. */
+  access: (s, session, u, { on }, ...rest) =>
+    steps.stop(s, session, u, { kind: on ? null : 'suspended', words: '' }, ...rest),
+  async stop(s, session, u, { kind, until, words }, me, config, today) {
+    const before = stoppedNow(u.stopped, today)
+    if (!kind) {
+      if (!before) return
+      u.stopped = undefined
+      startAgain(u)
+      return before.kind === 'locked' ? 'unlock' : 'lift'
+    }
+    if (until) check(until > today && until <= shift(today, 366), 'Choose a day within a year.')
+    u.stopped = {
+      kind,
+      since: new Date(),
+      ...(until ? { until } : {}),
+      ...(words ? { words } : {}),
+      // Another day or another reason is no answer to what they wrote.
+      ...(before?.kind === kind && before.review ? { review: before.review } : {}),
+    }
+    await leave(s, session, u)
+    return kind === 'locked' ? ['lock'] : ['suspend', stoppedDetail({ until, words })]
   },
   async password(s, session, u, { secret }) {
     onlyOwner(
@@ -269,16 +314,16 @@ async function change(s, req, action, config) {
       409
     )
     if (revision(req) !== u.revision) conflict()
-    const event = await steps[action](s, session, u, input, me, config)
+    const [event, detail] = [await steps[action](s, session, u, input, me, config, req.today)].flat()
     // Only to an inbox that is known to be theirs. Devices that are signed in show the question in any case.
     notice = event === 'address' && u.verified ? [u.email, movingOf(u).moving] : null
     u.revision++
     await u.save({ session })
-    await audit(s, session, me._id, id, event)
-    return { person: person(u), ...(made ? { password: made } : {}) }
+    if (event) await audit(s, session, me._id, id, event, detail)
+    return { person: person(u, req.today), ...(made ? { password: made } : {}) }
   })
   if (action === 'erase') await eraseAccount(s, id)
   if (notice) config.addressNotice?.(...notice).catch(notSent)
   return result
 }
-module.exports = { bodies, change, create, erasedOn, history, list, ownHistory, read }
+module.exports = { asSuper, bodies, change, create, erasedOn, find, history, list, ownHistory, read }

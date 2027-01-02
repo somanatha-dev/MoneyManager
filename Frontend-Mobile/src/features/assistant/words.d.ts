@@ -4,8 +4,13 @@ import type { AIState, AnswerData, AssistantInfo, ProposalKind, ProposalState, S
 
 export const whyNot: (reason?: string) => string
 export function aiState(info: AssistantInfo | null): AIState | ''
-export const aiStates: Record<AIState, string>
-export const ledes: Record<AIState, string>
+/** Beside the chat. */
+export function aiLabel(info: AssistantInfo | null): string
+/** "3 of 5 AI answers left today.", or nothing. */
+export const aiLeft: (info: AssistantInfo | null) => string
+/** Why AI is off for a while, if the super admin switched it off. */
+export const switchedOff: (info: AssistantInfo | null) => string
+export const ledes: Record<Exclude<AIState, 'switched'>, string> & { switched?: undefined }
 export function noticeOf(reason?: string): string
 export const insightProblem: (reason: string) => string
 export function chipsOf(scope: Scope, db: LedgerData, today: string): FilterChip[]

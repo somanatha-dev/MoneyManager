@@ -25,8 +25,8 @@ async function request(path, { headers, ...options } = {}) {
   const response = await fetch('/api/v1' + path, { ...options, headers: named }).catch(() => null)
   const { data, error } = (await response?.json().catch(() => null)) || {}
   if (!response?.ok) {
-    const { message = 'Could not connect. Please try again.', code } = error || {}
-    throw Object.assign(Error(message), { code })
+    const { message = 'Could not connect. Please try again.', code, stopped } = error || {}
+    throw Object.assign(Error(message), { code, stopped })
   }
   return data
 }
@@ -56,6 +56,8 @@ document.addEventListener('DOMContentLoaded', () => {
   let form = forms[0]
   /** What the server gave out for a right password that still needs a code. */
   let step = null
+  /** The same for a suspended account: until when, why, and the ticket for what is still possible. */
+  let paused = null
   // The private part of a link from an email, or what a right code gave. It never stays in the address bar.
   let token = location.hash.slice(1)
   if (token) history.replaceState(null, '', location.pathname)
@@ -74,7 +76,7 @@ document.addEventListener('DOMContentLoaded', () => {
     $('h1').textContent = form.dataset.title
     $('.greeting p').textContent = form.dataset.text
     say('')
-    $('input', form)?.focus()
+    $('input, textarea', form)?.focus()
   }
 
   /** A new code can be asked for once a minute. */
@@ -107,6 +109,28 @@ document.addEventListener('DOMContentLoaded', () => {
     tellTabs({ login: me.id })
     location.replace(me.temporary ? '/account/choose' : '/')
   }
+  const longDay = (day) =>
+    new Date(day)
+      .toLocaleDateString('en-GB', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'UTC' })
+      .replace(',', '')
+  /** The account is suspended. Instead of signing in, this says why and what is still possible. */
+  function pause(news) {
+    paused = news
+    const { until, open, noReason, asked } = document.body.dataset
+    const first = forms.find((item) => item.dataset.does === 'backup')
+    first.dataset.text = paused.until ? until.replace('{day}', () => longDay(paused.until)) : open
+    $('.why', first).textContent = paused.words || noReason
+    $('.asked', first).textContent = paused.review ? asked.replace('{text}', () => paused.review) : ''
+    $('.submit', first).hidden = !paused.entries
+    show('backup')
+    $('[data-to=review]').hidden = !!paused.review
+  }
+  /** Half an hour is over, or the account is open again. */
+  const stillPaused = (path, body) =>
+    send('POST', '/auth/stopped/' + path, { ticket: paused.ticket, ...body }).catch((error) => {
+      if (error.code === 'TICKET') show('login')
+      throw error
+    })
   const problems = {
     mail: 'The email could not be sent just now. Try again in a few minutes.',
     limit:
@@ -125,6 +149,7 @@ document.addEventListener('DOMContentLoaded', () => {
     try {
       open(await send('POST', '/auth/sessions/code', { ticket: step.ticket, code, remember: !!remember }))
     } catch (error) {
+      if (error.stopped) return pause(error.stopped)
       if (error.code !== 'TICKET') throw error
       // Ten minutes are over, or their access has changed.
       show('login')
@@ -133,7 +158,13 @@ document.addEventListener('DOMContentLoaded', () => {
   }
   const does = {
     async login(body) {
-      const answer = await send('POST', '/auth/sessions', body)
+      let answer
+      try {
+        answer = await send('POST', '/auth/sessions', body)
+      } catch (error) {
+        if (!error.stopped) throw error
+        return pause(error.stopped)
+      }
       if (!answer.step) return open(answer)
       step = answer
       show('enter')
@@ -141,6 +172,28 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     enter: finish,
     spare: finish,
+    /** All records as a file, as the page "Backup" of the website saves them. */
+    async backup() {
+      const file = await stillPaused('backup')
+      const text = JSON.stringify(file, null, 2)
+      const link = document.createElement('a')
+      link.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }))
+      link.download = `moneymanager-${file.saved}.json`
+      link.click()
+      setTimeout(() => URL.revokeObjectURL(link.href), 1000)
+      say('The file is in your downloads.', true)
+    },
+    async review({ review }) {
+      const text = review.trim()
+      await stillPaused('review', { text })
+      pause({ ...paused, review: text })
+      say(document.body.dataset.sent, true)
+    },
+    async leave({ password }) {
+      await stillPaused('leave', { password })
+      tellTabs({ logout: several.list().find((item) => item.email === typed.get().toLowerCase())?.id })
+      location.replace('/account/login?closed')
+    },
     async ask(body) {
       typed.set(body.email.trim())
       await askForCode()
@@ -228,6 +281,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   const spare = $('button.spare')
   if (spare) spare.onclick = () => show('spare')
+  for (const button of document.querySelectorAll('[data-to]'))
+    button.onclick = () => (button.dataset.to === 'backup' ? pause(paused) : show(button.dataset.to))
 
   for (const button of document.querySelectorAll('.show'))
     button.onclick = () => {
@@ -240,7 +295,7 @@ document.addEventListener('DOMContentLoaded', () => {
 
   /** The first field that still needs something, and what to say about it. */
   function problem() {
-    for (const field of form.querySelectorAll('input:not([type=checkbox])')) {
+    for (const field of form.querySelectorAll('input:not([type=checkbox]), textarea')) {
       const { valueMissing, typeMismatch, patternMismatch, tooShort } = field.validity
       const name = field.labels[0].textContent.toLowerCase()
       if (valueMissing) return [field, field.name === 'code' ? 'Enter the code.' : 'Enter your ' + name + '.']

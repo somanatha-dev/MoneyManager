@@ -6,8 +6,9 @@ import { Segments, Switch } from '@/components/controls'
 import { DateField, Field, FieldRow, Form, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
-import { canExport, exportDays, exportPeriods, exportsLeft, type ExportState } from '@/domain/exports.js'
+import { canExport, exportDays, exportPeriods, exportsLeft, exportsOff, type ExportState } from '@/domain/exports.js'
 import { useConnected } from '@/features/assistant/connected'
+import { Promised } from '@/features/profile/PersonRow'
 import { shareFile } from '@/lib/backup'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
@@ -19,7 +20,7 @@ const formats = ['PDF', 'Excel'] as const
 export function Export() {
   const { accounts, today } = useApp()
   const { exports: files } = accounts
-  const settings = useConnected().chats.info?.settings
+  const { settings, state: ai } = useConnected()
   const periods = exportPeriods(today)
   const [chosen, choose] = useState('month')
   const [own, setOwn] = useState({ from: periods[0].from, to: periods[0].to })
@@ -51,6 +52,13 @@ export function Export() {
       }
     })
 
+  const off = exportsOff(state)
+  if (off)
+    return (
+      <Sheet title="Export">
+        <Promised icon="pause">{off}</Promised>
+      </Sheet>
+    )
   return (
     <Sheet
       title="Export"
@@ -120,11 +128,13 @@ export function Export() {
           </Text>
         )}
         {state && <Text kind="sub">{exportsLeft(state, { from, to })}</Text>}
-        <Note icon="spark">
-          {settings?.on && settings.cloud
-            ? 'AI writes what stands out. It gets your totals and never your entries.'
-            : 'With AI switched on under Assistant, the report explains more and has ideas for saving.'}
-        </Note>
+        {ai !== 'switched' && (
+          <Note icon="spark">
+            {settings.on && settings.cloud
+              ? 'AI writes what stands out. It gets your totals and never your entries.'
+              : 'With AI switched on under Assistant, the report explains more and has ideas for saving.'}
+          </Note>
+        )}
       </Form>
     </Sheet>
   )

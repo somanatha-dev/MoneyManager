@@ -5,6 +5,8 @@ const { schema: report } = require('../models/Report')
 const { names } = require('../assistant/settings')
 const { answer, parts, scope } = require('../assistant/shape')
 const { bodies: accounts } = require('./accounts')
+const { numbers, switches } = require('../../../Frontend/src/domain/rules.js')
+const { kinds: stops } = require('../../../Frontend/src/domain/stopped.js')
 
 const objectId = z.string().regex(/^[0-9a-f]{24}$/)
 const secret = z.string().length(43)
@@ -39,6 +41,11 @@ const Person = strict({
   email: z.email(),
   phone,
   on: z.boolean(),
+  /** Nobody can use the account for a while, and what the person wrote about it. */
+  stopped: strict({
+    ...{ kind: z.enum(stops), since: localTime, until: day.optional(), words: z.string().optional() },
+    review: strict({ text: z.string(), at: localTime }).optional(),
+  }).optional(),
   invited: z.boolean(),
   temporary: z.boolean(),
   verified: z.boolean(),
@@ -82,6 +89,8 @@ const Changes = strict({
 /** Everything, only what changed, or nothing because nothing is new. */
 const news = { ledger: Ledger.optional(), changes: Changes.optional() }
 const News = strict(news)
+/** All records as a file, which can be restored. */
+const Backup = strict({ app: z.literal('MoneyManager'), saved: day, ledger: Ledger })
 const Start = strict({ me: Me, preferences: Preferences, ...news, ledger: Ledger.nullish() })
 
 // ---- The assistant
@@ -111,9 +120,17 @@ const Turn = strict({
   at: z.iso.datetime(),
   useful: z.boolean().optional(),
 })
+/** Whether the super admin switched it off for this account or for everyone, and on which day it is on again. */
+const switchedOff = { by: z.enum(['own', 'all']), until: day.optional() }
+const Left = strict({ most: z.int().min(1), left: z.int().min(0), next: day })
 const Assistant = strict({
   settings: strict(Object.fromEntries(names.map((name) => [name, z.boolean()]))),
-  cloud: strict({ ready: z.boolean(), reason: z.string(), hint: z.string().optional() }),
+  cloud: strict({
+    ...{ ready: z.boolean(), reason: z.string(), hint: z.string().optional() },
+    ...strict(switchedOff).partial().shape,
+  }),
+  /** How often AI can still help this person today. */
+  left: strict({ answers: Left, help: Left }),
   dismissed: z.array(z.string()).optional(),
 })
 const Insight = strict({
@@ -130,7 +147,26 @@ const Exports = strict({
   next: day,
   /** Made in the last day. They can be had again, also as the other kind of file. */
   again: z.array(strict({ from: day, to: day })),
+  /** Only while they are switched off. */
+  off: strict(switchedOff).optional(),
 })
+
+// ---- What the super admin switched off or limited
+
+const limits = z.partialRecord(z.enum(Object.keys(numbers)), z.int().min(1))
+const Rules = strict({
+  revision: z.int().min(0),
+  off: z.partialRecord(z.enum(switches.map(({ id }) => id)), strict({ until: day.optional() })),
+  most: limits,
+  total: limits,
+})
+const used = z.partialRecord(z.enum(Object.keys(numbers)), z.int().min(0))
+const RulesForAll = Rules.extend({
+  used,
+  /** Only those who have some of their own. */
+  people: z.array(Rules.extend({ id: objectId })),
+})
+const RulesForOne = Rules.extend({ used })
 
 const schemas = {
   ...{
@@ -147,6 +183,8 @@ const schemas = {
     Turn,
     Assistant,
     Insight,
+    RulesForAll,
+    RulesForOne,
   },
   Done: done,
   Error: strict({
@@ -155,6 +193,13 @@ const schemas = {
     fields: z.array(z.string()).optional(),
     requestId: z.uuid(),
     retryable: z.boolean(),
+    /** Only with SUSPENDED: what the person should know, and the ticket for what they can still do. */
+    stopped: strict({
+      ...{ ticket: secret, name: z.string(), until: day.optional(), words: z.string().optional() },
+      /** What they have written already. */
+      review: z.string().optional(),
+      entries: z.boolean(),
+    }).optional(),
   }),
   Meta: strict({
     requestId: z.uuid(),
@@ -230,7 +275,9 @@ const answers = {
   'put /me/address': Me,
   /** What the super admin did with one's own account. */
   'get /me/history': strict({
-    events: z.array(strict({ id: objectId, action: z.string(), at: localTime })),
+    events: z.array(
+      strict({ id: objectId, action: z.string(), at: localTime, detail: z.string().optional() })
+    ),
   }),
   'put /me/first-password': strict({ me: Me }),
   'put /me/password': done,
@@ -243,7 +290,7 @@ const answers = {
   ...Object.fromEntries(
     [
       ...['patch', 'delete', 'put /access', 'delete /sessions', 'post /restore', 'post /erase'],
-      ...['put /address', 'delete /address'],
+      ...['put /address', 'delete /address', 'put /stopped'],
     ].map((action) => {
       const [method, path = ''] = action.split(' ')
       return [`${method} /admin/people/:id${path}`, strict({ person: Person })]
@@ -255,11 +302,19 @@ const answers = {
       'get ' + path,
       strict({
         events: z.array(
-          strict({ id: objectId, by: z.string(), name: z.string(), action: z.string(), at: localTime })
+          strict({
+            ...{ id: objectId, by: z.string(), name: z.string(), action: z.string(), at: localTime },
+            detail: z.string().optional(),
+          })
         ),
       }),
     ])
   ),
+  ...{ 'get /admin/rules': RulesForAll, 'patch /admin/rules': RulesForAll },
+  ...{ 'get /admin/people/:id/rules': RulesForOne, 'patch /admin/people/:id/rules': RulesForOne },
+  'post /auth/stopped/backup': Backup,
+  'post /auth/stopped/review': done,
+  'post /auth/stopped/leave': strict({ erasedOn: day }),
   /** Only for the super admin page. */
   'get /admin/server': strict({
     version: z.string(),
@@ -337,7 +392,7 @@ const plain = {
     you: z.string(),
   }),
   'get /health/ready': strict({ ready: z.boolean() }),
-  'get /backups/export': strict({ app: z.literal('MoneyManager'), saved: day, ledger: Ledger }),
+  'get /backups/export': Backup,
 }
 
 module.exports = { answers, others, plain, schemas }

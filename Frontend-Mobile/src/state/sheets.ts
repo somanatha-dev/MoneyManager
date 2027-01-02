@@ -82,6 +82,8 @@ export type SheetOptions = {
   person: { id: string }
   personDetails: { id: string }
   personPassword: { id: string }
+  /** What one person can use, and how often. */
+  personRules: { id: string }
   priority: Dates & { level: number }
   privacy: object
   /** Codes on paper, for the super admin. */
@@ -101,6 +103,8 @@ export type SheetOptions = {
   /** An account of its own for the money of the super admin. */
   separate: object
   signOut: object
+  /** Suspends or locks the account of one person. */
+  stopPerson: { id: string }
   time: TimeChoice
 }
 export type SheetKind = keyof SheetOptions

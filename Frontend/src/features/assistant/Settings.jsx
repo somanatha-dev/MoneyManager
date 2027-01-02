@@ -6,7 +6,7 @@ import { Icon } from '../../components/icons.jsx'
 import { forgetCommand, rememberCommand } from '../../domain/commands.js'
 import { AIOffer } from './ai.jsx'
 import { CategoryOptions } from './EntryRows.jsx'
-import { whyNot } from './words.js'
+import { aiLeft, switchedOff, whyNot } from './words.js'
 
 function Choice({ name, title, text }) {
   const { settings, chats } = useApp().assist
@@ -62,6 +62,7 @@ function Consent({ done }) {
 function CloudChoice() {
   const { settings, chats, info, state } = useApp().assist
   const [asking, ask] = useState(false)
+  const left = aiLeft(info)
   return (
     <>
       <div className="choice">
@@ -69,9 +70,10 @@ function CloudChoice() {
           Use AI
           <small>
             {settings.cloud && !info.cloud.ready
-              ? whyNot(info.cloud.reason)
+              ? switchedOff(info) || whyNot(info.cloud.reason)
               : 'Answers open questions, explains changes, finds insights, and picks categories and icons.'}
           </small>
+          {left && <small role="status">{left}</small>}
         </span>
         <Switch
           on={settings.cloud}
@@ -79,7 +81,7 @@ function CloudChoice() {
           change={() => (settings.cloud ? chats.set({ cloud: false }) : ask(!asking))}
         />
       </div>
-      {!settings.cloud && !asking && state === 'missing' && <AIOffer />}
+      {!settings.cloud && !asking && ['missing', 'switched'].includes(state) && <AIOffer />}
       {asking && !settings.cloud && <Consent done={() => ask(false)} />}
       {settings.cloud && (
         <Choice

@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
 import { Button, TextButton } from '@/components/buttons'
-import { Field, Form, Input, Message } from '@/components/fields'
+import { Field, Form, LongInput, Message } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { isTooOften, readBills, readEntries, readSetup, type BillDraft, type EntryDraft } from '@/domain/describe.js'
@@ -106,17 +106,7 @@ export function Describe({ kind }: { kind: DescribeKind }) {
     >
       <Form>
         <Field label="Description" hint={hint}>
-          <Input
-            label="Description"
-            multiline
-            autoFocus
-            autoCapitalize="sentences"
-            maxLength={1000}
-            value={text}
-            change={edit}
-            box={{ minHeight: 120, alignItems: 'flex-start' }}
-            style={{ minHeight: 112, paddingVertical: 12, lineHeight: 22, textAlignVertical: 'top' }}
-          />
+          <LongInput label="Description" autoFocus maxLength={1000} value={text} change={edit} />
         </Field>
         {!text && <Examples list={examples.map((example) => ({ title: example, onPress: () => edit(example) }))} />}
         <Text kind="sub">

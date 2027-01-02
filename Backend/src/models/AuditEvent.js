@@ -3,8 +3,11 @@ const { define, link, text, expireAt } = require('./fields')
 /** Who changed whose access. It holds no amounts, notes or secrets, and is kept for a year. */
 const schema = define({
   actor: link(),
-  target: link(),
+  /** Missing where it was about everybody. */
+  target: link({ required: false }),
   action: text(40, { required: true }),
+  /** What exactly, in the words of that day, such as "AI: off until 9 January". */
+  detail: text(400),
   at: { type: Date, required: true },
 })
 expireAt(schema, 'at', 365 * 86400)

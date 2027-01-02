@@ -13,7 +13,7 @@ import { Say } from './parts'
 import type { InsightData } from './types'
 import { useInsights } from './useInsights.js'
 import { useSmallQuestion } from './useSmallQuestion'
-import { aiStates, insightProblem, ledes, whyNot } from './words.js'
+import { aiLabel, insightProblem, ledes, switchedOff, whyNot } from './words.js'
 
 // Where AI shows itself: whether it is on, what it wrote, and what it can be asked for on other screens.
 
@@ -37,16 +37,16 @@ export function Waiting({ children }: { children: string }) {
 
 /** Says whether AI answers here. A tap leads to where that can be changed. */
 export function AIStatus() {
-  const { state, panel } = useConnected()
+  const { state, info, panel } = useConnected()
   if (!state) return null
   return (
     <Press
-      label={aiStates[state] + '. Assistant settings'}
+      label={aiLabel(info) + '. Assistant settings'}
       onPress={() => panel({ view: 'settings' })}
       style={styles.status}
     >
       <Tag tone={state === 'on' ? 'accent' : undefined} icon="spark">
-        {aiStates[state]}
+        {aiLabel(info)}
       </Tag>
     </Press>
   )
@@ -61,7 +61,7 @@ export function AIOffer({ children }: { children?: string }) {
   const hint = info?.cloud.hint
   return (
     <View style={[styles.offer, { backgroundColor: accentSoft }]}>
-      <Text>{children || ledes[state]}</Text>
+      <Text>{switchedOff(info) || children || ledes[state]}</Text>
       {!!hint && <Text kind="small">{`Only you see this, as the super admin. ${hint}`}</Text>}
       {state === 'offer' && (
         <Button size="small" icon="spark" onPress={() => panel({ view: 'settings' })} style={styles.start}>

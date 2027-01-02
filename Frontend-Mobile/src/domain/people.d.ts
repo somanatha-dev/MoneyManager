@@ -1,4 +1,4 @@
-import type { Me, Person } from '@/types'
+import type { Me, Person, Stopped } from '@/types'
 
 type Who = Pick<Me, 'role'>
 
@@ -27,7 +27,11 @@ export function personProblem(
   password?: string | null
 ): string
 export const givenText: (person: Person, password: string) => string
+/** In short, how somebody is kept out. */
+export const stoppedTitle: (stopped: Pick<Stopped, 'kind' | 'until'>) => string
 export const personStatus: (person: Person) => string
+/** Those who ask for a review and wait for an answer. */
+export const asking: (people: Person[]) => Person[]
 /** What the super admin should know before codes at sign-in are for everybody, or nothing. */
 export const personHint: (person: Person) => string
 export const historyWords: Record<string, string>

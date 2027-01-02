@@ -7,6 +7,7 @@ export const controlName = 'Super admin'
 /** Its pages, with their icons. */
 export const controlPages = [
   ['People', 'people'],
+  ['Controls', 'sliders'],
   ['Health', 'activity'],
   ['You', 'shield'],
 ]

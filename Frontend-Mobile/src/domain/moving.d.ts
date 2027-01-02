@@ -24,7 +24,7 @@ export const allowText: (person: Pick<Person, 'name'>) => string
 export const lostText: (person: Pick<Person, 'name'>) => string
 
 /** Something that was done with one's own account. */
-export type OwnEvent = { id: string; action: string; at: string }
+export type OwnEvent = { id: string; action: string; at: string; detail?: string }
 export type AddressActions = {
   /** Says yes or no to the address that waits. */
   answer: (agree: boolean) => Promise<void>

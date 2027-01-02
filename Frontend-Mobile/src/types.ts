@@ -226,9 +226,19 @@ export type Person = {
   /** Still has a phone with version 1, although there is a newer one. */
   oldApp?: boolean
   moving?: Moving
+  /** Nobody can use the account for a while. */
+  stopped?: Stopped
   /** The account is deleted, and everything in it is erased on this day. */
   erasedOn?: string
   revision?: number
 }
-/** Something the super admin did with an account. Nobody in `by` means you did it. */
-export type PersonEvent = { id: string; by: string; name: string; action: string; at: string }
+/** Why, until when, and what the person wrote about it. */
+export type Stopped = {
+  kind: 'suspended' | 'locked'
+  since: string
+  until?: string
+  words?: string
+  review?: { text: string; at: string }
+}
+/** Something the super admin did with an account. Nobody in `by` means you did it. `detail` says what exactly. */
+export type PersonEvent = { id: string; by: string; name: string; action: string; at: string; detail?: string }

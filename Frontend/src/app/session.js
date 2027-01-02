@@ -2,6 +2,7 @@
 import { createAccount, httpFor } from '../domain/account.js'
 import { createReporter } from '../domain/report.js'
 import { createReports } from '../domain/reports.js'
+import { createRules } from '../domain/rules.js'
 import { opening, readGuard, request } from './http.js'
 import { addressOf, choose, forget, openHere, others, remember } from './several.js'
 
@@ -31,6 +32,7 @@ const queue = {
 export const account = createAccount({ request, queue })
 export const assistantHttp = httpFor(account)
 export const reports = createReports(account)
+export const rules = createRules(account)
 
 /** Tells the super admin what broke. The open page and the open sheet are noted beside the address, see hooks.js. */
 export const reporter = createReporter({

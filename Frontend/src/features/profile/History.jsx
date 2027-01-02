@@ -4,7 +4,7 @@ import { Empty } from '../../components/controls.jsx'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { byOwner, historyIcons, historyWords } from '../../domain/people.js'
-import { historyNote } from '../../domain/privacy.js'
+import { changesNote, historyNote } from '../../domain/privacy.js'
 import { label, twelve } from '../../domain/model.js'
 
 /** What the super admin did: with one person, with everyone, or with one's own account. */
@@ -26,13 +26,9 @@ export function History({ modal }) {
   }, [])
   return (
     <div className="history">
-      <p className="sub">
-        {modal.mine
-          ? historyNote
-          : 'Kept for a year. It never shows what people do with their own money or account, only when they delete it or answer about a new address.'}
-      </p>
+      <p className="sub">{modal.mine ? historyNote : changesNote}</p>
       <FormError>{message}</FormError>
-      {events?.map(({ id, by, name, action, at }) => (
+      {events?.map(({ id, by, name, action, at, detail }) => (
         <div className="row" key={id}>
           <span className="tile">
             <Icon name={historyIcons[action] ?? 'user'} />
@@ -48,6 +44,7 @@ export function History({ modal }) {
                 .filter(Boolean)
                 .join(' · ')}
             </small>
+            {detail && <small>{detail}</small>}
           </span>
         </div>
       ))}

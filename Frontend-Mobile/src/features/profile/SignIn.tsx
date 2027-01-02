@@ -11,6 +11,7 @@ import { Text } from '@/components/Text'
 import { useKeyboard } from '@/lib/useKeyboard'
 import { IconButton } from '@/components/buttons'
 import { addText, addTitle } from '@/domain/several.js'
+import { leaveName, leaveText, pausedTitle, pausedUntil, reviewName, reviewText } from '@/domain/stopped.js'
 import { account, several } from '@/state/account'
 import { useApp } from '@/state/app'
 import { useSeveral } from '@/state/useSeveral'
@@ -18,6 +19,7 @@ import { ease } from '@/theme/motion'
 import { HeroColors, PaperColors, useColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
+import { PausedLeave, PausedPage, PausedReview } from './pausedForms'
 import {
   AskForCode,
   ChoosePassword,
@@ -46,6 +48,10 @@ const steps = {
     'Somebody else chose the one you just used. Pick one that only you know.',
     ChoosePassword,
   ],
+  // Only for a suspended account. Until when stands below the title.
+  paused: [pausedTitle, '', PausedPage],
+  review: [reviewName, reviewText + '.', PausedReview],
+  leave: [leaveName + '?', leaveText, PausedLeave],
 } as const
 
 /**
@@ -63,7 +69,9 @@ export function SignIn() {
   const [named, words, StepForm] = steps[step]
   const isNew = useHeld(isMore && step === 'login' && !adding?.email)
   const back = useHeld(choosing ? 'Back to the accounts' : 'Back')
-  const [title, lede] = isNew ? [addTitle, addText] : [named, words]
+  const [title, lede] = isNew
+    ? [addTitle, addText]
+    : [named, step === 'paused' ? pausedUntil(progress.stopped ?? {}) : words]
   function go(next: Step, change: Partial<Progress> = {}) {
     setProgress((old) => ({ ...old, ...change }))
     setAt(next)
@@ -73,7 +81,7 @@ export function SignIn() {
     if (step === 'choose' || (step === 'login' && !isMore)) return
     const back = BackHandler.addEventListener('hardwareBackPress', () => {
       if (step === 'login') several.stopAdding()
-      else setAt('login')
+      else setAt(step === 'review' || step === 'leave' ? 'paused' : 'login')
       return true
     })
     return () => back.remove()

@@ -4,7 +4,7 @@ import { useTask } from '../../app/hooks.js'
 import { Segments, Switch } from '../../components/controls.jsx'
 import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
-import { bytesOf, canExport, exportDays, exportPeriods, exportsLeft } from '../../domain/exports.js'
+import { bytesOf, canExport, exportDays, exportPeriods, exportsLeft, exportsOff } from '../../domain/exports.js'
 
 function save({ name, type, file }) {
   const url = URL.createObjectURL(new Blob([bytesOf(file)], { type }))
@@ -47,6 +47,14 @@ export function Export() {
       setToast({ message: 'The file is in your downloads.' })
     })
 
+  const off = exportsOff(state)
+  if (off)
+    return (
+      <p className="note off-for-now" role="status">
+        <Icon name="pause" size={18} />
+        <span>{off}</span>
+      </p>
+    )
   return (
     <div className="form">
       <p>A report with every total, to print, to keep or to send to an accountant.</p>
@@ -117,14 +125,16 @@ export function Export() {
           {exportsLeft(state, { from, to })}
         </p>
       )}
-      <p className="note">
-        <Icon name="spark" size={18} />
-        <span>
-          {assist.settings.on && assist.settings.cloud
-            ? 'AI writes what stands out. It gets your totals and never your entries.'
-            : 'With AI switched on under Assistant, the report explains more and has ideas for saving.'}
-        </span>
-      </p>
+      {assist.state !== 'switched' && (
+        <p className="note">
+          <Icon name="spark" size={18} />
+          <span>
+            {assist.settings.on && assist.settings.cloud
+              ? 'AI writes what stands out. It gets your totals and never your entries.'
+              : 'With AI switched on under Assistant, the report explains more and has ideas for saving.'}
+          </span>
+        </p>
+      )}
     </div>
   )
 }
