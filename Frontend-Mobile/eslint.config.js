@@ -13,6 +13,12 @@ module.exports = defineConfig([
       'react-hooks/unsupported-syntax': 'error',
       'react-hooks/rule-suppression': 'error',
       'react-hooks/invariant': 'error',
+      // Reanimated keeps such views outside of React. When all pages changed, cards stayed invisible on Android, or the
+      // app stopped. Enter and Over do the same with ordinary views.
+      'no-restricted-syntax': [
+        'error',
+        { selector: 'JSXAttribute[name.name=/^(entering|exiting|layout)$/]', message: 'Use Enter or Over.' },
+      ],
     },
   },
 ])

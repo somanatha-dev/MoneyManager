@@ -2,7 +2,7 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect, useRef, type ComponentRef } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
-import Animated, { FadeOut, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import { Backdrop } from '@/components/Backdrop'
 import { BrandMark, Icon } from '@/components/Icon'
 import { Press } from '@/components/Press'
@@ -101,11 +101,7 @@ export function Picker() {
   // Two beside each other, also on the smallest phone.
   const size = Math.min(132, (width - 94) / 2, low ? 104 : 132)
   return (
-    <Animated.View
-      exiting={FadeOut.duration(180)}
-      style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }]}
-      accessibilityViewIsModal
-    >
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }]} accessibilityViewIsModal>
       <Backdrop colours={hero.backdrop} />
       <StatusBar style="light" />
       <HeroColors>
@@ -132,7 +128,7 @@ export function Picker() {
           </View>
         </ScrollView>
       </HeroColors>
-    </Animated.View>
+    </View>
   )
 }
 
@@ -170,7 +166,7 @@ export function OnTheWay({ id, quick }: { id: string; quick: boolean }) {
   })
   const words = useAnimatedStyle(() => ({ opacity: Math.max(0, way.get() * 2 - 1) }))
   return (
-    <Animated.View exiting={FadeOut.duration(220)} style={StyleSheet.absoluteFill} accessibilityViewIsModal>
+    <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
       <Animated.View style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }, ground]}>
         <Backdrop colours={hero.backdrop} />
       </Animated.View>
@@ -189,7 +185,7 @@ export function OnTheWay({ id, quick }: { id: string; quick: boolean }) {
           </Animated.View>
         </HeroColors>
       )}
-    </Animated.View>
+    </View>
   )
 }
 

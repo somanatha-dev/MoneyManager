@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Enter } from '@/components/Enter'
 import { Chip, Chips, TextButton } from '@/components/buttons'
 import { DayStamp, Empty, RowItem } from '@/components/cards'
 import { Form } from '@/components/fields'
@@ -10,7 +10,6 @@ import { amend, cadence, fullDate, retire } from '@/domain/bills.js'
 import { billCommand, occurrenceCommand } from '@/domain/commands.js'
 import { label, sum } from '@/domain/model.js'
 import { useApp } from '@/state/app'
-import { rise } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import type { Bill, Row } from '@/types'
@@ -42,7 +41,7 @@ function Bars({ rows }: { rows: Row[] }) {
   return (
     <View style={styles.bars} aria-hidden importantForAccessibility="no-hide-descendants">
       {list.map((row, i) => (
-        <Animated.View key={row.id} entering={rise(i)} style={styles.bar}>
+        <Enter key={row.id} index={i} style={styles.bar}>
           <Text numberOfLines={1} adjustsFontSizeToFit style={display(14.5, -0.02)}>
             {fmt(row.amount)}
           </Text>
@@ -55,7 +54,7 @@ function Bars({ rows }: { rows: Row[] }) {
               },
             ]}
           />
-        </Animated.View>
+        </Enter>
       ))}
     </View>
   )

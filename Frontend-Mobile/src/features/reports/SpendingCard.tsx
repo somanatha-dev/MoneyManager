@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Enter } from '@/components/Enter'
 import { IconButton, Links, TextButton } from '@/components/buttons'
 import { Between, Standout, Strip } from '@/components/cards'
 import { DayBars } from '@/components/charts/DayBars'
@@ -11,7 +11,6 @@ import { spendingGroups, type Group } from '@/domain/chartData.js'
 import { planPerDay } from '@/domain/insights.js'
 import { datePart, days, label, unreviewedDates } from '@/domain/model.js'
 import { useApp } from '@/state/app'
-import { rise } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
 import type { Period, Summary } from '@/types'
 import { useLayout } from '@/theme/useLayout'
@@ -52,7 +51,7 @@ function PickedPeriod({ group, name }: { group: Group; name: string }) {
   const { raised } = useColors()
   const oneDay = group.a === group.b
   return (
-    <Animated.View key={group.a} entering={rise(0)} style={[styles.picked, { backgroundColor: raised }]}>
+    <Enter key={group.a} style={[styles.picked, { backgroundColor: raised }]}>
       <Between>
         <Text kind="name" style={{ flex: 1 }}>
           {name}
@@ -69,7 +68,7 @@ function PickedPeriod({ group, name }: { group: Group; name: string }) {
       >
         {oneDay ? (group.checked ? 'Open this day' : 'Check this day') : 'See each day'}
       </TextButton>
-    </Animated.View>
+    </Enter>
   )
 }
 

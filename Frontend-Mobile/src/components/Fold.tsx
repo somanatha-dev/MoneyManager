@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from 'react'
 import { StyleSheet, View } from 'react-native'
 import Animated, { useAnimatedStyle, useDerivedValue, withSpring } from 'react-native-reanimated'
-import { appear, spring } from '@/theme/motion'
+import { spring } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
+import { Enter } from './Enter'
 import { Icon } from './Icon'
 import { Press } from './Press'
 import { Text } from './Text'
@@ -28,9 +29,9 @@ export function Fold({ title, children }: { title: string; children: ReactNode }
         </Animated.View>
       </Press>
       {open && (
-        <Animated.View entering={appear} style={styles.inside}>
+        <Enter as="appear" style={styles.inside}>
           {children}
-        </Animated.View>
+        </Enter>
       )}
     </View>
   )

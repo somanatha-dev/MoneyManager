@@ -1,10 +1,11 @@
 import { useEffect, useId, useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated, { FadeIn, useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useSharedValue, withTiming } from 'react-native-reanimated'
 import Svg, { Circle, Defs, Line, LinearGradient, Path, Pattern, Stop } from 'react-native-svg'
 import { split } from '@/theme/colour'
 import { ease } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
+import { Enter } from '../Enter'
 import { Text } from '../Text'
 import { Axis } from './Axis'
 
@@ -103,11 +104,7 @@ export function PaceChart({ series, limit, count, first = 1, name }: PaceProps) 
                 />
               ) : null}
             </Svg>
-            <Animated.View
-              entering={FadeIn.delay(420).duration(260)}
-              style={StyleSheet.absoluteFill}
-              pointerEvents="none"
-            >
+            <Enter as="late" style={StyleSheet.absoluteFill} pointerEvents="none">
               {even != null && (
                 <>
                   <View
@@ -133,7 +130,7 @@ export function PaceChart({ series, limit, count, first = 1, name }: PaceProps) 
               <View
                 style={[styles.dot, { left: endX - 9, top: endY - 9, borderColor: c.pace, backgroundColor: c.card }]}
               />
-            </Animated.View>
+            </Enter>
           </>
         )}
       </View>

@@ -1,7 +1,8 @@
 import { StatusBar } from 'expo-status-bar'
 import * as SystemUI from 'expo-system-ui'
 import { useEffect, type ReactNode } from 'react'
-import { Platform, View } from 'react-native'
+import { Platform, StyleSheet, View } from 'react-native'
+import { Over } from '@/components/Over'
 import { OnTheWay, Picker } from '@/features/accounts/Picker'
 import { SignIn } from '@/features/profile/SignIn'
 import { AppContext, ToastContext, type AppState, type Toast } from '@/state/app'
@@ -17,6 +18,8 @@ import { ToastHost } from './ToastHost'
 
 type ShellProps = { app: AppState; stack: SheetStack; toast: Toast | null; children: ReactNode; cover?: ReactNode }
 
+const fill = StyleSheet.absoluteFill
+
 /** Puts one set of figures on screen: the pages, then sheets and messages over them. `cover` hides it all. */
 export function Shell({ app, stack, toast, children, cover }: ShellProps) {
   const { scheme, accounts, control } = app
@@ -26,7 +29,9 @@ export function Shell({ app, stack, toast, children, cover }: ShellProps) {
   const guard = useLock(accounts.signedOut ? '' : accounts.me.id)
   // While one account goes and another comes, its circle covers everything. The lock of the new one is next.
   const shut = (guard.locked || guard.covered) && !going
-  const asksWho = !!adding || (accounts.signedOut && !choosing && !going)
+  const asksWho = !cover && (!!adding || (accounts.signedOut && !choosing && !going))
+  const picks = !cover && !adding && accounts.signedOut && choosing
+  const open = !cover && !adding && !accounts.signedOut
   useEffect(() => {
     if (Platform.OS !== 'web') SystemUI.setBackgroundColorAsync(canvas).catch(() => {})
     themeDrawn()
@@ -49,23 +54,23 @@ export function Shell({ app, stack, toast, children, cover }: ShellProps) {
               >
                 {children}
               </View>
-              {cover ? (
-                cover
-              ) : asksWho ? (
-                // A new one each time, so that nothing typed for one account is there for the next.
-                <SignIn key={adding ? 'add ' + adding.email : 'in'} />
-              ) : accounts.signedOut ? (
-                choosing && <Picker />
-              ) : (
+              {open && (
                 <>
                   <ToastHost />
                   <SheetHost />
                   {stack.sheets.length > 0 && <StatusBar style="light" animated />}
                 </>
               )}
+              {/* What goes lies over what comes, so it fades and the other one is there. */}
+              <Over style={fill}>{cover}</Over>
+              <Over style={fill}>{picks && <Picker />}</Over>
+              <Over style={fill}>
+                {/* A new one each time, so that nothing typed for one account is there for the next. */}
+                {asksWho && <SignIn key={adding ? 'add ' + adding.email : 'in'} />}
+              </Over>
             </View>
-            {!!going && <OnTheWay id={going} quick={choosing} />}
-            {shut && <Locked asks={guard.locked} />}
+            <Over style={fill}>{shut && <Locked asks={guard.locked} />}</Over>
+            <Over style={fill}>{!!going && <OnTheWay id={going} quick={choosing} />}</Over>
           </ThemeProvider>
         </SheetsContext>
       </ToastContext>

@@ -63,6 +63,10 @@ Screens have one column on phones, two from 700 points, and a side rail from 960
 
 The super admin has no money and opens other pages: `src/app/control`. `src/app/_layout.tsx` lets nobody reach the pages of the other side, not even with an old link. `control` in `useApp()` says which side is open.
 
+## What comes and goes
+
+Cards come into place with `Enter`, and whatever lies over the pages fades with `Over`. Both are ordinary views that already have their final look. `entering`, `exiting` and `layout` of Reanimated are not used, and the linter refuses them: they keep views outside of React, and when all pages changed at once, as between two accounts, Android lost cards or stopped.
+
 ## Keeping it quick
 
 - Every button is `Press`. The phone itself moves it under the finger, so it answers even while the app is drawing.

@@ -1,13 +1,13 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
 import { GestureDetector } from 'react-native-gesture-handler'
-import Animated, { FadeIn } from 'react-native-reanimated'
 import { advance, datePart, dayOf, days, label, lastDay, shift, weekStart } from '@/domain/model.js'
 import { useSwipe } from '@/lib/useSwipe'
 import { useApp } from '@/state/app'
 import type { SheetOptions } from '@/state/sheets'
 import { useColors } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
+import { Enter } from '../Enter'
 import { Chip, Chips, IconButton } from '../buttons'
 import { Icon } from '../Icon'
 import { Press } from '../Press'
@@ -96,7 +96,7 @@ export function DateSheet({
               ))}
             </View>
             {/* Six rows, so the sheet keeps its height from month to month. */}
-            <Animated.View key={month} entering={FadeIn.duration(180)} style={styles.days}>
+            <Enter key={month} as="appear" style={styles.days}>
               {monthRows(month).map((row, i) => (
                 <View key={i} style={styles.row}>
                   {row.map((day, j) => {
@@ -133,7 +133,7 @@ export function DateSheet({
                   })}
                 </View>
               ))}
-            </Animated.View>
+            </Enter>
           </View>
         </GestureDetector>
       )}

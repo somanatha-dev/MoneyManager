@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Enter } from '@/components/Enter'
 import { Button, Chip, Chips, IconButton } from '@/components/buttons'
 import { Card, Empty, Standout, Strip } from '@/components/cards'
 import { Swatch } from '@/components/charts/parts'
@@ -12,7 +12,6 @@ import { clearFilters, filterChips } from '@/domain/filters.js'
 import { spentByCategory } from '@/domain/insights.js'
 import { during, earlier, expenses, findMatches, lastDay, sum } from '@/domain/model.js'
 import { initialFilters, useApp } from '@/state/app'
-import { rise } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
 import { useLayout } from '@/theme/useLayout'
 import type { Row } from '@/types'
@@ -76,7 +75,7 @@ export function Activity() {
   const showCategory = (id: string) => setFilters({ ...filters, cat: id })
 
   const calendar = (
-    <Animated.View entering={rise(0)}>
+    <Enter>
       <Standout
         strip={
           <Strip
@@ -104,7 +103,7 @@ export function Activity() {
         </View>
         <Calendar rows={everyday} picked={day} pick={pick} roomy={columns === 2 && width >= 1100} />
       </Standout>
-    </Animated.View>
+    </Enter>
   )
   const tools = assist?.activity({ rows, from, to, filters })
   const chips = applied.length > 0 && (

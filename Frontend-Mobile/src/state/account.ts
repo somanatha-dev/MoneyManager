@@ -2,6 +2,7 @@ import { createAccount, createDoor, httpFor, type Account, type CodeStep, type S
 import { isList, mostAccounts, signedOutOf, withAccount, withoutAccount, type Listed } from '@/domain/several.js'
 import type { Me } from '@/types'
 import { request } from '@/lib/api'
+import { coverFor } from '@/lib/covered'
 import { thisPhone } from '@/lib/device'
 import { clearReminders } from '@/lib/reminders'
 import { oldSession, sessionSafe } from '@/lib/secret'
@@ -129,6 +130,7 @@ function go(id: string, known = false) {
   timers.forEach(clearTimeout)
   timers = []
   open.flush()
+  coverFor(moves.all)
   set({ going: id, adding: null, closed: '' })
   later(() => {
     set({ open: '', choosing: false })
@@ -156,6 +158,7 @@ function enter(data: SignedIn) {
   if (state.open && state.open !== me.id) return go(me.id, true)
   lock.use(me.id)
   lock.open()
+  coverFor(moves.all)
   show(account)
   set({ open: me.id, choosing: false, adding: null, closed: '' })
 }

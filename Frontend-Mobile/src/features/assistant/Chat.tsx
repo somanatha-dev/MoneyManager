@@ -10,12 +10,11 @@ import {
   type LayoutChangeEvent,
 } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
-import Animated from 'react-native-reanimated'
+import { Enter } from '@/components/Enter'
 import { Button, Chip, Chips, IconButton, Links, TextButton } from '@/components/buttons'
 import { noOutline } from '@/components/fields'
 import { Text } from '@/components/Text'
 import { useKeyboard } from '@/lib/useKeyboard'
-import { appear, rise } from '@/theme/motion'
 import { createStyles, useTheme } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
@@ -83,16 +82,16 @@ function Turn({ message, last, onLayout, ...turns }: TurnProps) {
   const { answer, status, input } = message
   const { Answer } = view
   return (
-    <Animated.View entering={rise(0)} onLayout={onLayout} style={styles.turn}>
+    <Enter onLayout={onLayout} style={styles.turn}>
       <View style={styles.question}>
         <Text selectable style={styles.questionText}>
           {input}
         </Text>
       </View>
       {answer ? (
-        <Animated.View entering={appear}>
+        <Enter as="appear">
           <Answer message={message} last={last} submit={submit} />
-        </Animated.View>
+        </Enter>
       ) : status === 'checking' ? (
         <Waiting>{view.waiting(message)}</Waiting>
       ) : (
@@ -108,7 +107,7 @@ function Turn({ message, last, onLayout, ...turns }: TurnProps) {
           ))}
         </Chips>
       )}
-    </Animated.View>
+    </Enter>
   )
 }
 
@@ -117,7 +116,7 @@ function Intro({ view, submit }: Pick<Turns, 'view' | 'submit'>) {
   const { title, lede, first, more = [], foot } = view.intro
   const questions = open ? [...first, ...more] : first
   return (
-    <Animated.View entering={rise(0)} style={{ gap: 10, paddingTop: 18 }}>
+    <Enter style={{ gap: 10, paddingTop: 18 }}>
       <Text kind="headline" accessibilityRole="header">
         {title}
       </Text>
@@ -129,7 +128,7 @@ function Intro({ view, submit }: Pick<Turns, 'view' | 'submit'>) {
         <TextButton onPress={() => setOpen(!open)}>{open ? 'Fewer examples' : 'More examples'}</TextButton>
       )}
       {foot}
-    </Animated.View>
+    </Enter>
   )
 }
 
@@ -287,11 +286,11 @@ export function Chat({ view, chats, back, history }: ChatProps) {
         </ScrollView>
         <View style={{ paddingTop: 8, paddingBottom: typing ? 10 : Math.max(14, insets.bottom) }}>
           {away && !!last && (
-            <Animated.View entering={appear} style={styles.jump}>
+            <Enter as="appear" style={styles.jump}>
               <Button tone="primary" size="small" icon="down" onPress={toLatest}>
                 {busy ? 'Follow the reply' : 'Latest reply'}
               </Button>
-            </Animated.View>
+            </Enter>
           )}
           <Composer {...{ view, chats, submit }} />
         </View>

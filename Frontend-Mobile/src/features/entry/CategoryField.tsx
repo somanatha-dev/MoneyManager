@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Enter } from '@/components/Enter'
 import { Tile } from '@/components/cards'
 import { Input } from '@/components/fields'
 import { Icon } from '@/components/Icon'
@@ -7,7 +7,6 @@ import { Press } from '@/components/Press'
 import { Text } from '@/components/Text'
 import { categoryLook, rankCategories } from '@/domain/categories.js'
 import { useApp } from '@/state/app'
-import { pop } from '@/theme/motion'
 import { createStyles, useColors } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
@@ -53,7 +52,7 @@ export function CategoryField({ category, note, choose, setNote }: FieldProps) {
       box={styles.field}
       style={shapes.note}
       start={
-        <Animated.View key={category.id} entering={pop} style={shapes.chosen}>
+        <Enter key={category.id} as="pop" style={shapes.chosen}>
           <Press label={category.name + ', choose something else'} onPress={pick} style={styles.token}>
             <Tile icon={icon} tone={'tint-' + tint} size={33} iconSize={19} weight={2} round />
             <Text kind="name" tight numberOfLines={1} style={shapes.name}>
@@ -61,7 +60,7 @@ export function CategoryField({ category, note, choose, setNote }: FieldProps) {
             </Text>
             <Icon name="down" size={15} weight={2.2} color={c.muted} />
           </Press>
-        </Animated.View>
+        </Enter>
       }
     />
   )

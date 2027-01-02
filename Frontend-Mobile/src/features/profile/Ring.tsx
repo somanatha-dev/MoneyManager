@@ -1,9 +1,8 @@
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
 import Svg, { Line } from 'react-native-svg'
+import { Enter } from '@/components/Enter'
 import { Text } from '@/components/Text'
 import { mix } from '@/theme/colour'
-import { pop } from '@/theme/motion'
 import { useTheme } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
 
@@ -15,7 +14,7 @@ export function Ring({ children, colour, size = 172 }: { children: string; colou
   const { hero } = useTheme()
   const [first, middle, last] = hero.spend
   return (
-    <Animated.View entering={pop} style={{ width: size, height: size }}>
+    <Enter as="pop" style={{ width: size, height: size }}>
       <Svg width={size} height={size} viewBox="0 0 200 200">
         {Array.from({ length: count }, (_, i) => {
           const angle = (i / count) * Math.PI * 2 - Math.PI / 2
@@ -43,7 +42,7 @@ export function Ring({ children, colour, size = 172 }: { children: string; colou
           {children}
         </Text>
       </View>
-    </Animated.View>
+    </Enter>
   )
 }
 

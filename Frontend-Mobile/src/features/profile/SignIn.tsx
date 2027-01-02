@@ -2,9 +2,11 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect, useState, type ReactNode } from 'react'
 import { BackHandler, StyleSheet, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
-import Animated, { FadeIn, FadeOut, useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated'
+import Animated, { useAnimatedStyle, useDerivedValue, withTiming } from 'react-native-reanimated'
 import { Backdrop } from '@/components/Backdrop'
+import { Enter } from '@/components/Enter'
 import { BrandMark } from '@/components/Icon'
+import { useHeld } from '@/components/Over'
 import { Text } from '@/components/Text'
 import { useKeyboard } from '@/lib/useKeyboard'
 import { IconButton } from '@/components/buttons'
@@ -56,10 +58,11 @@ export function SignIn() {
   const [progress, setProgress] = useState<Progress>(() => ({ email: account.lastEmail() }))
   const { adding, list, choosing } = useSeveral()
   // Somebody is signed in already, and adds another account or comes back to one.
-  const isMore = !!adding && (list.length > 1 || !adding.email)
-  const step = accounts.me.temporary && !adding ? 'choose' : at
+  const isMore = useHeld(!!adding && (list.length > 1 || !adding.email))
+  const step = useHeld<Step>(accounts.me.temporary && !adding ? 'choose' : at)
   const [named, words, StepForm] = steps[step]
-  const isNew = isMore && step === 'login' && !adding.email
+  const isNew = useHeld(isMore && step === 'login' && !adding?.email)
+  const back = useHeld(choosing ? 'Back to the accounts' : 'Back')
   const [title, lede] = isNew ? [addTitle, addText] : [named, words]
   function go(next: Step, change: Partial<Progress> = {}) {
     setProgress((old) => ({ ...old, ...change }))
@@ -89,9 +92,7 @@ export function SignIn() {
   const place = useAnimatedStyle(() => ({ transform: [{ translateY: -lifted.get() }] }))
   const greet = useAnimatedStyle(() => ({ opacity: beside ? 1 : 1 - Math.min(1, lifted.get() / 120) }))
   return (
-    // It is there at once. On Android something that fades in starts out invisible, and when all the pages behind it
-    // change at the same moment, as after the super admin page, it sometimes stayed that way.
-    <Animated.View exiting={FadeOut.duration(200)} style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }]}>
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }]}>
       <Backdrop colours={hero.backdrop} />
       <StatusBar style="light" />
       <View style={[styles.room, beside && styles.beside]}>
@@ -105,12 +106,7 @@ export function SignIn() {
         >
           <HeroColors>
             {isMore ? (
-              <IconButton
-                icon="left"
-                label={choosing ? 'Back to the accounts' : 'Back'}
-                style={styles.back}
-                onPress={several.stopAdding}
-              />
+              <IconButton icon="left" label={back} style={styles.back} onPress={several.stopAdding} />
             ) : (
               <BrandMark width={beside ? 64 : 52} color={hero.ink} />
             )}
@@ -138,15 +134,15 @@ export function SignIn() {
                 bounces={false}
                 contentContainerStyle={[styles.form, { paddingBottom: bottom + need - lift }]}
               >
-                <Animated.View key={step} entering={at === 'login' ? undefined : FadeIn.duration(220)}>
+                <Enter key={step} as="appear">
                   <StepForm progress={progress} go={go} />
-                </Animated.View>
+                </Enter>
               </ScrollView>
             </Paper>
           </Animated.View>
         </PaperColors>
       </View>
-    </Animated.View>
+    </View>
   )
 }
 

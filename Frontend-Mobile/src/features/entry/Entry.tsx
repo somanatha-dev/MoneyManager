@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Enter } from '@/components/Enter'
 import { Button, Buttons, Chip, Chips, IconButton } from '@/components/buttons'
 import { Checkbox, Segments } from '@/components/controls'
 import { DateField, Field, FieldRow, Form, Input, Message, Select, TimeField } from '@/components/fields'
@@ -12,7 +12,6 @@ import { Text } from '@/components/Text'
 import { label, levels, names, outstanding, twelve } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import type { SheetOptions } from '@/state/sheets'
-import { appear } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
@@ -57,7 +56,7 @@ function WhenFields({ form }: { form: EntryForm }) {
   const { today } = useApp()
   const { draft, change, editing, record, isExpense } = form
   return (
-    <Animated.View entering={appear} style={{ gap: 12 }}>
+    <Enter as="appear" style={{ gap: 12 }}>
       <FieldRow>
         <Field label="Date" style={styles.fill}>
           <DateField label="Date" value={draft.day} max={today} change={(day) => change({ day })} short />
@@ -71,7 +70,7 @@ function WhenFields({ form }: { form: EntryForm }) {
           Count this as a bill, not everyday spending
         </Checkbox>
       )}
-    </Animated.View>
+    </Enter>
   )
 }
 
@@ -138,7 +137,7 @@ function EditTools({ form }: { form: EntryForm }) {
   const record = form.record!
   if (confirm)
     return (
-      <Animated.View entering={appear} style={{ gap: 12 }}>
+      <Enter as="appear" style={{ gap: 12 }}>
         <Text kind="sub">
           {record.bill
             ? 'Deleting this payment removes the expense and puts its bill back. Undo restores both.'
@@ -152,7 +151,7 @@ function EditTools({ form }: { form: EntryForm }) {
             Delete
           </Button>
         </Buttons>
-      </Animated.View>
+      </Enter>
     )
   const bill = record.bill && db.bills.find((item) => item.id === record.bill!.series)
   return (
