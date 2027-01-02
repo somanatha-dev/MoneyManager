@@ -161,6 +161,27 @@ test('a change shows at once, and the answer does not draw it again', async () =
   expect(server.db).toEqual(shown)
 })
 
+test('asking again while nothing is new writes nothing and draws nothing', async () => {
+  const server = createServer()
+  const account = await signedIn(server)
+  add(account, entry('a'))
+  await account.sync()
+  account.flush()
+  const writes = jest.spyOn(disk, 'write')
+  const draws = jest.fn()
+  account.subscribe(draws)
+  await account.sync(true)
+  jest.advanceTimersByTime(5000)
+  expect(server.asked.at(-1)).toMatch('/bootstrap')
+  expect([writes.mock.calls.length, draws.mock.calls.length]).toEqual([0, 0])
+  server.write(changeEntry(server.db!, entry('b', 40)))
+  await account.sync(true)
+  jest.advanceTimersByTime(5000)
+  expect(writes).toHaveBeenCalledTimes(1)
+  expect(amounts(disk.read('account:u1').db)).toEqual([100, 40])
+  writes.mockRestore()
+})
+
 test('changes made without a connection wait, survive a restart, and arrive in order', async () => {
   const server = createServer()
   const vault = vaultOf()

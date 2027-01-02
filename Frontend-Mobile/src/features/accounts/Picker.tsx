@@ -148,7 +148,7 @@ export function OnTheWay({ id, quick }: { id: string; quick: boolean }) {
   const cover = useSharedValue(quick ? 1 : 0)
   useEffect(() => {
     way.set(withTiming(1, { duration: 380, easing: ease }))
-    cover.set(withTiming(1, { duration: 80 }))
+    cover.set(withTiming(1, { duration: 60 }))
     return () => void (pressed.at = null)
   }, [way, cover])
   const start = from
