@@ -2,16 +2,19 @@
 //
 //   node ops/phones.js native          does the app on the phones have the native part that this code needs?
 //   node ops/phones.js native --write  remembers the native part of a new version, before it is built
+//   node ops/phones.js wait            waits until every check of this version is green
 //   node ops/phones.js build           builds a new app
-//   node ops/phones.js try "What is new"   sends a fix to the phone that gets fixes first
+//   node ops/phones.js try "What is new"   sends a fix to the phone that gets fixes first. Without words it takes the
+//                                     title of what was merged last
 //   node ops/phones.js everyone        sends exactly that fix to everybody
 //   node ops/phones.js back try        takes the last one back, from the first phone or with "everyone" from all
 //
-// All but the first two need EXPO_TOKEN, and EAS_CLI with the place of Expo's command line.
+// All but the first three need EXPO_TOKEN, and EAS_CLI with the place of Expo's command line.
 const { appendFileSync, existsSync, readFileSync, readdirSync, writeFileSync } = require('node:fs')
 const { execFileSync } = require('node:child_process')
 const { createRequire } = require('node:module')
 const path = require('node:path')
+const { setTimeout: sleep } = require('node:timers/promises')
 
 const app = path.join(__dirname, '../Frontend-Mobile')
 const read = (file) => JSON.parse(readFileSync(path.join(app, file), 'utf8'))
@@ -64,6 +67,13 @@ function checkFiles(folder, server) {
       throw stop(`${name} does not have the address of the server in it. Nothing was sent.`)
 }
 
+const git = (...args) => execFileSync('git', args, { cwd: __dirname, encoding: 'utf8' }).trim()
+/** The title of a pull request stands below the line that GitHub writes when it is merged. */
+function titleOf(message) {
+  const [first, , title] = message.split('\n')
+  return first.startsWith('Merge pull request') && title ? title : first
+}
+
 const takenBack = 'Taken back. '
 /** The words are in quotes, with who and when behind them. */
 const wordsOf = ({ message }) => String(message).replace(/^"(.*)" \(.*$/s, '$1')
@@ -99,10 +109,44 @@ const say = (text) => {
   if (process.env.GITHUB_STEP_SUMMARY) appendFileSync(process.env.GITHUB_STEP_SUMMARY, text + '\n')
 }
 
+/** What came of the checks of this version: "success", another word, or nothing while they are still running. */
+async function checksNow() {
+  const { GITHUB_API_URL, GITHUB_REPOSITORY, GITHUB_SHA, GH_TOKEN } = process.env
+  const where = `/repos/${GITHUB_REPOSITORY}/commits/${GITHUB_SHA}/check-runs?check_name=all%20good`
+  const headers = { Authorization: 'Bearer ' + GH_TOKEN }
+  const answer = await fetch(GITHUB_API_URL + where, { headers, signal: AbortSignal.timeout(20_000) })
+  if (!answer.ok) throw Error('GitHub says ' + answer.status)
+  return (await answer.json()).check_runs[0]?.conclusion ?? ''
+}
+/** Whether the server already runs what is sent here. It does not matter much, so a server that is asleep is a no. */
+async function isOnline(server) {
+  const where = server + '/api/v1/health/live'
+  const answer = await fetch(where, { signal: AbortSignal.timeout(60_000) }).catch(() => null)
+  const { version } = (await answer?.json().catch(() => null)) ?? {}
+  return !!version && git('rev-parse', 'HEAD').startsWith(version)
+}
+
 // ---- What GitHub can be told to do
 
 const tasks = {
   native: (flag) => native(flag === '--write'),
+
+  /**
+   * Whoever starts this right after a merge only has to wait. It used to stop with a red cross then, and because that
+   * counts as a check of this version too, Render did not use the version either.
+   */
+  async wait({ ask = checksNow, pause = 15_000, most = 40 * 60_000 } = {}) {
+    const end = Date.now() + most
+    for (let told = false; ; await sleep(pause)) {
+      // GitHub itself is not always well.
+      const now = await ask().catch((error) => void console.log(error.message))
+      if (now === 'success') return console.log('Every check of this version is green.')
+      if (now) throw stop('A check of this version is red, so nothing was sent. See Actions → Checks.')
+      if (Date.now() > end) throw stop('The checks of this version did not finish. Nothing was sent.')
+      if (!told) console.log('The checks of this version are still running. This waits for them.')
+      told = true
+    }
+  },
 
   async build() {
     const version = await native()
@@ -113,14 +157,14 @@ const tasks = {
   },
 
   async try(words) {
-    const message = words?.trim()
-    if (!message || message.length > 200 || message.startsWith(takenBack.trim()))
-      throw stop('Say in one sentence what is new, with 200 letters at most.')
+    const message = (words?.trim() || titleOf(git('log', '-1', '--format=%B'))).slice(0, 200)
+    if (message.startsWith(takenBack.trim())) throw stop('Say in other words what is new.')
     const version = await native()
     const folder = path.join(app, 'dist')
     if (!existsSync(folder))
       throw stop('Run "npx expo export --platform android --clear" in Frontend-Mobile first.')
-    checkFiles(folder, read('src/lib/address.json').server)
+    const { server } = read('src/lib/address.json')
+    checkFiles(folder, server)
     const how = [
       '--skip-bundler',
       '--input-dir',
@@ -132,7 +176,10 @@ const tasks = {
     ]
     eas('update', '--channel', channels.try, '--message', message, ...how)
     say(`Sent to the phone that gets fixes first, for version ${version}: ${message}`)
-    say('Close the app there and open it twice. When it works, run "everyone".')
+    // Render waits for this run as well, because it is one of the checks of this version.
+    if (!(await isOnline(server)))
+      say('The server gets this version too, about five minutes after this. Wait for it.')
+    say('Then close the app on that phone and open it twice. When it works, send the fix to everybody.')
   },
 
   everyone() {
@@ -185,11 +232,11 @@ if (require.main === module) {
   Promise.resolve()
     .then(() => {
       if (!Object.hasOwn(tasks, task)) throw stop('Choose one of: ' + Object.keys(tasks).join(', '))
-      return tasks[task](...rest)
+      return task === 'wait' ? tasks.wait() : tasks[task](...rest)
     })
     .catch((error) => {
       process.exitCode = 1
       say(error.public ? error.message : `Expo did not do it: ${error.message}`)
     })
 }
-module.exports = { checkFiles, nativePart, nativeProblem, standing, tasks }
+module.exports = { checkFiles, nativePart, nativeProblem, standing, tasks, titleOf }

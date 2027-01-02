@@ -1,8 +1,8 @@
 # Looks at the real server once a day: does it run what is in main, and does it answer? It never signs in. GitHub sends an
-# email when this fails. It can also be started by hand, for example after a change was merged.
+# email when this fails. It can also be started by hand.
 #
-# It must not start by itself when something is merged. Render only deploys once every check of a commit is green, and this
-# one would wait for Render.
+# It counts as a check of the newest version, and Render only uses that one once all of them are green. So this never waits
+# for a version that was just merged, which would keep it away. To see whether it has arrived: node ops/live.js.
 name: Live server
 
 on:
@@ -20,8 +20,10 @@ jobs:
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with: { persist-credentials: false }
+        # The versions before the newest one too
+        with: { persist-credentials: false, fetch-depth: 0 }
       - run: node ops/live.js
         env:
-          # Long enough for a change that was merged a moment ago.
-          WAIT_MINUTES: 12
+          # A server that is asleep needs about one.
+          WAIT_MINUTES: 3
+          NEW_MINUTES: 90
