@@ -2,6 +2,11 @@ import 'react-native-gesture-handler/jestSetup'
 import { setUpTests } from 'react-native-reanimated'
 
 setUpTests()
+// In tests this library has a stand-in, which knows such values only inside of components.
+jest.mock('react-native-reanimated', () => {
+  const standIn = jest.requireActual('react-native-reanimated/mock')
+  return { ...standIn, makeMutable: standIn.useSharedValue }
+})
 
 // On a phone this is a small database. Tests only need something that remembers.
 jest.mock('expo-sqlite/localStorage/install', () => ({}))

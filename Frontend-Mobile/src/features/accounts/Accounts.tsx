@@ -16,7 +16,7 @@ import { openFrom } from './Picker'
 
 const size = 62
 
-function Small({ item, on }: { item: Listed; on: boolean }) {
+function Small({ item, on, gone }: { item: Listed; on: boolean; gone: boolean }) {
   const c = useColors()
   const box = useRef<ComponentRef<typeof View>>(null)
   const line = on ? 'Open now' : lineOf(item)
@@ -28,10 +28,11 @@ function Small({ item, on }: { item: Listed; on: boolean }) {
       disabled={on}
       shrink={0.93}
       style={styles.one}
-      onPress={() => openFrom(box.current, item.id)}
+      onPress={() => openFrom(box.current, item.id, true)}
     >
       <View style={[styles.edge, { borderColor: on ? c.accent : 'transparent' }]}>
-        <View ref={box} collapsable={false}>
+        {/* Once it is on its way to the middle, it is not here any more. */}
+        <View ref={box} collapsable={false} style={gone && styles.gone}>
           <Circle item={item} size={size} ground={c.card} />
         </View>
       </View>
@@ -47,7 +48,7 @@ function Small({ item, on }: { item: Listed; on: boolean }) {
 
 /** The accounts on this phone. One tap opens another, and nobody has to sign out. */
 export function Accounts() {
-  const { list, open } = useSeveral()
+  const { list, open, going } = useSeveral()
   const c = useColors()
   usePrepared()
   return (
@@ -57,7 +58,7 @@ export function Accounts() {
       </Text>
       <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.row}>
         {list.map((item) => (
-          <Small key={item.id} item={item} on={item.id === open} />
+          <Small key={item.id} item={item} on={item.id === open} gone={item.id === going} />
         ))}
         {!several.isFull() && (
           <Press label={addTitle} haptic="tap" shrink={0.93} style={styles.one} onPress={several.add}>
@@ -98,6 +99,7 @@ const styles = StyleSheet.create({
   row: { gap: 6, paddingHorizontal: 12, paddingTop: 12 },
   one: { width: 88, alignItems: 'center', borderRadius: 20, paddingVertical: 4 },
   edge: { padding: 3, borderWidth: 2.5, borderRadius: 40, marginBottom: 5 },
+  gone: { opacity: 0 },
   name: { alignSelf: 'stretch' },
   plus: {
     width: size,

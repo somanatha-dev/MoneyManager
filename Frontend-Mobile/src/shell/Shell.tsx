@@ -6,6 +6,7 @@ import { Over } from '@/components/Over'
 import { OnTheWay, Picker } from '@/features/accounts/Picker'
 import { SignIn } from '@/features/profile/SignIn'
 import { AppContext, ToastContext, type AppState, type Toast } from '@/state/app'
+import { moves } from '@/state/account'
 import { useLock } from '@/state/lock'
 import { SheetsContext, type SheetStack } from '@/state/sheets'
 import { useSeveral } from '@/state/useSeveral'
@@ -70,7 +71,9 @@ export function Shell({ app, stack, toast, children, cover }: ShellProps) {
               </Over>
             </View>
             <Over style={fill}>{shut && <Locked asks={guard.locked} />}</Over>
-            <Over style={fill}>{!!going && <OnTheWay id={going} quick={choosing} />}</Over>
+            <Over style={fill} time={moves.leave} gentle>
+              {!!going && <OnTheWay id={going} />}
+            </Over>
           </ThemeProvider>
         </SheetsContext>
       </ToastContext>

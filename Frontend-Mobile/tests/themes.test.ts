@@ -1,4 +1,9 @@
+import './setup'
+import { glow, shine } from '@/features/accounts/Circle'
 import { palette, slate } from '@/theme/palette'
+
+/** How React Native itself reads what is written as in CSS. */
+const { default: readGradient } = require('react-native/Libraries/StyleSheet/processBackgroundImage')
 
 type Tree = { [name: string]: unknown }
 // Lists may differ in length, such as the steps of a gradient.
@@ -71,4 +76,14 @@ test.each(surfaces)('text is easy to read on $name', ({ c }) => {
     .filter(([, [text, ground]]) => solid(text) && solid(ground) && contrast(text, ground) < 4.5)
     .map(([name, [text, ground]]) => `${name}: ${contrast(text, ground).toFixed(2)}`)
   expect(faint).toEqual([])
+})
+
+// A browser understands more than a phone does, and a phone draws nothing at all where it does not understand something.
+test('a phone can read the light of the circles', () => {
+  for (const text of [shine('#a86a00'), glow('#4a5a75', 0.5), glow('#4a5a75', 0.26, '125% 58%')]) {
+    const [found, ...others] = readGradient(text)
+    expect(others).toEqual([])
+    expect(found.colorStops.length).toBeGreaterThan(1)
+    for (const { color } of found.colorStops) expect(typeof color).toBe('number')
+  }
 })
