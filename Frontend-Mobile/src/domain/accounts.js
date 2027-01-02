@@ -1,22 +1,17 @@
 // What the super admin does with other people's accounts, the same in both apps. The server decides whether it is allowed.
 import { withPassword } from './account.js'
 
-/** For each signed-in account: the change that is on its way, and settings that already show but are not confirmed. */
-const memory = new WeakMap()
+/** For each signed-in account, the change that is on its way. */
+const turns = new WeakMap()
 
 /**
  * Each action throws what went wrong. `account` is from createAccount, and `confirm` asks for the password again when it
  * was typed too long ago.
  */
 export function peopleOf(account, confirm) {
-  if (!memory.has(account)) memory.set(account, { turn: Promise.resolve(), wanted: {} })
-  const own = memory.get(account)
   const list = () => account.get().people
   const find = ({ id }) => list().find((person) => person.id === id)
-  const put = (person) =>
-    account.update({
-      people: list().map((item) => (item.id === person.id ? { ...person, ...own.wanted[person.id] } : item)),
-    })
+  const put = (person) => account.update({ people: list().map((item) => (item.id === person.id ? person : item)) })
 
   async function ask(method, path, body, revision) {
     const headers = revision === undefined ? {} : { 'If-Match': `"${revision}"` }
@@ -25,7 +20,7 @@ export function peopleOf(account, confirm) {
   }
   /** One after another, because each change has to name the count that the one before it left. */
   function change(person, method, path = '', body = undefined) {
-    const now = own.turn.then(async () => {
+    const now = (turns.get(account) ?? Promise.resolve()).then(async () => {
       try {
         const data = await ask(method, `/${person.id}${path}`, body, (find(person) ?? person).revision)
         put(data.person)
@@ -36,26 +31,8 @@ export function peopleOf(account, confirm) {
         throw error
       }
     })
-    own.turn = now.catch(() => {})
+    turns.set(account, now.catch(() => {}))
     return now
-  }
-  /** Shows a setting at once, and takes it back if the server says no. */
-  async function set(person, path, body) {
-    const before = find(person) ?? person
-    own.wanted[person.id] = body
-    put(before)
-    const done = () => own.wanted[person.id] === body && delete own.wanted[person.id]
-    try {
-      return await change(person, 'PUT', path, body)
-    } catch (error) {
-      if (done()) {
-        const [name] = Object.keys(body)
-        put({ ...find(person), [name]: before[name] })
-      }
-      throw error
-    } finally {
-      done()
-    }
   }
 
   return {
@@ -66,7 +43,10 @@ export function peopleOf(account, confirm) {
       return made
     },
     update: (person, details) => change(person, 'PATCH', '', details),
-    setAccess: (person, on) => set(person, '/access', { on }),
+    /** Suspends or locks an account, as in domain/stopped.js. */
+    stop: (person, body) => change(person, 'PUT', '/stopped', body),
+    /** Opens it again. */
+    lift: (person) => change(person, 'PUT', '/stopped', { kind: null }),
     /** It waits for the owner, as in domain/moving.js. */
     setAddress: (person, email) => change(person, 'PUT', '/address', { email }),
     keepAddress: (person) => change(person, 'DELETE', '/address'),

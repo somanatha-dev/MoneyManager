@@ -15,7 +15,7 @@ import { useCategoryOptions } from './EntryRows'
 import { Box } from './parts'
 import type { AssistantSettings } from './types'
 import { useChange } from './useChange'
-import { whyNot } from './words.js'
+import { aiLeft, switchedOff, whyNot } from './words.js'
 
 type ChoiceProps = { name: keyof AssistantSettings; title: string; text?: string; first?: boolean }
 
@@ -76,8 +76,13 @@ function CloudChoice() {
         title="Use AI"
         text={
           settings.cloud && !ready
-            ? whyNot(reason)
-            : 'Answers open questions, explains changes, finds insights, and picks categories and icons.'
+            ? switchedOff(info) || whyNot(reason)
+            : [
+                'Answers open questions, explains changes, finds insights, and picks categories and icons.',
+                aiLeft(info),
+              ]
+                .filter(Boolean)
+                .join(' ')
         }
         style={styles.row}
         end={
@@ -88,7 +93,7 @@ function CloudChoice() {
           />
         }
       />
-      {!settings.cloud && !asking && state === 'missing' && <AIOffer />}
+      {!settings.cloud && !asking && (state === 'missing' || state === 'switched') && <AIOffer />}
       {asking && !settings.cloud && <Consent done={() => ask(false)} />}
       {settings.cloud && (
         <Choice

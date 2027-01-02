@@ -74,7 +74,7 @@ test('the super admin opens the super admin page, and is never asked about money
   expect(screen).toHavePathname('/control')
   expect(shown('Super admin')).toBe(true)
   expect(shown('1 can sign in')).toBe(true)
-  expect(labelled('Ravi Nair can sign in')).toBe(true)
+  expect(labelled(/^Ravi Nair, /)).toBe(true)
   expect(labelled(aboutMoney)).toBe(false)
   // It is after the time of the nightly review, and nothing asks for the first numbers either.
   expect(shown(/₹|nightly|starting/i)).toBe(false)
@@ -139,7 +139,7 @@ test('without a connection it opens as it was', async () => {
   await pause()
   expect(shown('Super admin')).toBe(true)
   expect(shown('Not connected. This is how it was the last time.')).toBe(true)
-  expect(labelled('Ravi Nair can sign in')).toBe(true)
+  expect(labelled(/^Ravi Nair, /)).toBe(true)
 })
 
 test('one account for both goes on as before, until the two are apart', async () => {
@@ -152,7 +152,7 @@ test('one account for both goes on as before, until the two are apart', async ()
   expect(shown('Give your money its own account')).toBe(true)
   expect(shown('Error reports')).toBe(true)
   await open('/people')
-  expect(labelled('Ravi Nair can sign in')).toBe(true)
+  expect(labelled(/^Ravi Nair, /)).toBe(true)
 
   // It was done on another device.
   who = { ...boss, role: 'Member', revision: 2 }

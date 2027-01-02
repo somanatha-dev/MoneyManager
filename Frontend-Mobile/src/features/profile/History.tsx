@@ -7,7 +7,7 @@ import { Text } from '@/components/Text'
 import { label, twelve } from '@/domain/model.js'
 import type { OwnEvent } from '@/domain/moving.js'
 import { byOwner, historyIcons, historyWords } from '@/domain/people.js'
-import { historyName, historyNote } from '@/domain/privacy.js'
+import { changesNote, historyName, historyNote } from '@/domain/privacy.js'
 import { useApp } from '@/state/app'
 import type { PersonEvent } from '@/types'
 
@@ -35,15 +35,11 @@ export function History({ id, mine }: { id?: string; mine?: boolean }) {
   return (
     <Sheet title={mine ? historyName : 'Changes'}>
       <Form>
-        <Text kind="sub">
-          {mine
-            ? historyNote
-            : 'Kept for a year. It never shows what people do with their own money or account, only when they delete it or answer about a new address.'}
-        </Text>
+        <Text kind="sub">{mine ? historyNote : changesNote}</Text>
         <Message>{message}</Message>
         {!!events?.length && (
           <View>
-            {events.map(({ id, by, name, action, at }, i) => (
+            {events.map(({ id, by, name, action, at, detail }, i) => (
               <RowItem
                 key={id}
                 first={!i}
@@ -55,7 +51,8 @@ export function History({ id, mine }: { id?: string; mine?: boolean }) {
                   moment(at),
                 ]
                   .filter(Boolean)
-                  .join(' · ')}
+                  .join(' · ')
+                  .concat(detail ? '\n' + detail : '')}
               />
             ))}
           </View>

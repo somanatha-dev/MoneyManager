@@ -1,4 +1,5 @@
 import { clock } from '@/domain/model.js'
+import type { Paused } from '@/domain/stopped.js'
 import { server } from './server'
 import { appHeader } from './version'
 
@@ -7,7 +8,9 @@ export class ApiError extends Error {
     message: string,
     /** 0 when there was no answer at all. */
     readonly status = 0,
-    readonly code = ''
+    readonly code = '',
+    /** Only for somebody whose account is suspended: what they should know. */
+    readonly stopped?: Paused
   ) {
     super(message)
   }
@@ -66,8 +69,8 @@ export async function request<T = any>(path: string, options: Options = {}): Pro
     signal?.removeEventListener('abort', stop)
   }
   if (!response.ok) {
-    const { message = 'Something went wrong. Try again.', code } = answer?.error ?? {}
-    throw new ApiError(message, response.status, code)
+    const { message = 'Something went wrong. Try again.', code, stopped } = answer?.error ?? {}
+    throw new ApiError(message, response.status, code, stopped)
   }
   // Both are India's time, written the same way.
   const now = Date.parse(answer.meta?.asOf)

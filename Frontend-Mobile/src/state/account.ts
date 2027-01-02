@@ -264,6 +264,19 @@ export const several = {
     show(nobody)
     lock.use('')
   },
+  /**
+   * Somebody has deleted an account that is suspended. Nobody was signed in to it, so this forgets what was still here:
+   * its circle, its lock and what waited to be sent.
+   */
+  gone(email: string, closed: string) {
+    const item = state.list.find((other) => other.email === email.toLowerCase())
+    if (item) {
+      disk.remove('waiting:' + item.id)
+      lock.forget(item.id)
+    }
+    const list = item ? withoutAccount(state.list, item.id) : state.list
+    set({ list, closed, ...(list.length ? { adding: null } : {}) })
+  },
   add: () => set({ adding: { email: '' } }),
   stopAdding: () => set({ adding: null }),
   /** Sends what the accounts that are not open could not send the last time. */

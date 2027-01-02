@@ -1,17 +1,18 @@
 import { StyleSheet, View } from 'react-native'
 import { Button, IconButton, TextButton } from '@/components/buttons'
 import { Avatar, Empty, Note, RowItem, Tile } from '@/components/cards'
-import { Switch } from '@/components/controls'
 import { Form, Message } from '@/components/fields'
 import { Sheet, useSlot } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { label } from '@/domain/model.js'
 import { firstName, initials, personHint, personStatus, showMobile } from '@/domain/people.js'
+import { rulesText } from '@/domain/rules.js'
+import { useRules } from '@/features/control/useRules'
 import { useTask } from '@/lib/useTask'
 import { useApp } from '@/state/app'
 import { useColors } from '@/theme/ThemeProvider'
 import type { Person } from '@/types'
-import { useAccess } from './useAccess'
+import { Stopped } from './Stopped'
 import { Waiting } from './Waiting'
 
 function PersonHead({ person }: { person: Person }) {
@@ -67,25 +68,27 @@ function Deleted({ person }: { person: Person }) {
 }
 
 function Controls({ person }: { person: Person }) {
-  const { accounts, open, setToast } = useApp()
+  const { accounts, open, setToast, today } = useApp()
   const { danger } = useColors()
-  const toggle = useAccess()
   const { busy, message, run } = useTask()
   const { id } = person
   const name = firstName(person.name)
-  const { moving } = person
+  const { moving, stopped } = person
+  const { own } = useRules(id)
   const hint = moving ? '' : personHint(person)
   return (
     <Form>
+      {stopped && <Stopped person={{ ...person, stopped }} />}
       {moving && <Waiting person={{ ...person, moving }} />}
       {!!hint && <Note icon="info">{hint}</Note>}
       <View>
         <RowItem
           first
-          lead={<Tile icon="lock" />}
-          title="Can sign in"
-          text={person.on ? 'On' : `Off. Nothing ${name} saved is lost`}
-          end={<Switch on={person.on} label={name + ' can sign in'} change={() => toggle(person)} />}
+          lead={<Tile icon="sliders" />}
+          title="Limits and switches"
+          text={rulesText(own[id], today) || 'The same as everyone'}
+          arrow
+          onPress={() => open('personRules', { id })}
         />
         <RowItem
           lead={<Tile icon="edit" />}
@@ -120,6 +123,15 @@ function Controls({ person }: { person: Person }) {
                 Sign out
               </Button>
             }
+          />
+        )}
+        {!stopped && (
+          <RowItem
+            lead={<Tile icon="pause" />}
+            title="Suspend or lock"
+            text="When rules are broken, or a phone is stolen"
+            arrow
+            onPress={() => open('stopPerson', { id })}
           />
         )}
         <RowItem

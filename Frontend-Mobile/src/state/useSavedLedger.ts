@@ -28,7 +28,16 @@ const needsNothing: SheetKind[] = [
   ...(['begin', 'backup', 'choice', 'confirm', 'confirmEmail', 'custom', 'devices', 'invite', 'leave'] as const),
   ...(['lock', 'me', 'password', 'privacy', 'recoveryCodes', 'report', 'reports', 'reveal'] as const),
   ...(['separate', 'signOut'] as const),
-  ...(['history', 'newAddress', 'person', 'personDetails', 'personPassword', 'removePerson'] as const),
+  ...([
+    'history',
+    'newAddress',
+    'person',
+    'personDetails',
+    'personPassword',
+    'personRules',
+    'removePerson',
+    'stopPerson',
+  ] as const),
 ]
 const notSaved = 'Could not save. What you typed is still here. Free up some space on your phone, then try again.'
 const count = (n: number) => (n === 1 ? '1 change' : n + ' changes')

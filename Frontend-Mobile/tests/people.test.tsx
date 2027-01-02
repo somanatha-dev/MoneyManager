@@ -40,7 +40,6 @@ function manage(path: string, method: string, body: any) {
   const next = { ...person, revision: person.revision! + 1 }
   if (what === 'history')
     return { events: [{ id: 'e1', by: '', name: person.name, action: 'create', at: '2026-12-26T09:30:00+05:30' }] }
-  if (what === 'access') Object.assign(next, body)
   if (what === 'password') next.temporary = true
   if (what === 'address') {
     if (method === 'PUT') next.moving = { email: body.email, from: '2026-12-30T21:54' }
@@ -85,6 +84,7 @@ beforeEach(() => {
     if (path === '/admin/people' && method === 'GET')
       return me.role === 'Member' ? answer({ error: { code: 'FORBIDDEN', message: 'No.' } }, 403) : done({ people })
     if (path === '/admin/reports') return done({ reports: [] })
+    if (path.endsWith('/rules')) return done({ ...{ revision: 0, off: {}, most: {}, total: {} }, used: {}, people: [] })
     if (['/assistant', '/admin/server'].includes(path))
       return answer({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404)
     sent.push({ path, method, body })
@@ -375,14 +375,6 @@ test('everybody can look up what was done with their account', async () => {
   expect(shown('New email address entered')).toBe(true)
   // It does not say by whom.
   expect(shown('26 Dec, 9:30 am')).toBe(true)
-})
-
-test('a switch that the server refuses goes back to what it was', async () => {
-  refuse['/admin/people/u3/access'] = { status: 403, code: 'FORBIDDEN', message: 'Not now.' }
-  await openPeople()
-  await tap('Ravi Nair can sign in')
-  expect(shown('Not now.')).toBe(true)
-  expect(account.get().people.find(({ id }) => id === 'u3')!.on).toBe(true)
 })
 
 test('deleting asks first, can be undone, and erasing is for good', async () => {

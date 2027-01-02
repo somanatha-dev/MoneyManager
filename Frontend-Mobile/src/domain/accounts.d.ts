@@ -1,5 +1,6 @@
 import type { Person, PersonEvent } from '@/types'
 import type { Account } from './account.js'
+import type { Stop } from './stopped.js'
 
 export type NewPerson = Pick<Person, 'name' | 'email' | 'phone'> & { password?: string }
 /** What the super admin does with other people's accounts. Each action throws what went wrong. */
@@ -7,7 +8,10 @@ export type PeopleActions = {
   /** The password for their first sign-in is shown once and never again. */
   create: (details: NewPerson) => Promise<{ person: Person; password: string }>
   update: (person: Person, details: Partial<Pick<Person, 'name' | 'email' | 'phone'>>) => Promise<{ person: Person }>
-  setAccess: (person: Person, on: boolean) => Promise<unknown>
+  /** Suspends or locks an account. */
+  stop: (person: Person, stop: Stop) => Promise<unknown>
+  /** Opens it again. */
+  lift: (person: Person) => Promise<unknown>
   /** It waits for the owner of the account. */
   setAddress: (person: Person, email: string) => Promise<{ person: Person }>
   keepAddress: (person: Person) => Promise<unknown>

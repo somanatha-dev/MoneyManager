@@ -3,7 +3,7 @@ import { useColors } from '@/theme/ThemeProvider'
 import { useLayout } from '@/theme/useLayout'
 import { ControlBar } from './Dock'
 
-/** The three pages of the super admin page. */
+/** The pages of the super admin page. */
 export function ControlTabs() {
   const { wide } = useLayout()
   const { canvas } = useColors()
@@ -17,6 +17,7 @@ export function ControlTabs() {
       }}
     >
       <Tabs.Screen name="index" options={{ title: 'People' }} />
+      <Tabs.Screen name="controls" options={{ title: 'Controls' }} />
       <Tabs.Screen name="health" options={{ title: 'Health' }} />
       <Tabs.Screen name="you" options={{ title: 'You' }} />
     </Tabs>

@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 import type { BillDraft, EntryDraft, SetupDraft } from '@/domain/describe.js'
 import type { EvidenceFilter, Parts } from '@/domain/evidence.js'
 import type { Repeat } from '@/domain/repeats.js'
+import type { Left, SwitchedOff } from '@/domain/rules.js'
 
 /** What a chat is about: where to look, and never what was found there. */
 export type Scope = EvidenceFilter & {
@@ -103,12 +104,14 @@ export type AssistantSettings = {
   observe: boolean
   repeats: boolean
 }
-/** Whether AI answers: it does, the person can switch it on, or the server cannot use it. */
-export type AIState = 'on' | 'offer' | 'missing'
+/** Whether AI answers: it does, the person can switch it on, the server cannot use it, or the super admin switched it off. */
+export type AIState = 'on' | 'offer' | 'missing' | 'switched'
 export type AssistantInfo = {
   settings: AssistantSettings
   /** `hint` says what the super admin still has to do. The server sends it to nobody else. */
-  cloud: { ready: boolean; reason?: string; hint?: string }
+  cloud: { ready: boolean; reason?: string; hint?: string } & SwitchedOff
+  /** How often AI can still help today. An older server does not say it. */
+  left?: { answers: Left; help: Left }
   dismissed: string[]
 }
 

@@ -49,11 +49,15 @@ beforeEach(() => {
     }
     if (path.startsWith('/bootstrap')) return answer({ data: { me: owner, preferences: {}, ledger }, meta })
     if (path === '/admin/people' && method === 'GET') return answer({ data: { people: [person] }, meta })
-    // This one has no assistant yet. The rest of the app does not need it.
-    if (path === '/assistant') return answer({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404)
+    // This one has no assistant and no switches yet. The rest of the app does not need them.
+    if (path === '/assistant' || path.endsWith('/rules'))
+      return answer({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404)
     if (path !== '/auth/session') sent.push({ path, method: method!, body })
-    if (path === '/admin/people/u2/access')
-      return answer({ data: { person: { ...person, ...body, revision: 2 } }, meta })
+    if (path === '/admin/people/u2/stopped')
+      return answer({
+        data: { person: { ...person, on: false, stopped: { ...body, since: clock() }, revision: 2 } },
+        meta,
+      })
     if (path === '/ledger') return answer({ data: { ledger }, meta })
     if (path === '/imports/validate') {
       ledger = body.ledger
@@ -226,22 +230,25 @@ test('after the server refused a change, the next one can be saved', async () =>
   expect(sent).toMatchObject([{ path: '/entries', body: { amount: 700 } }])
 })
 
-test('the super admin turns off someone’s access, and confirms who they are when asked', async () => {
+test('the super admin suspends somebody, and confirms who they are when asked', async () => {
   owner.role = 'Super admin'
   await open('/people')
   await signIn()
   await open('/people')
-  refuse['/admin/people/u2/access'] = { status: 403, code: 'REAUTH', message: 'Sign in again for this action.' }
-  await tap('Ravi Nair can sign in')
+  refuse['/admin/people/u2/stopped'] = { status: 403, code: 'REAUTH', message: 'Sign in again for this action.' }
+  await tap(/^Ravi Nair, /)
+  await tap(/^Suspend or lock/)
+  await tap('Suspend Ravi')
   expect(screen.getAllByText('Confirm it’s you').length).toBeGreaterThan(0)
   refuse = {}
   await type('Password', 'right')
   await tap('Continue')
   expect(sent).toMatchObject([
     { path: '/auth/confirm', method: 'POST', body: { password: 'right' } },
-    { path: '/admin/people/u2/access', method: 'PUT', body: { on: false } },
+    { path: '/admin/people/u2/stopped', method: 'PUT', body: { kind: 'suspended', words: '' } },
   ])
-  expect(screen.getAllByText('Ravi can’t sign in now.').length).toBeGreaterThan(0)
+  await pause(1000)
+  expect(screen.getAllByText(/^Suspended until/).length).toBeGreaterThan(0)
 })
 
 test('when someone else ends the access, the ledger and the files made for sharing go from this phone', async () => {

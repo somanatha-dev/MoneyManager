@@ -5,6 +5,7 @@ import { plain } from '../../domain/evidence.js'
 import { nameSpan } from '../../domain/language.js'
 import { levels, money } from '../../domain/model.js'
 import { observe } from '../../domain/observe.js'
+import { leftText, whyOff } from '../../domain/rules.js'
 
 const notSetUp = 'AI is not set up on this server yet. Everything here works without it.'
 const away = 'AI cannot be reached right now. Everything here works without it.'
@@ -14,16 +15,34 @@ const reasons = {
   auth: 'AI is paused because its connection needs attention. Everything here works without it.',
   plan: 'AI is paused to make sure it stays free. Everything here works without it.',
   ...{ minute, busy: minute, day: 'Today’s AI limit is reached. Try again tomorrow.' },
+  // The super admin switched it off, or this account has used up what it has for a day.
+  switched: 'AI is switched off for now. Everything here works without it.',
+  person: 'You have had all your AI suggestions for today. There are new ones tomorrow.',
   automatic: 'AI keeps the rest of today’s free limit for what you ask yourself.',
   ...{ provider: away, network: away, timeout: 'AI took too long this time. Try again.' },
 }
 /** Why AI cannot be used at the moment, for the settings and for someone who asked for it. */
 export const whyNot = (reason) => reasons[reason] || away
 
-/** Whether AI answers: 'on', 'offer' when the person can switch it on, or 'missing' when the server cannot use it. */
-export const aiState = (info) =>
-  !info ? '' : !info.cloud.ready ? 'missing' : info.settings.on && info.settings.cloud ? 'on' : 'offer'
-export const aiStates = { on: 'AI on', offer: 'AI off', missing: 'Without AI' }
+/**
+ * Whether AI answers: 'on', 'offer' when the person can switch it on, 'missing' when the server cannot use it, or
+ * 'switched' when the super admin switched it off.
+ */
+export function aiState(info) {
+  if (!info) return ''
+  const { cloud, settings } = info
+  if (!cloud.ready) return cloud.reason === 'switched' ? 'switched' : 'missing'
+  return settings.on && settings.cloud ? 'on' : 'offer'
+}
+const aiStates = { on: 'AI on', offer: 'AI off', missing: 'Without AI', switched: 'AI is off for now' }
+/** Beside the chat. It only counts when there are few left. */
+export function aiLabel(info) {
+  const left = info?.left?.answers.left
+  if (aiState(info) !== 'on' || !(left <= 2)) return aiStates[aiState(info)]
+  return left ? `${left} AI ${left === 1 ? 'answer' : 'answers'} left` : 'AI again tomorrow'
+}
+/** In the settings, or nothing where AI does not answer. */
+export const aiLeft = (info) => (aiState(info) === 'on' && info.left ? leftText('answers', info.left.answers) : '')
 /** The first lines of an empty chat. */
 export const ledes = {
   on: 'Ask anything about your money, in your own words. AI answers open questions, with figures worked out from your entries.',
@@ -31,6 +50,8 @@ export const ledes = {
   missing:
     'I answer the usual questions from your own entries. Open questions need AI, and this server cannot use it yet.',
 }
+/** Why AI is off for a while, if that is the reason. */
+export const switchedOff = (info) => (aiState(info) === 'switched' ? whyOff('ai', info.cloud) : '')
 
 /** What to say below an answer that was meant to be explained by AI. Usually nothing: the answer is complete. */
 export function noticeOf(reason) {

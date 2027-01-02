@@ -1,17 +1,14 @@
 import { StyleSheet, View } from 'react-native'
 import { Avatar, RowItem } from '@/components/cards'
-import { Switch } from '@/components/controls'
 import { Icon } from '@/components/Icon'
 import { Text } from '@/components/Text'
 import { initials, personStatus } from '@/domain/people.js'
 import { useApp } from '@/state/app'
 import { useColors } from '@/theme/ThemeProvider'
 import type { Person } from '@/types'
-import { useAccess } from './useAccess'
 
 export function PersonRow({ person, first }: { person: Person; first?: boolean }) {
   const { open } = useApp()
-  const toggle = useAccess()
   return (
     <RowItem
       first={first}
@@ -20,7 +17,7 @@ export function PersonRow({ person, first }: { person: Person; first?: boolean }
       title={person.name}
       text={personStatus(person)}
       onPress={() => open('person', { id: person.id })}
-      end={<Switch on={person.on} label={person.name + ' can sign in'} change={() => toggle(person)} />}
+      arrow
     />
   )
 }
@@ -49,7 +46,9 @@ export function Promised({ icon, children }: { icon: string; children: string })
   )
 }
 export const PrivacyNote = () => (
-  <Promised icon="shield">You decide who can sign in. Their entries and balances stay private to them.</Promised>
+  <Promised icon="shield">
+    You decide who can sign in and what they can use. Their entries and balances stay private to them.
+  </Promised>
 )
 
 const styles = StyleSheet.create({

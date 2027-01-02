@@ -6,6 +6,7 @@ import { Field, Form, Input, Message } from '@/components/fields'
 import { Text } from '@/components/Text'
 import type { CodeStep } from '@/domain/account.js'
 import { leftText } from '@/domain/leaving.js'
+import type { Paused } from '@/domain/stopped.js'
 import { validEmail } from '@/domain/people.js'
 import { addHelp } from '@/domain/several.js'
 import { ApiError, request } from '@/lib/api'
@@ -22,7 +23,7 @@ import { PasswordInput } from './PasswordInput'
  * The ways through signing in: an email and a password, on a new phone also a code, or for a forgotten password a code and
  * a new one.
  */
-export type Step = 'login' | 'prove' | 'spare' | 'ask' | 'check' | 'reset' | 'choose'
+export type Step = 'login' | 'prove' | 'spare' | 'ask' | 'check' | 'reset' | 'choose' | 'paused' | 'review' | 'leave'
 /** Kept from one step to the next. */
 export type Progress = {
   email: string
@@ -31,10 +32,12 @@ export type Progress = {
   token?: string
   /** The password was right, and this phone still needs a code. */
   proof?: CodeStep
-  /** Why the last step had to be done again. */
+  /** Why the last step had to be done again, or what was done in it. */
   told?: string
+  /** The password was right, and the account is suspended. */
+  stopped?: Paused
 }
-type StepProps = { progress: Progress; go: (step: Step, change?: Partial<Progress>) => void }
+export type StepProps = { progress: Progress; go: (step: Step, change?: Partial<Progress>) => void }
 
 /** Nobody is signed in yet, so this does not go through the account. */
 const recover = (step: string, body: object) => request('/auth/recovery' + step, { method: 'POST', body })
@@ -43,6 +46,16 @@ const recover = (step: string, body: object) => request('/auth/recovery' + step,
 async function askForCode(email: string) {
   const { data } = await recover('', { email })
   return { by: data.by, again: Date.now() + data.wait * 1000 } as Partial<Progress>
+}
+
+/** Signs in, unless the account is suspended. Then a page says why, and what is still possible. */
+async function orPaused(go: StepProps['go'], email: string, task: () => Promise<unknown>) {
+  try {
+    await task()
+  } catch (error) {
+    if (!(error instanceof ApiError) || !error.stopped) throw error
+    go('paused', { email, stopped: error.stopped, told: '' })
+  }
 }
 
 /** What the page with the code needs to know. */
@@ -83,10 +96,12 @@ export function Login({ progress, go }: StepProps) {
     if (!validEmail(email)) return fail('email', 'Enter your full email address.')
     if (!password) return fail('password', 'Enter your password.')
     setTold('')
-    run(async () => {
-      const proof = await accounts.signIn(email.trim(), password)
-      if (proof) go('prove', { email: email.trim(), ...proving(proof) })
-    })
+    run(() =>
+      orPaused(go, email.trim(), async () => {
+        const proof = await accounts.signIn(email.trim(), password)
+        if (proof) go('prove', { email: email.trim(), ...proving(proof) })
+      })
+    )
   }
   const typed = (set: (text: string) => void) => (text: string) => {
     set(text)
@@ -140,7 +155,7 @@ export function Login({ progress, go }: StepProps) {
   )
 }
 
-const Back = ({ go }: Pick<StepProps, 'go'>) => (
+export const Back = ({ go }: Pick<StepProps, 'go'>) => (
   <TextButton style={styles.centred} onPress={() => go('login')}>
     Back to sign in
   </TextButton>
@@ -287,8 +302,8 @@ const problems = {
   mail: 'The email could not be sent just now. Try again in a few minutes.',
   limit: 'There were too many codes today. Use the last one, or ask for a new password with “Forgot your password?”.',
 }
-/** After ten minutes the password is needed once more. */
-async function orStartOver(go: StepProps['go'], task: () => Promise<unknown>) {
+/** After some minutes the password is needed once more. */
+export async function orStartOver(go: StepProps['go'], task: () => Promise<unknown>) {
   try {
     await task()
   } catch (error) {
@@ -300,7 +315,7 @@ async function orStartOver(go: StepProps['go'], task: () => Promise<unknown>) {
 /** The password was right, and this phone has not proven itself yet. */
 export function ProveIt({ progress, go }: StepProps) {
   const { accounts } = useApp()
-  const { proof, again = 0 } = progress
+  const { proof, email, again = 0 } = progress
   const { ticket, to, problem, spare } = proof!
   return (
     <CodeForm
@@ -311,7 +326,7 @@ export function ProveIt({ progress, go }: StepProps) {
       }
       problem={problem && problems[problem]}
       again={again}
-      check={(code) => orStartOver(go, () => accounts.enterCode(ticket, code))}
+      check={(code) => orStartOver(go, () => orPaused(go, email, () => accounts.enterCode(ticket, code)))}
       sendAgain={() =>
         orStartOver(go, async () => {
           const { problem: next, ...sent } = await account.sendCodeAgain(ticket)
@@ -329,13 +344,13 @@ export function ProveIt({ progress, go }: StepProps) {
   )
 }
 
-export function SpareCode({ progress: { proof }, go }: StepProps) {
+export function SpareCode({ progress: { proof, email }, go }: StepProps) {
   const { accounts } = useApp()
   const [code, setCode] = useState('')
   const { busy, message, setMessage, run } = useTask()
   function submit() {
     if (!code.trim()) return setMessage('Enter the code.')
-    run(() => orStartOver(go, () => accounts.enterCode(proof!.ticket, code)))
+    run(() => orStartOver(go, () => orPaused(go, email, () => accounts.enterCode(proof!.ticket, code))))
   }
   return (
     <Form gap={14}>
@@ -410,8 +425,10 @@ export function ResetPassword({ progress: { email, token }, go }: StepProps) {
         save={async (password) => {
           await account.resetPassword(token!, password, email)
           // The new password is right here, so nobody has to type it again.
-          const proof = await accounts.signIn(email, password).catch(() => go('login'))
-          if (proof) go('prove', proving(proof))
+          await orPaused(go, email, async () => {
+            const proof = await accounts.signIn(email, password)
+            if (proof) go('prove', proving(proof))
+          }).catch(() => go('login'))
         }}
       />
       <Back go={go} />
