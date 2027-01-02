@@ -224,6 +224,7 @@ export function DayList(options: SheetOptions['dayList']) {
         return (
           <RowItem
             first={!i}
+            when={day}
             lead={<DayStamp day={day} warn={unchecked} />}
             title={rows.length === 1 ? '1 expense' : (rows.length || 'No') + ' expenses'}
             text={[unchecked && 'To check', datePart(from) !== datePart(to) && label(day), names]

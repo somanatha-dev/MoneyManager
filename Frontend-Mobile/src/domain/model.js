@@ -248,6 +248,19 @@ export function formatAmount(amount, hidden, positive = false) {
   return hidden ? mask : (positive && amount > 0 ? '+' : '') + money(amount)
 }
 
+// What a search looks through, for each entry. It stays right until the entry or the categories change.
+const searched = new WeakMap()
+function searchable(row, cats) {
+  const known = searched.get(row)
+  if (known?.cats === cats) return known
+  const category = cats.find((item) => item.id === row.cat)
+  const plain = (parts) => parts.join(' ').toLowerCase().replaceAll(',', '')
+  const text = plain([row.bill?.name, row.note, category?.name, names[row.type], row.date, levels[row.level]])
+  const made = { cats, text, all: text + plain(['', row.amount / 100, money(row.amount)]) }
+  searched.set(row, made)
+  return made
+}
+
 export function findMatches(rows, db, filters = {}, hidden = false) {
   const { q = '', type = '', cat = '', level = '', from = '', to = '' } = filters
   const query = q.trim().toLowerCase().replaceAll(',', '')
@@ -268,10 +281,9 @@ export function findMatches(rows, db, filters = {}, hidden = false) {
         (to && row.date > to)
       )
         return false
-      const category = db.cats.find((item) => item.id === row.cat)
-      const searchable = [row.bill?.name, row.note, category?.name, names[row.type], row.date, levels[row.level]]
-      if (!hidden) searchable.push(row.amount / 100, money(row.amount))
-      return searchable.join(' ').toLowerCase().replaceAll(',', '').includes(query)
+      if (!query) return true
+      const { text, all } = searchable(row, db.cats)
+      return (hidden ? text : all).includes(query)
     })
     .sort(newest)
 }

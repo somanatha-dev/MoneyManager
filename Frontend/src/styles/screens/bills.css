@@ -259,7 +259,7 @@
   animation: rise 0.36s var(--ease);
 }
 .bill-list .payday {
-  margin: 6px 0;
+  margin-block: 4px;
 }
 .stack-dots {
   position: absolute;

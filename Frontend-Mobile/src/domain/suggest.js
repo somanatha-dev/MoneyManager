@@ -4,13 +4,23 @@ import { matchCategories } from './categories.js'
 import { readCategories, tidy } from './language.js'
 import { expenses } from './model.js'
 
-/** The words of a description, without numbers and signs. "2 kg Whey-Protein" and "whey protein" are the same. */
-export const words = (text) =>
+const wordsIn = (text) =>
   tidy(text)
     .replace(/[^\p{L}\p{M}]+/gu, ' ')
     .split(' ')
     .filter((word) => word.length > 1 && !/^(?:kg|kgs|gm|gms|ml|ltr|pcs|rs|inr)$/.test(word))
     .join(' ')
+// Most descriptions come again and again, and a phone needs long for each.
+const seen = new Map()
+/** The words of a description, without numbers and signs. "2 kg Whey-Protein" and "whey protein" are the same. */
+export function words(text) {
+  const known = seen.get(text)
+  if (known !== undefined) return known
+  if (seen.size >= 2000) seen.clear()
+  const found = wordsIn(text)
+  seen.set(text, found)
+  return found
+}
 const within = (text, part) => (' ' + text + ' ').includes(' ' + part + ' ')
 
 const everything =

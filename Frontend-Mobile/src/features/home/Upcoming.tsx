@@ -126,6 +126,7 @@ export function Upcoming({ current }: { current: boolean }) {
         <RowItem
           key={item.key}
           first={!i && !before(2)}
+          when={item.due}
           lead={<DayStamp day={item.due} />}
           title={item.b.name}
           text={relative(item.due, today) + ', after payday'}
@@ -149,6 +150,7 @@ export function Upcoming({ current }: { current: boolean }) {
         <RowItem
           key={loan.id}
           first={!i && !before(3)}
+          when={loan.due!}
           lead={<DayStamp day={loan.due!} warn={loan.due! < today} />}
           title={'Pay back ' + loan.note}
           text={loan.rest < loan.amount ? 'Last part of ' + fmt(loan.amount) : 'The full amount'}

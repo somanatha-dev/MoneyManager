@@ -35,7 +35,11 @@ function HeatLegend() {
 
 function groupByDay(rows: Row[]) {
   const days = new Map<string, Row[]>()
-  for (const row of rows) days.set(row.date, [...(days.get(row.date) || []), row])
+  for (const row of rows) {
+    const same = days.get(row.date)
+    if (same) same.push(row)
+    else days.set(row.date, [row])
+  }
   return [...days].map(([day, list]) => ({ day, rows: list }))
 }
 

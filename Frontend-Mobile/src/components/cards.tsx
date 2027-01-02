@@ -139,15 +139,36 @@ export function Between({ children, style }: Box) {
   return <View style={[shapes.between, style]}>{children}</View>
 }
 
-export function DayStamp({ day, warn, color }: { day: string; warn?: boolean; color?: string }) {
+/** A day as a leaf of a calendar, so that nobody has to work out which month it is in. */
+export function DayStamp({ day, warn, good }: { day: string; warn?: boolean; good?: boolean }) {
   const c = useColors()
-  const ink = color || (warn ? c.warn : c.ink)
+  const strong = warn ? c.warn : good ? c.good : ''
+  // It has its place beside two lines of text, so it only grows a little when that is large.
   return (
-    <View style={shapes.stamp}>
-      <Text style={[shapes.stampDay, { color: ink }]}>{Number(day.slice(-2))}</Text>
-      <Text kind="small" style={{ color: color || (warn ? c.warn : c.muted) }}>
+    <View style={[shapes.leaf, { backgroundColor: good ? c.card : c.raised }]}>
+      <View style={[shapes.leafTop, { backgroundColor: strong || c.accentSoft }]}>
+        <Text tight style={[shapes.leafMonth, { color: strong ? c.card : c.accentText }]}>
+          {label(day, { month: 'short' }).slice(0, 3).toUpperCase()}
+        </Text>
+      </View>
+      <Text tight style={[shapes.leafDay, { color: strong || c.ink }]}>
+        {Number(day.slice(-2))}
+      </Text>
+      <Text tight style={[shapes.leafName, { color: strong || c.muted }]}>
         {label(day, { weekday: 'short' })}
       </Text>
+    </View>
+  )
+}
+
+/** Above the days of one month in a list, with what they come to. */
+export function MonthHead({ title, amount, first }: { title: string; amount?: string; first?: boolean }) {
+  return (
+    <View style={[shapes.monthHead, { marginTop: first ? 8 : 18 }]}>
+      <Text kind="headingSmall" accessibilityRole="header">
+        {title}
+      </Text>
+      {!!amount && <Text kind="sub">{amount}</Text>}
     </View>
   )
 }
@@ -157,7 +178,7 @@ export function Payday({ day, title, text, amount }: { day: string; title: strin
   const c = useColors()
   return (
     <View style={[shapes.payday, { backgroundColor: c.goodSoft }]}>
-      <DayStamp day={day} color={c.good} />
+      <DayStamp day={day} good />
       <View style={shapes.fill}>
         <Text kind="name" color="good">
           {title}
@@ -229,6 +250,8 @@ type RowProps = {
   end?: ReactNode
   arrow?: boolean
   first?: boolean
+  /** The day, for a row that shows it as a DayStamp. That one is not read out by itself. */
+  when?: string
   onPress?: () => void
   style?: StyleProp<ViewStyle>
 }
@@ -243,6 +266,7 @@ export function RowItem({
   end,
   arrow,
   first,
+  when,
   onPress,
   style,
 }: RowProps) {
@@ -271,7 +295,8 @@ export function RowItem({
         {end}
       </View>
     )
-  const press = { shrink: 1, onPress, label: [title, text, amount].filter(Boolean).join(', ') }
+  const said = when && label(when, { weekday: 'long', day: 'numeric', month: 'long' })
+  const press = { shrink: 1, onPress, label: [title, text, amount, said].filter(Boolean).join(', ') }
   if (!end)
     return (
       <Press {...press} style={shape}>
@@ -441,22 +466,29 @@ const shapes = StyleSheet.create({
     marginBottom: 6,
   },
   between: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: 12 },
-  stamp: { width: 42, alignItems: 'center' },
-  stampDay: {
+  leaf: { width: 46, alignItems: 'center', paddingBottom: 4, borderRadius: 13, overflow: 'hidden' },
+  leafTop: { alignSelf: 'stretch', alignItems: 'center', paddingVertical: 1.5 },
+  leafMonth: { fontFamily: fonts.strong, fontSize: 10.5, lineHeight: 14, letterSpacing: 0.7 },
+  leafDay: {
+    marginTop: 1,
     fontFamily: fonts.display,
-    fontSize: 22,
-    lineHeight: 25,
-    letterSpacing: -0.66,
+    fontSize: 20,
+    lineHeight: 23,
+    letterSpacing: -0.6,
     fontVariant: ['tabular-nums'],
   },
+  leafName: { fontSize: 11.5, lineHeight: 13 },
+  monthHead: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'space-between', gap: 12, minHeight: 30 },
   payday: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: 14,
     minHeight: 66,
     marginTop: 4,
-    paddingVertical: 10,
-    paddingRight: 16,
+    paddingVertical: 9,
+    paddingLeft: 9,
+    paddingRight: 14,
+    marginLeft: -9,
     borderRadius: 20,
   },
   tile: { alignItems: 'center', justifyContent: 'center' },
