@@ -8,6 +8,8 @@ const { rules, startLedger } = require('../services/money')
 const { password } = require('../services/identity')
 const { bodies: people } = require('../services/people')
 const { bodies: reports } = require('../services/reports')
+const { bodies: controls } = require('../services/rules')
+const { bodies: stopped } = require('../services/stopped')
 const { bodies: assistant } = require('../controllers/assistant')
 const { bodies: files } = require('../controllers/exports')
 const { bodies: accounts } = require('./accounts')
@@ -20,6 +22,9 @@ const bodies = {
   'post /auth/sessions/code/again': accounts.codeAgain,
   'post /auth/confirm': accounts.confirm,
   'post /auth/email/confirm': accounts.verified,
+  'post /auth/stopped/backup': stopped.backup,
+  'post /auth/stopped/review': stopped.review,
+  'post /auth/stopped/leave': stopped.leave,
   'post /auth/recovery': accounts.recovery,
   'post /auth/recovery/check': accounts.code,
   'post /auth/recovery/complete': accounts.recovered,
@@ -34,6 +39,9 @@ const bodies = {
   'post /admin/people': people.create,
   'patch /admin/people/:id': people.edit,
   'put /admin/people/:id/access': people.access,
+  'put /admin/people/:id/stopped': people.stop,
+  'patch /admin/people/:id/rules': controls.change,
+  'patch /admin/rules': controls.change,
   'put /admin/people/:id/address': people.address,
   'put /admin/people/:id/password': people.password,
   'post /reports': reports.report,
@@ -99,7 +107,7 @@ function listRequests() {
         versioned:
           save ||
           ['post /imports/validate', 'patch /me'].includes(name) ||
-          (method !== 'get' && path.startsWith('/admin/people/')),
+          (method !== 'get' && /^\/admin\/(people\/|rules$)/.test(path)),
         params: [...path.matchAll(/:(\w+)/g)].map(([, param]) => param),
         body: bodies[name],
         answer: answers[name] ?? (save ? schemas.News : undefined),

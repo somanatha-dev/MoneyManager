@@ -10,6 +10,8 @@ module.exports = {
   audit: require('./AuditEvent'),
   reports: require('./Report'),
   exports: require('./Export'),
+  rules: require('./Rule'),
+  usage: require('./Usage'),
   locks: require('./Lock'),
   ledgers: require('./Ledger'),
   entries: require('./Entry'),

@@ -1,10 +1,12 @@
 const { createHash, randomBytes, randomUUID } = require('node:crypto')
 const { z } = require('zod')
 const { isControl, isSuper } = require('../../../Frontend/src/domain/people.js')
+const { stoppedNow } = require('../../../Frontend/src/domain/stopped.js')
 const digest = (s) => createHash('sha256').update(s).digest()
 const token = () => randomBytes(32).toString('base64url')
-function fail(status, code, message) {
-  throw Object.assign(Error(message), { code, status, public: true })
+/** `more` is what an app needs for the next step, such as what a suspended person can still do. */
+function fail(status, code, message, more) {
+  throw Object.assign(Error(message), { code, status, public: true, more })
 }
 function check(ok, message = 'Check the submitted fields.', status = 422, code = 'INVALID') {
   if (!ok) fail(status, code, message)
@@ -59,9 +61,13 @@ function errors(err, req, res, next) {
   if (status >= 500 && !err.public)
     console.error(req.requestId, err.name, err.code || '', status === 500 ? placeOf(err) : '')
   const fields = err instanceof z.ZodError ? err.issues.slice(0, 12).map((i) => i.path.join('.')) : undefined
-  res
-    .status(status)
-    .json({ error: { code, message, fields, requestId: req.requestId, retryable: status >= 500 } })
+  res.status(status).json({
+    error: {
+      ...{ code, message, fields },
+      ...(err.public ? err.more : {}),
+      ...{ requestId: req.requestId, retryable: status >= 500 },
+    },
+  })
 }
 function cookie(req, name) {
   return req
@@ -142,7 +148,7 @@ function policies(store, config) {
     next()
   }
   /** The session, its owner and the head of their ledger, in one trip to the database. */
-  async function open(raw, channel) {
+  async function open(raw, channel, today) {
     const now = Date.now()
     const [session] = await store.sessions.aggregate([
       {
@@ -173,14 +179,14 @@ function policies(store, config) {
       },
     ])
     const me = session?.owner[0]
-    return me?.on && !me.removed && me.epoch === session.epoch
+    return me?.on && !me.removed && !stoppedNow(me.stopped, today) && me.epoch === session.epoch
       ? { session, me, ledger: session.ledger[0] }
       : {}
   }
   async function authenticated(req, res, next) {
     const channel = req.native ? 'native' : 'web'
     const raw = req.native ? req.get('authorization')?.slice(7) : sidOf(req)
-    const { session, me, ledger } = raw ? await open(raw, channel) : {}
+    const { session, me, ledger } = raw ? await open(raw, channel, req.today) : {}
     if (!me || (req.get('x-account') && req.get('x-account') !== String(me._id)))
       fail(401, 'AUTH_REQUIRED', 'Please sign in again.')
     // A browser asks for news by itself, so that alone does not keep it signed in.

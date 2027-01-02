@@ -3,7 +3,7 @@
 // nobody uses the account for a few days. That also holds for phones with version 1, which show no question.
 const { quietDays } = require('../../../Frontend/src/domain/moving.js')
 const { check } = require('../middlewares/access')
-const { active, audit, cancelCode, movesOn } = require('./identity')
+const { active, audit, cancelCode, movesOn, usable } = require('./identity')
 
 const taken = 'Another account already uses that email.'
 /** Whether somebody else signs in with this address. */
@@ -50,7 +50,8 @@ const answer = (s, { me: { _id, epoch } }, { email, agree }) =>
 
 /** Takes over the addresses of accounts that nobody has used since. The clean-up of the server does this. */
 async function moveAll(s, now = Date.now()) {
-  const due = { ...active, 'moving.since': { $lt: new Date(movesOn(now, -1)) } }
+  // Whoever is suspended cannot say no, so nothing moves before they are back.
+  const due = { ...usable, 'moving.since': { $lt: new Date(movesOn(now, -1)) } }
   for (const { _id } of await s.users.find(due, { _id: 1 }).lean())
     await s.transaction(async (session) => {
       // Somebody may have signed in a moment ago.

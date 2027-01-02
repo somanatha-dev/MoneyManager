@@ -14,6 +14,7 @@ const { chatTask, insightTask, openAnswer, insightsFrom } = require('./open')
 const { say, count, inside, spanOf } = require('./parts')
 const { settingsOf } = require('./settings')
 const { complete } = require('./shape')
+const { allowed, counted } = require('../services/allowed')
 
 const minute = 60000
 const day = 1440 * minute
@@ -82,7 +83,9 @@ function createTurns(s, ai) {
     const key = [req.ledger._id, req.ledger.revision, req.today, 'chat', tasks.version, input, task.system]
     const better = (value) => tasks.understoodFrom(value, { db, scope, today: req.today })
     const usable = (value) => !!(better(value) || openAnswer(value, facts))
-    const { value, problem } = await once(key, () => ai.ask(task, input, { signal, usable }))
+    const { value, problem } = await once(key, () =>
+      counted(s, req, 'answers', () => ai.ask(task, input, { signal, usable }))
+    )
     if (problem) return { problem }
     const understoodNow = better(value)
     if (understoodNow) return { understood: understoodNow }
@@ -130,7 +133,7 @@ function createTurns(s, ai) {
     const usable = (value) => insightsFrom(value, facts).length > 0
     // Finished even if the page was closed in the meantime, because the next page shows the same insights.
     const { value, problem } = await once([place, meta.revision, 'insights', tasks.version, input], () =>
-      ai.ask(insightTask, input, { automatic: !tapped, usable })
+      counted(s, req, 'help', () => ai.ask(insightTask, input, { automatic: !tapped, usable }))
     )
     const items = value ? insightsFrom(value, facts) : []
     const news = { ...(items.length ? { items, revision: meta.revision } : old), at: Date.now() }
@@ -292,10 +295,12 @@ function createTurns(s, ai) {
       // A total can carry the name of a category, and a category can be named after a person.
       const sent = withPlaces(facts).filter(({ name }) => redact(name, names) === name)
       if (sent.length > 1 && settings.cloud) {
-        const { ready, reason } = await ai.ready()
-        answer.explain = ready ? 'wait' : 'none'
-        if (!ready) notice = reason
-        else
+        const [{ ready, reason }, may] = await Promise.all([ai.ready(), allowed(s, req)])
+        // The figures are complete without it, so nobody has to hear about a switch or a limit below each answer.
+        const mayAsk = may.switches.ai.on && may.left.help.left > 0
+        answer.explain = ready && mayAsk ? 'wait' : 'none'
+        if (mayAsk && !ready) notice = reason
+        if (answer.explain === 'wait')
           hold(String(turn._id), {
             question: redact(question, names),
             facts: sent,
@@ -389,7 +394,11 @@ function createTurns(s, ai) {
     const input = tasks.explainInput(question, facts)
     const key = [req.ledger._id, req.ledger.revision, req.today, 'explain', tasks.version, input]
     const usable = (value) => tasks.pointsFrom(value, facts).length > 0
-    const { value, problem } = await once(key, () => ai.ask(tasks.explainTask, input, { signal, usable }))
+    const { value, problem } = await once(key, () =>
+      counted(s, req, 'help', () => ai.ask(tasks.explainTask, input, { signal, usable }))
+    )
+    // Switched off or used up since the answer, see above.
+    if (['switched', 'person'].includes(problem)) return { explain: 'none' }
     return problem
       ? { explain: 'none', notice: problem }
       : { explain: 'done', points: tasks.pointsFrom(value, facts) }

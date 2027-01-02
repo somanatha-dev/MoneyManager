@@ -1,4 +1,5 @@
 // Who may do what, and the words around it. The server and both apps ask here, so they always agree.
+import { label } from './model.js'
 
 /** There is one super admin. Everybody else has an ordinary account, or several, and looks after nobody. */
 const superAdmin = 'Super admin'
@@ -52,26 +53,28 @@ export function personProblem({ name, email, phone }, others, password) {
 }
 /** How many of the others can sign in, in words. */
 export function accessText(people) {
-  const off = people.filter((person) => !person.on).length
   if (!people.length) return 'Nobody else has an account yet'
-  return `${people.length - off} can sign in${off ? `, ${off} ${off === 1 ? 'is' : 'are'} switched off` : ''}`
+  const count = (kind) => people.filter(({ stopped }) => stopped?.kind === kind).length
+  const others = ['suspended', 'locked'].filter(count).map((kind) => `${count(kind)} ${kind}`)
+  return [`${people.filter(({ on }) => on).length} can sign in`, ...others].join(', ')
 }
+/** Those who wrote that their suspension should be lifted, and wait for an answer. */
+export const asking = (people) => people.filter(({ stopped }) => stopped?.review)
 /** What to send to someone who was given a password. */
 export const givenText = (person, password) =>
   `MoneyManager\nEmail: ${person.email}\nPassword: ${password}\nYou choose your own password when you sign in.`
 
-export const personStatus = (person) =>
-  !person.on
-    ? 'Sign-in is off'
-    : person.invited
-      ? 'Has not signed in yet'
-      : person.moving
-        ? 'New address waits for a yes'
-        : person.temporary
-          ? 'Has to choose a password'
-          : person.oldApp
-            ? 'Has version 1 of the app'
-            : person.email
+/** In short, how somebody is kept out. What the two kinds mean is in stopped.js. */
+export const stoppedTitle = ({ kind, until }) =>
+  kind === 'locked' ? 'Locked' : 'Suspended' + (until ? ' until ' + label(until, { day: 'numeric', month: 'long' }) : '')
+/** The one thing to know about somebody, below their name. */
+export function personStatus({ stopped, invited, moving, temporary, oldApp, email }) {
+  if (stopped) return stopped.review ? 'Asks for a review' : stoppedTitle(stopped)
+  if (invited) return 'Has not signed in yet'
+  if (moving) return 'New address waits for a yes'
+  if (temporary) return 'Has to choose a password'
+  return oldApp ? 'Has version 1 of the app' : email
+}
 
 /** What the super admin should know before codes at sign-in are switched on for everybody, or nothing. */
 export const personHint = (person) =>
@@ -84,8 +87,8 @@ export const personHint = (person) =>
         : ''
 
 /**
- * What the super admin did with an account, by the name the server keeps it under. `left`, `address-yes` and `address-no` is what
- * its owner did.
+ * What the super admin did with an account, by the name the server keeps it under. What its owner did is in `byOwner` below.
+ * Some have a second line, which the server wrote when it happened.
  */
 export const historyWords = {
   create: 'Account created',
@@ -95,8 +98,13 @@ export const historyWords = {
   'address-back': 'New email address taken back',
   'address-yes': 'Said yes to the new address',
   'address-no': 'Said no to the new address',
-  'access-on': 'Sign-in switched on',
-  'access-off': 'Sign-in switched off',
+  rule: 'Switch or limit changed',
+  suspend: 'Suspended',
+  lift: 'Suspension lifted',
+  lock: 'Locked',
+  unlock: 'Unlocked',
+  'unlock-own': 'Unlocked with a new password',
+  review: 'Asked for a review',
   reset: 'New password given',
   devices: 'Signed out everywhere',
   remove: 'Account deleted',
@@ -105,7 +113,9 @@ export const historyWords = {
   left: 'Deleted their own account',
   super: 'Super admin handed over',
   apart: 'Moved out of the super admin account',
-  // Kept from before there was a super admin.
+  // Kept from before there was a super admin, and from before accounts could be suspended.
+  'access-on': 'Sign-in switched on',
+  'access-off': 'Sign-in switched off',
   invite: 'Account created',
   role: 'Role changed',
   access: 'Sign-in changed',
@@ -120,6 +130,13 @@ export const historyIcons = {
   'address-back': 'repeat',
   'address-yes': 'check',
   'address-no': 'close',
+  rule: 'sliders',
+  suspend: 'pause',
+  lift: 'check',
+  lock: 'lock',
+  unlock: 'check',
+  'unlock-own': 'check',
+  review: 'mail',
   'access-on': 'check',
   'access-off': 'lock',
   reset: 'key',
@@ -132,4 +149,4 @@ export const historyIcons = {
   apart: 'user',
 }
 /** Things that the owner of an account did, and nobody else. */
-export const byOwner = ['left', 'address-yes', 'address-no']
+export const byOwner = ['left', 'address-yes', 'address-no', 'unlock-own', 'review']

@@ -182,6 +182,8 @@ const shared = {
 /** How the documents of a collection say whose they are. A new collection has to be one of these, or in the list above. */
 function ownerIn(name, { schema }) {
   if (name === 'users') return '_id'
+  // The number of the person as text, next to a document that is for everyone.
+  if (name === 'rules') return '_id as text'
   const found = ['user', 'owner', 'ledger'].filter((path) => schema.path(path))
   if (found.length) return found
   // One document for each person, under their id.
@@ -206,13 +208,14 @@ test('erasing an account leaves nothing in any collection, and touches nobody el
       assert.ok(owner, `Whose is what is in ${name}? See eraseAccount in db/cleaner.js.`)
       const whose = { user: id, owner: id, ledger: ledgers[i], _id: id }
       const document = Object.fromEntries([owner].flat().map((path) => [path, whose[path]]))
+      if (name === 'rules') document._id = String(id)
       if (name === 'ledgers') Object.assign(document, { _id: ledgers[i], state: 'active' })
       if (name === 'users') Object.assign(document, user)
       await store[name].collection.insertOne({ ...document, id: 'x' + i, key: 'x' + i })
     }
   }
   const left = async (i) => {
-    const whose = [people[i], ledgers[i]]
+    const whose = [people[i], ledgers[i], String(people[i])]
     const counts = await Promise.all(
       places.map(async ([name]) => {
         const about = ['_id', 'user', 'owner', 'ledger'].map((path) => ({ [path]: { $in: whose } }))

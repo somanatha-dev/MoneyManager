@@ -10,6 +10,8 @@ const limit = require('../export/limit')
 const { makePdf } = require('../export/pdf')
 const { makeReport } = require('../export/report')
 const { wordsFor } = require('../export/words')
+const { allowed } = require('../services/allowed')
+const { whyOff } = require('../../../Frontend/src/domain/rules.js')
 const { day, strict, z } = require('../services/validation')
 
 /** Ten years are 120 months, which still fit into the tables. */
@@ -58,25 +60,34 @@ function reportFiles(r, s, config, p) {
     keyGenerator: byPerson,
     message: 'That were many files. Try again in an hour.',
   })
-  r.get('/exports', async (req) => send(req, await limit.read(s, req.me._id)))
+  /** How many are left. While reports are off there is none, and `off` says until when. */
+  async function stateOf(req, now) {
+    const { used: _, ...state } = await limit.read(s, req.me._id, { most: now.most.reports })
+    const { on, by, until } = now.switches.reports
+    return on ? state : { ...state, left: 0, again: [], off: { by, ...(until ? { until } : {}) } }
+  }
+  r.get('/exports', async (req) => send(req, await stateOf(req, await allowed(s, req))))
   r.post('/exports', seldom, async (req) => {
     const { from, to, format, entries } = bodies.make.parse(req.body)
     // The file holds everything, and whoever has it needs no password for it.
     check(p.isRecent(req), 'Confirm your password to make this file.', 403, 'REAUTH')
     check(req.ledger, 'Start a ledger first.', 404, 'NO_LEDGER')
     check(to <= req.today, 'A report can only be about days that have been.')
-    const { giveBack } = await limit.take(s, req.me._id, { from, to })
+    const may = await allowed(s, req)
+    const { reports, ai: isSmart } = may.switches
+    check(reports.on, whyOff('reports', reports), 403, 'SWITCHED_OFF')
+    const { giveBack } = await limit.take(s, req.me._id, { from, to }, { most: may.most.reports })
     try {
       const file = await inLine(async () => {
         const { ledger: db } = await read(s, req.me._id, req.today)
         const { me, ledger, today, now } = req
         const report = makeReport(db, { from, to, today, name: me.name, now })
-        const words = await wordsFor({ ai, once, me, ledger, db, report, today })
+        const words = await wordsFor({ ai: isSmart.on ? ai : offline, once, me, ledger, db, report, today })
         return format === 'excel' ? makeExcel(report, words) : makePdf(report, words, { entries })
       })
       const { ending, type } = kinds[format]
       const name = `moneymanager-${from}-to-${to}.${ending}`
-      send(req, { name, type, file: file.toString('base64'), ...(await limit.read(s, req.me._id)) }, {}, 201)
+      send(req, { name, type, file: file.toString('base64'), ...(await stateOf(req, may)) }, {}, 201)
     } catch (error) {
       await giveBack()
       throw error

@@ -43,6 +43,8 @@ const { spaceOf } = require('../services/space')
 const { checkCode, limits, sendCode } = require('../services/recovery')
 const { newEnough, nothing } = require('../services/release')
 const signin = require('../services/signin')
+const rules = require('../services/rules')
+const stopped = require('../services/stopped')
 
 /** Phones say which one they are. The key is the one they were given the last time. */
 const device = z
@@ -125,6 +127,7 @@ function routes(r, s, config, p) {
     const u = await s.users.findOne({ email: input.email }).select('+password').lean()
     const ok = await matches(u?.password, input.password)
     check(ok && u.on && !u.removed, 'Email or password is incorrect.', 401, 'SIGN_IN')
+    await stopped.pass(s, config, req, u, 'locked')
     if (config.needsCode?.(u) && !(await devices.isTrusted(s, req, u._id, input.device))) {
       // Version 1 has no place to type a code. Phones that are signed in with it carry on.
       check(
@@ -135,6 +138,7 @@ function routes(r, s, config, p) {
       )
       return send(req, await signin.begin(s, config, req, u), {}, 202)
     }
+    await stopped.pass(s, config, req, u)
     return enter(req, u, await devices.remember(s, req, u._id, input.device))
   })
   /** Everything is right, so this device is signed in from now on. */
@@ -168,6 +172,7 @@ function routes(r, s, config, p) {
   r.post('/auth/sessions/code', newEnough(config), perAddress, async (req) => {
     const input = bodies.signInCode.parse(req.body)
     const u = await signin.finish(s, input)
+    await stopped.pass(s, config, req, u)
     const trust = req.native ? devices.trustedFor.native : input.remember && devices.trustedFor.web
     return enter(req, u, await devices.remember(s, req, u._id, input.device, trust))
   })
@@ -200,6 +205,18 @@ function routes(r, s, config, p) {
   r.post('/auth/email/confirm', enroll, async (req) => {
     await consume(s, 'verify', bodies.verified.parse(req.body))
     send(req, { ok: true })
+  })
+  // What a suspended person can still do. Nobody is signed in, so the ticket from above says who it is.
+  r.post('/auth/stopped/backup', enroll, async (req) => send(req, await stopped.backup(s, req)))
+  r.post('/auth/stopped/review', enroll, async (req) => {
+    await stopped.review(s, req)
+    send(req, { ok: true })
+  })
+  r.post('/auth/stopped/leave', enroll, async (req) => {
+    const { ticket, password } = stopped.bodies.leave.parse(req.body)
+    const me = await stopped.holderOf(s, req, ticket)
+    // Whoever needs a code has typed one to get this ticket.
+    send(req, await leave(s, { ...config, needsCode: undefined }, { me }, { password }))
   })
   r.use(p.authenticated)
   r.use(
@@ -372,7 +389,7 @@ function routes(r, s, config, p) {
   })
   r.use('/admin', p.control)
   const base = '/admin/people'
-  r.get(base, async (req) => send(req, { people: await people.list(s, req.me, config.release) }))
+  r.get(base, async (req) => send(req, { people: await people.list(s, req.me, config.release, req.today) }))
   r.get(base + '/:id', async (req) => send(req, await people.read(s, req.me, req)))
   r.get(base + '/:id/history', async (req) => send(req, { events: await people.history(s, req.me, req) }))
   r.get('/admin/history', async (req) => send(req, { events: await people.history(s, req.me, req) }))
@@ -389,6 +406,11 @@ function routes(r, s, config, p) {
     await reports.remove(s, req)
     send(req, { ok: true })
   })
+  // Neither does a switch or a limit, which one more tap puts back.
+  for (const path of ['/admin/rules', base + '/:id/rules']) {
+    r.get(path, async (req) => send(req, await rules.read(s, req)))
+    r.patch(path, async (req) => send(req, await rules.change(s, req)))
+  }
   r.use('/admin', (req, res, next) => {
     check(req.method === 'GET' || p.isRecent(req), 'Sign in again for this action.', 403, 'REAUTH')
     next()
@@ -397,6 +419,7 @@ function routes(r, s, config, p) {
   for (const [method, path, action] of [
     ['patch', '', 'edit'],
     ['put', '/access', 'access'],
+    ['put', '/stopped', 'stop'],
     ['put', '/password', 'password'],
     ['put', '/address', 'address'],
     ['delete', '/address', 'keepAddress'],

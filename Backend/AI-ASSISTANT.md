@@ -66,7 +66,7 @@ The last five questions of today with their answers, oldest first, so that "and 
 
 ## Limits
 
-These are Groq's own, for everyone together and for each model. There is no limit for one person. They are counted in the database, so a restart or a second server does not start over. Room is taken before a request is sent, and what was not used is given back.
+These are Groq's own, for everyone together and for each model. How much one person gets, and a switch for everybody, is for the super admin to say, see [Switches and limits](README.md#switches-and-limits). Groq's are counted in the database, so a restart or a second server does not start over. Room is taken before a request is sent, and what was not used is given back.
 
 | Setting | Default for each model | What it limits |
 | --- | --- | --- |

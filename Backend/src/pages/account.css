@@ -121,7 +121,8 @@ label,
 label {
   font-weight: 500;
 }
-input {
+input,
+textarea {
   width: 100%;
   min-height: 54px;
   padding: 0 16px;
@@ -131,6 +132,10 @@ input {
   color: inherit;
   font: inherit;
 }
+textarea {
+  padding-block: 14px;
+  resize: vertical;
+}
 input[name*='assword'] {
   padding-right: 56px;
 }
@@ -138,7 +143,8 @@ input::placeholder {
   color: var(--muted);
   opacity: 1;
 }
-input:focus-visible {
+input:focus-visible,
+textarea:focus-visible {
   outline: 0;
   box-shadow: inset 0 0 0 2px var(--accent);
 }
@@ -157,7 +163,7 @@ input.code {
 input.code::placeholder {
   opacity: 0.28;
 }
-input[aria-invalid] {
+[aria-invalid] {
   box-shadow: inset 0 0 0 2px var(--danger);
 }
 button {
@@ -207,8 +213,25 @@ button {
 .result[data-good] {
   color: var(--good);
 }
-.result:empty {
+.result:empty,
+.asked:empty {
   display: none;
+}
+/* Why an account is suspended */
+.why {
+  padding: 16px 18px;
+  border-radius: 18px;
+  background: var(--field);
+  font-size: 17px;
+}
+.why,
+.asked {
+  overflow-wrap: anywhere;
+  white-space: pre-line;
+}
+.calm,
+.asked {
+  color: var(--muted);
 }
 .more {
   display: grid;

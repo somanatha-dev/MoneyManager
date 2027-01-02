@@ -1,6 +1,7 @@
 // A report of somebody's money as a file. The server makes it. This is what both apps ask for, and how they say it.
 import { withPassword } from './account.js'
 import { advance, datePart, label, lastDay } from './model.js'
+import { whyOff } from './rules.js'
 
 /** The first day of the financial year that a day is in. In India it begins in April. */
 const financialYear = (day) => {
@@ -28,6 +29,9 @@ export const exportDays = ({ from, to }) => {
   return from === to ? words(from) : words(from) + ' to ' + words(to)
 }
 
+/** Why there are none for a while, or nothing. The records themselves can always be saved. */
+export const exportsOff = (state) =>
+  state?.off ? whyOff('reports', state.off) + ' You can still save all your records under “Backup”.' : ''
 /** `state` is what the server says about this week. */
 export function exportsLeft({ left, most, next, again }, { from, to }) {
   if (again.some((x) => x.from === from && x.to === to)) return 'You had this report in the last day. It does not count again.'
@@ -36,7 +40,7 @@ export function exportsLeft({ left, most, next, again }, { from, to }) {
 }
 /** Whether the server would make this one. */
 export const canExport = (state, { from, to }) =>
-  state.left > 0 || state.again.some((x) => x.from === from && x.to === to)
+  !state.off && (state.left > 0 || state.again.some((x) => x.from === from && x.to === to))
 
 /** `confirm` asks for the password again when it was typed too long ago. */
 export const exportsOf = (account, confirm) => ({

@@ -57,6 +57,11 @@ test('the assistant on a real server', async (t) => {
     who: { email: 'asha@example.test', name: 'asha Test', password },
   })
   t.after(close)
+  // How often somebody may ask is tested in services/rules.test.js.
+  await store.rules.create({
+    ...{ _id: 'all', revision: 1 },
+    ...{ most: { answers: 1000, help: 1000 }, total: { answers: 1000, help: 1000 } },
+  })
   const people = {}
   const key = () => randomUUID()
   const control = createClient(config)
@@ -100,6 +105,10 @@ test('the assistant on a real server', async (t) => {
         repeats: true,
       },
       cloud: { ready: true, reason: '' },
+      left: {
+        answers: { most: 1000, left: 1000, next: '2026-12-28' },
+        help: { most: 1000, left: 1000, next: '2026-12-28' },
+      },
       dismissed: [],
     })
     // A browser also needs the page's own token, and only for the account it belongs to.

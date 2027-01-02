@@ -40,10 +40,16 @@ const profile = (u) => ({
   temporary: !!u.temporary,
   ...movingOf(u),
 })
-/** Accounts that can sign in. A deleted one is only kept so that it can be brought back. */
+/** Accounts that are there. A deleted one is only kept so that it can be brought back. */
 const active = { on: true, removed: { $exists: false } }
-const audit = (s, session, actor, target, action) =>
-  s.audit.create([{ actor, target, action, at: new Date() }], { session })
+/** Those that can be used right now as well. */
+const usable = { ...active, stopped: { $exists: false } }
+/** `target` is missing for something that was about everybody. `detail` says what exactly. */
+const audit = (s, session, actor, target, action, detail) =>
+  s.audit.create(
+    [{ actor, action, at: new Date(), ...(target ? { target } : {}), ...(detail ? { detail } : {}) }],
+    { session }
+  )
 /** Stops codes that are on their way. How many were sent today still counts. */
 async function cancelCode(s, user, session) {
   for (const list of ['codes', 'signincodes'])
@@ -61,7 +67,7 @@ async function endAccess(s, session, user, but) {
 const oneAtATime = (s, session) =>
   s.locks.updateOne({ _id: 'super' }, { $inc: { rev: 1 } }, { upsert: true, session })
 
-const minutes = { recover: 10, verify: 20, signin: 10 }
+const minutes = { recover: 10, verify: 20, signin: 10, stopped: 30 }
 async function issue(s, session, user, purpose, email) {
   const raw = token()
   const expires = new Date(Date.now() + minutes[purpose] * 60000)
@@ -93,8 +99,10 @@ async function consume(s, purpose, { token: raw, password: chosen }) {
       .lean()
     check(ticket, invalid)
     const { user } = ticket
-    const u = await s.users.findOne({ _id: user, ...active }, { email: 1 }, { session }).lean()
+    const u = await s.users.findOne({ _id: user, ...active }, { email: 1, stopped: 1 }, { session }).lean()
     check(u, invalid)
+    // Whoever holds the inbox and has chosen a new password is the owner. Nobody else can use the account any more.
+    const unlocks = recover && u.stopped?.kind === 'locked'
     const patch = recover
       ? { password: secret, invited: false, temporary: false }
       : { verified: true, email: ticket.email }
@@ -103,11 +111,16 @@ async function consume(s, purpose, { token: raw, password: chosen }) {
     await s.users.updateOne(
       { _id: user },
       // They hold the inbox that is there now, or have chosen one. Another address that waits is not theirs.
-      { $set: patch, $unset: { moving: 1 }, $inc: { revision: 1, ...(isSame ? {} : { epoch: 1 }) } },
+      {
+        $set: patch,
+        $unset: { moving: 1, ...(unlocks ? { stopped: 1 } : {}) },
+        $inc: { revision: 1, ...(isSame ? {} : { epoch: 1 }) },
+      },
       { session }
     )
     if (!isSame) await endAccess(s, session, user)
     await audit(s, session, user, user, purpose)
+    if (unlocks) await audit(s, session, user, user, 'unlock-own')
     return user
   })
 }
@@ -213,6 +226,7 @@ async function forgetAdmins(s) {
 }
 module.exports = {
   active,
+  usable,
   audit,
   cancelCode,
   consume,

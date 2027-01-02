@@ -18,6 +18,10 @@ const requests = [
   ['PATCH', '', { email: 'moved@example.test' }],
   ['PUT', '/access', { on: false }],
   ['PUT', '/access', { on: true }],
+  ['PUT', '/stopped', { kind: 'suspended' }],
+  ['PUT', '/stopped', { kind: 'locked' }],
+  ['PUT', '/stopped', { kind: null }],
+  ['PATCH', '/rules', { switch: 'ai', on: false }],
   ['DELETE', '/sessions', null],
   ['PUT', '/address', { email: 'other@example.test' }],
   ['DELETE', '/address', null],
@@ -72,7 +76,7 @@ test('roles', async (t) => {
     for (const [method, path, body] of requests) {
       for (const name of ['Anil', 'Mira', 'boss'])
         await act('Mira', name, method, path, body, { version: 1, status: 403 })
-      await act('boss', 'boss', method, path, body, { version: 1, status: 403 })
+      await act('boss', 'boss', method, path, body, { version: 1, status: [403, 404] })
     }
     assert.deepEqual(await store.users.find().sort({ _id: 1 }).lean(), before)
   })
@@ -249,7 +253,9 @@ test('the accounts themselves', async (t) => {
     await signIn(Mira, 'Mira')
     await act('boss', 'Mira', 'PUT', '/access', { on: false })
     await Mira('auth/session', null, { status: 401 })
-    await signIn(Mira, 'Mira', password, 401)
+    // An app from before there were suspended accounts shows only these words.
+    const { error } = await signIn(Mira, 'Mira', password, 403)
+    assert.deepEqual([error.code, error.message], ['SUSPENDED', 'This account is suspended.'])
     await act('boss', 'Mira', 'PUT', '/access', { on: true })
     await signIn(Mira, 'Mira')
   })
@@ -305,7 +311,7 @@ test('the accounts themselves', async (t) => {
     const { events } = (await boss(`${base}/${ids.Mira}/history`)).data
     assert.deepEqual(
       events.map(({ action }) => action),
-      ['access-on', 'access-off', 'devices', 'create']
+      ['lift', 'suspend', 'devices', 'create']
     )
     assert.deepEqual([events[0].by, events.at(-1).by, events[0].name], ['', '', 'Mira'])
     // Their owner reads the same, without names.

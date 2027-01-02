@@ -93,6 +93,12 @@ test('whatever the super admin tries, and in whatever order, nobody else gets in
     'put /admin/people/:id/address': [{ email: evil }, { email: mira }],
     'delete /admin/people/:id/address': [null],
     'put /admin/people/:id/access': [{ on: false }, { on: true }],
+    'put /admin/people/:id/stopped': [
+      { kind: 'suspended', until: '2026-12-28', words: evil },
+      { kind: 'locked' },
+      { kind: null },
+    ],
+    'patch /admin/people/:id/rules': [{ switch: 'ai', on: false }],
     'delete /admin/people/:id/sessions': [null],
     'delete /admin/people/:id': [null],
     'post /admin/people/:id/restore': [{}],
@@ -113,7 +119,7 @@ test('whatever the super admin tries, and in whatever order, nobody else gets in
     await store.users.deleteOne({ _id: id })
     await store.users.collection.insertOne(before)
     for (const [method, path, body] of steps) {
-      const { password: given } = await act(boss, method, path, body, [200, 404, 409])
+      const { password: given } = await act(boss, method, path, body, [200, 404, 409, 412])
       if (given) passwords.push(given)
     }
     // The clean-up runs, and nobody has had the time to answer yet.
