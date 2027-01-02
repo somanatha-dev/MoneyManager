@@ -1,11 +1,13 @@
 import { useApp } from '../../app/context.js'
 import { Switch } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
+import { countName, countPromise } from '../../domain/counted.js'
 import { historyName, historyText, privacy, reportsPromise } from '../../domain/privacy.js'
+import { CountSwitch } from './Counted.jsx'
 
 /** What is kept, who sees it, and how to leave. */
 export function Privacy() {
-  const { prefs, changePrefs, open } = useApp()
+  const { prefs, changePrefs, open, control } = useApp()
   const isSent = prefs.reports !== false
   return (
     <div className="form">
@@ -34,6 +36,16 @@ export function Privacy() {
         </span>
         <Switch on={isSent} label="Send error reports" change={() => changePrefs({ reports: !isSent })} />
       </div>
+      {/* The super admin is not one of those who are counted. */}
+      {!control && (
+        <div className="choice">
+          <span className="row-text">
+            {countName}
+            <small>{countPromise}</small>
+          </span>
+          <CountSwitch />
+        </div>
+      )}
     </div>
   )
 }

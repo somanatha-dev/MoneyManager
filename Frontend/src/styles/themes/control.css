@@ -5,6 +5,8 @@
   --canvas: #e7eaef;
   --raised: #f1f3f6;
   --raised-2: #e1e5eb;
+  --bar: #6f8cb3;
+  --bar-hi: #2b3442;
   --line: #dde1e7;
   --ink: #171d26;
   --muted: #555f6e;
@@ -45,6 +47,8 @@
   --card: #1c222c;
   --raised: #272f3b;
   --raised-2: #36404e;
+  --bar: #8aa4c8;
+  --bar-hi: #f1f4f8;
   --line: #2b3340;
   --ink: #f1f4f8;
   --muted: #a5b0be;
@@ -82,6 +86,8 @@
 :root[data-side='control'][data-theme='dark'] [data-ground] {
   --raised: #f1f3f6;
   --raised-2: #e1e5eb;
+  --bar: #6f8cb3;
+  --bar-hi: #2b3442;
   --line: #dde1e7;
   --ink: #171d26;
   --muted: #555f6e;

@@ -1,5 +1,5 @@
 // Bars with the part above plan in a stronger colour. Each bar is a button that picks its period.
-// points: [{ key, name, amount, future }], axis: [[index, text]]
+// points: [{ key, name, amount, future, none }], axis: [[index, text]]
 export function DayBars({ points, plan = 0, axis, picked, pick, fmt, hidden, showTop, name }) {
   const highest = Math.max(plan * 1.35, ...points.map((point) => point.amount || 0), 1)
   const scale = 88 / highest
@@ -17,12 +17,12 @@ export function DayBars({ points, plan = 0, axis, picked, pick, fmt, hidden, sho
             <button
               key={point.key}
               type="button"
-              disabled={point.future}
+              disabled={point.future || !!point.none}
               aria-pressed={picked === i}
-              aria-label={point.future ? point.name + ', still to come' : `${point.name}, ${fmt(amount)}`}
+              aria-label={`${point.name}, ${point.none ?? (point.future ? 'still to come' : fmt(amount))}`}
               onClick={() => pick?.(picked === i ? null : i)}
             >
-              {point.future ? null : amount ? (
+              {point.future || point.none ? null : amount ? (
                 <>
                   <i className={over ? 'square' : ''} style={{ ...style, height: height + '%' }} />
                   {over && (
