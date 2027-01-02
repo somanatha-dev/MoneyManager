@@ -311,18 +311,6 @@ async function use(apk) {
       await sleep(1500)
       log('cold start')
       console.log('START ' + begin().replace(/\s+/g, ' ').slice(0, 300))
-      if (i) {
-        // What is it doing in the second in which nothing answers?
-        const said = quietly(() => shell('for i in 1 2 3 4 5 6 7 8; do echo "==== $(date +%s.%N)"; debuggerd -b $(pidof ' + name + ') 2>&1; done'))
-        for (const part of said.split('==== ').slice(1)) {
-          const time = part.slice(0, 14)
-          for (const thread of part.split(/\n\n/)) {
-            if (!/"(mqt_v_js|mqt_js|.*moneymanager|main)"/.test(thread.split('\n')[0]) && !/^"(mqt_v_js|mqt_js)/m.test(thread)) continue
-            console.log('STACK ' + time + ' ' + thread.split('\n').slice(0, 34).map((l) => l.trim().replace(/\/data\/app\/[^ ]*\//, '').slice(0, 170)).join('\nSTACK   '))
-          }
-        }
-        if (!said) console.log('STACK nothing')
-      }
       await sleep(5000)
     }
     console.log(adb('logcat', '-d', '-v', 'epoch').split('\n').filter((l) => /PERF|BENCH|STEP|Displayed/.test(l)).map((l) => l.trim().slice(0, 220)).join('\n'))

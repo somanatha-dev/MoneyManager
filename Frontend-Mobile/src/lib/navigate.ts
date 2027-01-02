@@ -23,7 +23,8 @@ function once(step: string, go: () => void) {
   // Without the sign, so a clock that is set back cannot block anything.
   if (step === last.step && Math.abs(now - last.at) < 600) return
   last = { step, at: now }
-  begin('page ' + step)
+  // Home during a switch must not set the clock back.
+  if (step !== 'Home') begin('page ' + step)
   go()
   mark('gone')
 }
