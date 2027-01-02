@@ -25,7 +25,7 @@ function once(step: string, go: () => void) {
   go()
 }
 
-/** Between the three tabs of the control centre. */
+/** Between the three tabs of the super admin page. */
 export function goToControl(view: View) {
   once(view, () => {
     showPage(view)

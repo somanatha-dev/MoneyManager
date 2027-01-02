@@ -1,13 +1,13 @@
 import { use, useEffect } from 'react'
-import { StyleSheet, View } from 'react-native'
-import Animated, { FadeInDown, FadeOutDown } from 'react-native-reanimated'
+import { StyleSheet } from 'react-native'
 import { Button, IconButton } from '@/components/buttons'
 import { Tile } from '@/components/cards'
+import { Enter } from '@/components/Enter'
+import { Over } from '@/components/Over'
 import { Text } from '@/components/Text'
 import { feel } from '@/lib/haptics'
-import { ToastContext, useApp } from '@/state/app'
+import { ToastContext, useApp, type Toast } from '@/state/app'
 import { useSheets } from '@/state/sheets'
-import { ease } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
@@ -16,49 +16,49 @@ import { useLayout } from '@/theme/useLayout'
 export function ToastHost() {
   const toast = use(ToastContext)
   const { sheets } = useSheets()
-  const { setToast, prefs } = useApp()
   const { insets, wide } = useLayout()
-  const c = useColors()
   const shown = toast && !sheets.length ? toast : null
   const { message, problem } = shown ?? {}
   useEffect(() => {
     if (message) feel[problem ? 'problem' : 'saved']()
   }, [message, problem])
-  if (!shown) return null
-  const { undo } = shown
+  const bottom = (wide ? 24 : 94) + Math.max(insets.bottom, 14) - 14
   return (
-    <View
-      pointerEvents="box-none"
-      style={[styles.place, { bottom: (wide ? 24 : 94) + Math.max(insets.bottom, 14) - 14 }, wide && styles.wide]}
+    <Over loose time={180} drop={25} style={[styles.place, { bottom }, wide && styles.wide]}>
+      {shown && <Said key={shown.message} toast={shown} />}
+    </Over>
+  )
+}
+
+function Said({ toast }: { toast: Toast }) {
+  const { setToast, prefs } = useApp()
+  const c = useColors()
+  const { message, problem, undo } = toast
+  return (
+    <Enter
+      accessibilityRole="alert"
+      accessibilityLiveRegion="polite"
+      style={[styles.toast, { backgroundColor: c.ink }]}
     >
-      <Animated.View
-        key={shown.message}
-        entering={FadeInDown.duration(380).easing(ease)}
-        exiting={FadeOutDown.duration(180)}
-        accessibilityRole="alert"
-        accessibilityLiveRegion="polite"
-        style={[styles.toast, { backgroundColor: c.ink }]}
-      >
-        <Tile
-          icon={problem ? 'alert' : 'check'}
-          tone={problem ? 'warn' : 'good'}
-          size={32}
-          iconSize={18}
-          weight={2.4}
-          round
-        />
-        <Text style={[styles.text, { color: c.canvas }]}>
-          {prefs.hidden ? shown.message.replace(/₹[\d,.]+/g, '••••') : shown.message}
-        </Text>
-        {undo ? (
-          <Button tone="outline" size="small" color={c.canvas} onPress={undo}>
-            Undo
-          </Button>
-        ) : (
-          <IconButton icon="close" label="Dismiss message" color={c.canvas} onPress={() => setToast(null)} />
-        )}
-      </Animated.View>
-    </View>
+      <Tile
+        icon={problem ? 'alert' : 'check'}
+        tone={problem ? 'warn' : 'good'}
+        size={32}
+        iconSize={18}
+        weight={2.4}
+        round
+      />
+      <Text style={[styles.text, { color: c.canvas }]}>
+        {prefs.hidden ? message.replace(/₹[\d,.]+/g, '••••') : message}
+      </Text>
+      {undo ? (
+        <Button tone="outline" size="small" color={c.canvas} onPress={undo}>
+          Undo
+        </Button>
+      ) : (
+        <IconButton icon="close" label="Dismiss message" color={c.canvas} onPress={() => setToast(null)} />
+      )}
+    </Enter>
   )
 }
 

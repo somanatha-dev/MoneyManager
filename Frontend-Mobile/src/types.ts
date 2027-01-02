@@ -194,8 +194,7 @@ export type Filters = Limits & {
 }
 /** The days a report covers, and the ones it compares them with. */
 export type Period = { from: string; to: string; length: number; prevFrom: string; prevTo: string }
-/** There were admins in version 2. A server that was not updated yet may still say so. */
-export type Role = 'Member' | 'Admin' | 'Super admin'
+export type Role = 'Member' | 'Super admin'
 /** Another email address that the super admin entered. Without an answer it counts from then on, if nobody uses the account. */
 export type Moving = { email: string; from: string }
 export type Me = {

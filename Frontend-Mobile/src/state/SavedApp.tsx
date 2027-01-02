@@ -14,6 +14,7 @@ import { useLockWatch } from './lock'
 import { useRelease, useReleaseCheck } from './release'
 import { useSheetStack } from './sheets'
 import { useSavedLedger } from './useSavedLedger'
+import { useSeveralWatch } from './useSeveral'
 import { useToast } from './useToast'
 
 /** The app with the figures of whoever is signed in. */
@@ -23,6 +24,7 @@ export function SavedApp({ children }: { children: ReactNode }) {
   const [error, setError] = useState('')
   const online = useSyncExternalStore(account.subscribe, account.get)
   useLockWatch(online.me?.id ?? '')
+  useSeveralWatch(stack.sheets.length > 0)
   useReleaseCheck()
   const { needed } = useRelease()
   // Whatever waits here is sent first, and nobody loses what they are typing in a sheet. After that it stays closed.

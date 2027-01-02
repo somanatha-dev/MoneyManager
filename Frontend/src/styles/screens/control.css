@@ -1,4 +1,4 @@
-/* The control centre. Its colours are in themes/control.css. */
+/* The super admin page. Its colours are in themes/control.css. */
 .control-head {
   margin-inline: calc(-1 * var(--gutter));
   padding: calc(18px + env(safe-area-inset-top)) calc(var(--gutter) + 12px) 26px;
@@ -12,6 +12,25 @@
   margin-top: 4px;
   color: var(--hero-muted);
   font-size: 16px;
+}
+.control-head > div {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+.control-me {
+  border-radius: 50%;
+}
+.control-me .circle {
+  width: 42px;
+  height: 42px;
+  font-size: 18px;
+}
+.control-me .circle > i {
+  width: 18px;
+  height: 18px;
+  border-width: 2px;
+  border-color: var(--hero-solid);
 }
 .control-name {
   display: inline-flex;
@@ -27,9 +46,6 @@
   order: -1;
   margin-top: 12px;
 }
-.control .profile-contact {
-  margin-top: 0;
-}
 .control-now .row-text small {
   overflow-wrap: anywhere;
 }
@@ -40,18 +56,6 @@
   display: grid;
   gap: 10px;
 }
-.apart code {
-  padding: 12px 14px;
-  border-radius: 16px;
-  background: var(--raised);
-  font:
-    13px/1.6 ui-monospace,
-    Consolas,
-    monospace;
-  overflow-wrap: anywhere;
-  user-select: all;
-}
-
 @media (min-width: 700px) {
   .main.control {
     align-items: start;

@@ -54,7 +54,7 @@ function Dock({ page }) {
   )
 }
 
-/** Around the pages of the control centre. It has colours of its own, so that nobody mixes it up with their money. */
+/** Around the pages of the super admin page. It has colours of its own, so that nobody mixes it up with their money. */
 export function ControlShell({ context, page, stack, toast, offline, warning }) {
   const dialogOpen = stack.length > 0
   const Screen = screens[page]

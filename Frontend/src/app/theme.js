@@ -3,7 +3,7 @@ const canvas = { light: '#e9eff6', dark: '#0d0b10' }
 const slate = { light: '#e7eaef', dark: '#10141a' }
 let running = null
 
-/** `side` is "control" for the control centre, see styles/themes/control.css. */
+/** `side` is "control" for the super admin page, see styles/themes/control.css. */
 export function applyTheme(theme, side) {
   const { dataset } = document.documentElement
   dataset.theme = theme

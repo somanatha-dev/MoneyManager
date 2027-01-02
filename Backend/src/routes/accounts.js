@@ -1,6 +1,8 @@
 const { z } = require('zod')
 const {
   appOf,
+  cookie,
+  cookieOf,
   token,
   check,
   fail,
@@ -19,6 +21,7 @@ const {
   consume,
   email,
   endAccess,
+  giveMoneyAnAccount,
   hash,
   issue,
   matches,
@@ -73,6 +76,8 @@ const bodies = {
       .optional(),
   }),
   address: z.strictObject({ email, currentPassword: password }),
+  /** An account of its own for the money of a super admin from before version 3. */
+  apart: z.strictObject({ name, email, password }),
   /** Whether an address that the super admin entered is really theirs. */
   newAddress: z.strictObject({ email, agree: z.boolean() }),
   preferences: z
@@ -96,7 +101,7 @@ function routes(r, s, config, p) {
   // Account maintenance should not exhaust sign-in attempts.
   const enroll = slow()
   const sensitive = slow({ keyGenerator: byPerson })
-  const administrative = slow({ limit: () => config.changesByAdmin ?? 100, keyGenerator: byPerson })
+  const bySuper = slow({ limit: () => config.changesBySuper ?? 100, keyGenerator: byPerson })
   // These go to any address somebody types, so nobody may flood one, or use up the free emails of a day.
   const links = slow({ windowMs: 60 * 60000, limit: () => config.linksPerHour ?? 5, keyGenerator: byPerson })
   const mailReady = () =>
@@ -150,14 +155,14 @@ function routes(r, s, config, p) {
       ...(app ? { app } : {}),
     })
     await stillUsed(s, u)
-    if (!req.native) req.res.cookie('mm_sid', raw, { ...p.opts, maxAge: most })
-    send(req, { me: profile(u), ...(req.native ? { token: raw } : {}), ...keyFor(req, key) }, {}, 201)
+    if (!req.native) req.res.cookie(cookieOf('mm_sid', u._id), raw, { ...p.opts, maxAge: most })
+    send(req, { me: profile(u), ...(req.native ? { token: raw } : {}), ...keyFor(req, u._id, key) }, {}, 201)
   }
-  /** A browser keeps the key of its device in a cookie, and a phone gets it in the answer. */
-  function keyFor(req, key) {
+  /** A browser keeps the key of its device in a cookie for each account, and a phone gets it in the answer. */
+  function keyFor(req, user, key) {
     if (!key) return {}
     if (req.native) return { device: key }
-    req.res.cookie('mm_device', key, { ...p.opts, maxAge: devices.keptFor })
+    req.res.cookie(cookieOf('mm_device', user), key, { ...p.opts, maxAge: devices.keptFor })
     return {}
   }
   r.post('/auth/sessions/code', newEnough(config), perAddress, async (req) => {
@@ -190,7 +195,7 @@ function routes(r, s, config, p) {
     // The code from the same inbox was right a moment ago. Signing in here does not ask for a second one.
     const isKnown = !req.native || input.device
     const { key } = isKnown ? await devices.remember(s, req, user, input.device, devices.justNow) : {}
-    send(req, { ok: true, ...keyFor(req, key) })
+    send(req, { ok: true, ...keyFor(req, user, key) })
   })
   r.post('/auth/email/confirm', enroll, async (req) => {
     await consume(s, 'verify', bodies.verified.parse(req.body))
@@ -208,14 +213,18 @@ function routes(r, s, config, p) {
   )
   r.get('/auth/session', (req) => send(req, { me: profile(req.me) }))
   function clear(req) {
-    req.res.clearCookie('mm_sid', p.opts)
+    req.res.clearCookie(cookieOf('mm_sid', req.me._id), p.opts)
+    // The one from before may belong to another account that is open in this browser.
+    const old = cookie(req, 'mm_sid')
+    if (old && digest(old).toString('hex') === req.session._id.toString('hex'))
+      req.res.clearCookie('mm_sid', p.opts)
   }
   r.delete('/auth/session', async (req) => {
     await devices.leave(s, req)
     clear(req)
     send(req, { ok: true })
   })
-  // Instead of the one from an admin. Other devices are signed out, and this one carries on.
+  // Instead of the one that the super admin gave out. Other devices are signed out, and this one carries on.
   r.put('/me/first-password', sensitive, async (req) => {
     const body = bodies.firstPassword.parse(req.body)
     const { _id, epoch } = req.me
@@ -319,6 +328,16 @@ function routes(r, s, config, p) {
     check(p.isRecent(req), 'Confirm your password to see new codes.', 403, 'REAUTH')
     send(req, { codes: await signin.makeRecoveryCodes(s, req.me._id) }, {}, 201)
   })
+  /** Afterwards this device is signed in to both: here as before, and with what comes back as the super admin. */
+  r.post('/me/apart', forSuper, sensitive, async (req) => {
+    const input = bodies.apart.parse(req.body)
+    check(p.isRecent(req), 'Confirm your password first.', 403, 'REAUTH')
+    const boss = await giveMoneyAnAccount(s, req.me, input)
+    // It has just proven itself for the same address, so it needs no code the next time.
+    const said = req.native ? { name: (await devices.nameOf(s, req)) ?? '' } : undefined
+    const trust = req.native && devices.trustedFor.native
+    return enter(req, boss, await devices.remember(s, req, boss._id, said, trust))
+  })
   r.post('/me/email-verifications', sensitive, links, async (req) => {
     mailReady()
     const body = bodies.address.parse(req.body)
@@ -374,10 +393,9 @@ function routes(r, s, config, p) {
     check(req.method === 'GET' || p.isRecent(req), 'Sign in again for this action.', 403, 'REAUTH')
     next()
   })
-  r.post(base, administrative, async (req) => send(req, await people.create(s, req), {}, 201))
+  r.post(base, bySuper, async (req) => send(req, await people.create(s, req), {}, 201))
   for (const [method, path, action] of [
     ['patch', '', 'edit'],
-    ['put', '/role', 'role'],
     ['put', '/access', 'access'],
     ['put', '/password', 'password'],
     ['put', '/address', 'address'],
@@ -387,9 +405,11 @@ function routes(r, s, config, p) {
     ['post', '/restore', 'restore'],
     ['post', '/erase', 'erase'],
   ])
-    r[method](base + '/:id' + path, administrative, async (req) =>
+    r[method](base + '/:id' + path, bySuper, async (req) =>
       send(req, await people.change(s, req, action, config))
     )
+  // The next files are about money, and would say something else about it.
+  r.use('/admin', () => fail(404, 'NOT_FOUND', 'Unknown API route.'))
 }
 module.exports = routes
 module.exports.bodies = bodies

@@ -9,7 +9,7 @@ const { forgetCode, guess, makeCode, wrong } = require('./recovery')
 
 /** More than for a forgotten password. Somebody without a computer of their own needs one for each sign-in. */
 const perDay = 10
-// Version 2 had admins as well, and a server may still say "admins".
+// A server that still says "admins" must not end up without codes.
 const groups = { off: null, super: isSuper, admins: isSuper, everyone: () => true }
 
 /**
@@ -19,7 +19,7 @@ const groups = { off: null, super: isSuper, admins: isSuper, everyone: () => tru
 function readLoginCodes(env, { signInCode } = {}) {
   const chosen = env.LOGIN_CODES?.trim().toLowerCase() || 'off'
   if (!Object.hasOwn(groups, chosen))
-    return { warning: 'LOGIN_CODES can only be "off", "super", "admins" or "everyone". It is off now.' }
+    return { warning: 'LOGIN_CODES can only be "off", "super" or "everyone". It is off now.' }
   if (groups[chosen] && !signInCode)
     return { warning: 'LOGIN_CODES needs a way to send emails. It is off now.' }
   return { needsCode: groups[chosen] ?? undefined, chosen, warning: '' }

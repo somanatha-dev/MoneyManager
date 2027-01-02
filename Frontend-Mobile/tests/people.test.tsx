@@ -79,7 +79,7 @@ beforeEach(() => {
     if (path === '/auth/session') return done({})
     if (me.temporary && path !== '/me/first-password')
       return answer({ error: { code: 'NEW_PASSWORD', message: 'Choose your own password first.' } }, 403)
-    // The account that runs MoneyManager has no money in it.
+    // The super admin has no money in the app.
     if (path.startsWith('/bootstrap'))
       return done({ me, preferences: {}, ledger: me.role === 'Super admin' ? null : ledger })
     if (path === '/admin/people' && method === 'GET')

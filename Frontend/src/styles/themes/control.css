@@ -1,4 +1,4 @@
-/* The control centre is slate grey in both themes. Nobody shall mix it up with their own money, which is blue or orange.
+/* The super admin page is slate grey in both themes. Nobody shall mix it up with their own money, which is blue or orange.
    Whatever is not here is the same as in light.css and dark.css. */
 :root[data-side='control'][data-theme='light'] {
   /* Ground and text */

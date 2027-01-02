@@ -4,8 +4,25 @@ try {
   if (theme === 'dark') document.documentElement.dataset.theme = 'dark'
 } catch {}
 
-async function request(path, options) {
-  const response = await fetch('/api/v1' + path, options).catch(() => null)
+/** The accounts in this browser, and the one that this tab shows. The website keeps them, see Frontend/src/app/several.js. */
+const several = {
+  list() {
+    try {
+      const list = JSON.parse(localStorage.getItem('moneymanager:accounts'))
+      return Array.isArray(list) ? list : []
+    } catch {
+      return []
+    }
+  },
+  open: () => sessionStorage.getItem('moneymanager:open') || '',
+  show: (id) =>
+    id ? sessionStorage.setItem('moneymanager:open', id) : sessionStorage.removeItem('moneymanager:open'),
+}
+
+async function request(path, { headers, ...options } = {}) {
+  const who = several.open()
+  const named = { ...headers, ...(who ? { 'X-Account': who } : {}) }
+  const response = await fetch('/api/v1' + path, { ...options, headers: named }).catch(() => null)
   const { data, error } = (await response?.json().catch(() => null)) || {}
   if (!response?.ok) {
     const { message = 'Could not connect. Please try again.', code } = error || {}
@@ -18,7 +35,7 @@ async function send(method, path, body) {
   const headers = { 'Content-Type': 'application/json', 'X-CSRF-Token': csrf }
   return request(path, { method, headers, body: JSON.stringify(body) })
 }
-/** Other open tabs follow. */
+/** Other open tabs with the same account follow: `{ login: id }` or `{ logout: id }`. */
 function tellTabs(news) {
   const channel = new BroadcastChannel('money-access')
   channel.postMessage(news)
@@ -86,7 +103,8 @@ document.addEventListener('DOMContentLoaded', () => {
 
   function open({ me }) {
     typed.set('')
-    tellTabs('login')
+    several.show(me.id)
+    tellTabs({ login: me.id })
     location.replace(me.temporary ? '/account/choose' : '/')
   }
   const problems = {
@@ -135,7 +153,7 @@ document.addEventListener('DOMContentLoaded', () => {
     },
     async reset({ password }) {
       await send('POST', '/auth/recovery/complete', { token, password })
-      tellTabs('logout')
+      tellTabs({ logout: several.list().find((item) => item.email === typed.get().toLowerCase())?.id })
       location.replace('/account/login?changed')
     },
     async choose(body) {
@@ -145,18 +163,19 @@ document.addEventListener('DOMContentLoaded', () => {
         if (error.code !== 'AUTH_REQUIRED') throw error
         return location.replace('/account/login')
       }
-      tellTabs('login')
+      tellTabs({ login: several.open() })
       location.replace('/')
     },
     async verify() {
       await send('POST', '/auth/email/confirm', { token })
       // A new address signs everybody out. The one that was there before does not.
-      const isIn = await request('/auth/session').then(
-        () => true,
-        () => false
+      const me = await request('/auth/session').then(
+        ({ me }) => me,
+        () => null
       )
-      tellTabs(isIn ? 'login' : 'logout')
-      location.replace(isIn ? '/#Profile' : '/account/login?ready')
+      if (me) tellTabs({ login: me.id })
+      if (me) location.replace('/#Profile')
+      else location.replace(several.list().length > 1 ? '/' : '/account/login?ready')
     },
     async email(body) {
       await send('POST', '/me/email-verifications', body)
@@ -166,6 +185,23 @@ document.addEventListener('DOMContentLoaded', () => {
     },
   }
 
+  // One more account, beside those that are here already.
+  const isMore = location.search === '?add' && several.list().length > 0
+  const back = $('#others')
+  if (isMore) {
+    const { title, text, help } = document.body.dataset
+    Object.assign(form.dataset, { title, text })
+    $('h1').textContent = title
+    $('.greeting p').textContent = text
+    $('#help').textContent = help
+    typed.set('')
+    back.textContent = 'Back'
+  }
+  if (back && form.dataset.does === 'login') {
+    back.hidden = !isMore && several.list().length < 2
+    // Whoever does not sign in to this one wants the circles.
+    back.onclick = () => isMore || several.show('')
+  } else if (back) back.onclick = () => several.show('')
   if (location.search === '?changed') say('Your password is changed. Sign in with the new one.', true)
   if (location.search === '?closed')
     say('Your account is deleted. For 30 days the person who runs MoneyManager can bring it back.', true)

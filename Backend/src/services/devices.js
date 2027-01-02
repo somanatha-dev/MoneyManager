@@ -1,7 +1,7 @@
 // Where somebody is signed in, and how they sign out a phone that is not in their hands any more.
 const { Types } = require('mongoose')
 const { clock } = require('../../../Frontend/src/domain/model.js')
-const { check, cookie, digest, lifetimes, token } = require('../middlewares/access')
+const { check, cookie, cookieOf, digest, lifetimes, token } = require('../middlewares/access')
 
 const days = 86400000
 /** Longer than any session can last. */
@@ -38,10 +38,12 @@ function browserOf(agent = '') {
   return browser && system ? `${browser} on ${system}` : browser || (system ? 'A browser on ' + system : '')
 }
 
-const keyOf = (req, said) => (req.native ? said?.key : cookie(req, 'mm_device'))
+/** The key of this device for one account. In a browser each account has a cookie. Before, there was one for all. */
+const keyOf = (req, user, said) =>
+  req.native ? said?.key : (cookie(req, cookieOf('mm_device', user)) ?? cookie(req, 'mm_device'))
 /** Whether somebody has entered a code on this device before, and it still counts. */
 async function isTrusted(s, req, user, said) {
-  const key = keyOf(req, said)
+  const key = keyOf(req, user, said)
   const here = { user, trustedUntil: { $gt: new Date() } }
   return isKey(key) && !!(await s.devices.exists({ ...here, secret: digest(key) }))
 }
@@ -53,7 +55,7 @@ async function isTrusted(s, req, user, said) {
  */
 async function remember(s, req, user, said, trust) {
   const channel = req.native ? 'native' : 'web'
-  const old = keyOf(req, said)
+  const old = keyOf(req, user, said)
   const now = new Date()
   const about = {
     channel,
@@ -167,6 +169,10 @@ const trustJustNow = (s, session, device) =>
     { session }
   )
 
+/** What the device that asks is called. */
+const nameOf = async (s, { session: { device } }) =>
+  device && (await s.devices.findById(device, { name: 1 }).lean())?.name
+
 module.exports = {
   browserOf,
   isTrusted,
@@ -174,6 +180,7 @@ module.exports = {
   keptFor,
   leave,
   list,
+  nameOf,
   remember,
   signOut,
   signOutOthers,

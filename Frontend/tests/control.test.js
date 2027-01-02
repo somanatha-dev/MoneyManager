@@ -16,11 +16,11 @@ const server = {
 }
 const text = (change, name) => healthRows({ ...server, ...change }).find((row) => row.name === name)
 
-test('who opens the control centre', () => {
+test('who opens the super admin page', () => {
   assert.equal(isControl(boss, null), true)
   // From before version 3, with money in the same account.
   assert.equal(isControl(boss, { rows: [] }), false)
-  for (const role of ['Member', 'Admin', undefined]) {
+  for (const role of ['Member', undefined]) {
     assert.equal(isControl({ role }, null), false)
     assert.equal(leads({ role }, { role: 'Member' }), false)
   }
@@ -35,7 +35,7 @@ test('what the server can do, in words', () => {
   assert.equal(text({}, 'Server').text, '0123456, running since 31 December, 6:30 pm')
   assert.deepEqual([text({}, 'Emails').tone, text({ email: 'failing' }, 'Emails').tone], ['good', 'warn'])
   for (const email of ['ok', 'off', 'failing', 'checking', 'something new']) assert.ok(text({ email }, 'Emails').text)
-  // A server may still say "admins", and there are none any more.
+  // A server may still have the word of version 2 in its settings.
   assert.equal(
     text({ codesFor: 'admins' }, 'Codes to sign in').text,
     text({ codesFor: 'super' }, 'Codes to sign in').text

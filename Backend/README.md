@@ -18,7 +18,7 @@ You need Node 22.17 or newer and [Docker Desktop](https://www.docker.com/product
 npm.cmd run superadmin name@example.com 9876543210 "Your name"
 ```
 
-It asks for a password, which does not show while you type. Then sign in. This account only runs MoneyManager: it opens the control centre, and there is no money in it, see [The border](#the-border). For your own money, create an account for yourself under **People** there, like for everybody else, with another email address. The same command gives you a new password if you are ever locked out. It works on the database of this computer. For the real server, see [Commands for the real server](../DEPLOY.md#commands-for-the-real-server).
+It asks for a password, which does not show while you type. Then sign in. It opens the super admin page, and there is no money in this account, see [The border](#the-border). For your own money, create an account for yourself under **People** there, like for everybody else, with another email address. The same command gives you a new password if you are ever locked out. It works on the database of this computer. For the real server, see [Commands for the real server](../DEPLOY.md#commands-for-the-real-server).
 
 | Command                     | What it does                                                                                                      |
 | --------------------------- | ----------------------------------------------------------------------------------------------------------------- |
@@ -144,7 +144,7 @@ There are two kinds of accounts, and nobody has both in one.
 |  | The super admin | Everybody else |
 | --- | --- | --- |
 | How many | One, made with the command above | As many as the super admin creates |
-| What opens | The control centre: People, Health and You | The app with their money |
+| What opens | The super admin page: People, Health and You | The app with their money |
 | Money | None, and never any | Their own, and nobody else's |
 | Creates, deletes, restores and erases accounts | Yes | – |
 | Switches sign-in on and off, signs out everywhere, changes name and mobile number of others | Yes | – |
@@ -155,7 +155,13 @@ There are two kinds of accounts, and nobody has both in one.
 
 - The rules are in `Frontend/src/domain/people.js`. The server checks every request with them, and both apps use the same file to show only what is allowed.
 - Nobody can change or delete the super admin in the apps. Only the command above can make one, and the database itself refuses a second one. Whoever was super admin before gets an ordinary account, with everything that is in it.
-- **There are no admins any more.** Version 2 had them. They have ordinary accounts now and keep their entries (`endAdmins` in `src/services/identity.js`). An older app that still wants to make one hears `409` with `NO_ADMINS`.
+- **Everybody can have several accounts,** each with an email address and a password of its own. The super admin creates them, and the apps hold up to five side by side, see [Several accounts](#several-accounts).
+
+### Several accounts
+
+- **On a phone** each account has its own key, its own copy of the ledger, its own list of what waits and its own app lock. `X-Account` says whom a request is for, and the key has to belong to it. Each account also has its own key of the device, so the server does not see that they are on the same phone.
+- **In a browser** each account has its own cookies: `mm_sid_` and `mm_device_` with the id of the account. `X-Account` says which one counts. Without it there has to be exactly one. The cookie from before, `mm_sid`, counts until it ends.
+- Signing out ends one account and leaves the others alone.
 
 ### The border
 
@@ -163,8 +169,8 @@ Every request of the API is for one side, or for everybody: signing in, one's ow
 
 - **`control`** stands before everything under `/admin`. Whoever is not the super admin gets `403` with `ADMIN_ONLY`.
 - **`money`** stands in `src/controllers/ledger.js`, and everything that comes after it is about money, also exports and the assistant. The super admin gets `403` with `CONTROL`, so there can never be a ledger in that account.
-- `GET /bootstrap` answers both, because every app starts with it. For the super admin its `ledger` is `null`, and the apps open the control centre.
-- **A super admin from before version 3** has a ledger in the same account. Everything goes on for them as before, and **Profile** says how to separate the two: the command with another email address. The command never makes a super admin of an account with money in it.
+- `GET /bootstrap` answers both, because every app starts with it. For the super admin its `ledger` is `null`, and the apps open the super admin page.
+- **A super admin from before version 3** has a ledger in the same account. Everything goes on for them as before, and **Profile** offers an account of its own for the money (`POST /me/apart`, `giveMoneyAnAccount` in `src/services/identity.js`): the account with the ledger gets the new address and password, and the super admin gets a new, empty one with the address, password and recovery codes from before. So no entry moves. The command never makes a super admin of an account with money in it.
 - `src/services/border.test.js` tries every request of the list from both sides. One that is added later is tried as well.
 
 - **A password from the super admin is temporary.** It opens nothing but the page where the person chooses their own. It is shown once, and only a hash of it is stored. It can only be given while nobody has used the account (`invited`), see [Only the owner](#only-the-owner).
@@ -217,7 +223,7 @@ With `LOGIN_CODES` a right password alone opens nothing on a new device. [DEPLOY
 
 ### Error reports
 
-When an app or the server makes a mistake, the super admin finds it in the control centre, under **Health**. [DEPLOY.md](../DEPLOY.md#error-reports) says how to read one.
+When an app or the server makes a mistake, the super admin finds it on the super admin page, under **Health**. [DEPLOY.md](../DEPLOY.md#error-reports) says how to read one.
 
 - **Nothing private can get in.** An error can repeat what somebody typed, such as "Choose the first due date for Rent". So its words are not cleaned, they are compared with a list of what JavaScript, React and Expo say about a mistake. Only what is on the list is sent. The list is in `Frontend/src/domain/report.js`. The app uses it before it sends a report, and the server uses it once more.
 - **What somebody writes about a crash** is kept, without numbers, addresses and links.
@@ -264,7 +270,7 @@ When an app or the server makes a mistake, the super admin finds it in the contr
 | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | `routes/contract.test.js`                       | `openapi.json` is what the server really does, and everything the apps send is accepted. **Every answer in every other test is checked against it too**                                                   |
 | `services/moving.test.js` | Nobody but the owner gets into an account that is in use, whatever the super admin tries and in whatever order |
-| `services/border.test.js` | The account that runs MoneyManager gets nothing about money, and nobody with money gets anything about others. Every request is tried from both sides |
+| `services/border.test.js` | The super admin gets nothing about money, and nobody with money gets anything about others. Every request is tried from both sides |
 | `services/security.test.js`                     | Every request is tried by nobody, by another website, by somebody without rights, with an ended session, with a password that somebody else chose and with the ids of somebody else. A request that is added later is tried as well |
 | `services/negative.test.js`                     | Odd values in every field, header and address, damaged backups, and questions about impossible dates. Nothing may be called a mistake of the server                                                       |
 | `services/usage.test.js`                        | Hundreds of changes in any order on two devices, repeated and taken back, and several at the same moment. `$env:SEED=5` and `$env:STEPS=500` try another order                                            |

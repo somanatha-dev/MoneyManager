@@ -7,7 +7,9 @@ export const canRemind = Platform.OS !== 'web'
 // eslint-disable-next-line @typescript-eslint/no-require-imports
 const load = async () => require('expo-notifications') as typeof import('expo-notifications')
 const channelId = 'nightly'
-const idOf = (day: string) => 'nightly-' + day
+/** Each account has its own plan. Before there could be several, the name was only the day. */
+const idOf = (who: string, day: string) => `nightly-${who}-${day}`
+const isOf = (who: string, id: string) => id.startsWith(`nightly-${who}-`) || /^nightly-\d{4}-\d\d-\d\d$/.test(id)
 /** How many nights ahead are planned. Each time the app opens, the plan starts again. */
 export const nights = 14
 
@@ -38,18 +40,27 @@ const next = (work: () => Promise<void>) => {
   return queue
 }
 
-export const clearReminders = () => next(async () => (await load()).cancelAllScheduledNotificationsAsync())
+type Library = Awaited<ReturnType<typeof load>>
+async function cancel(library: Library, who: string) {
+  for (const { identifier } of await library.getAllScheduledNotificationsAsync())
+    if (isOf(who, identifier)) await library.cancelScheduledNotificationAsync(identifier)
+}
+export const clearReminders = (who: string) => next(async () => cancel(await load(), who))
 
-export const planReminders = (days: string[], time: string) =>
+/** `name` is there when the phone has several accounts, and says which of them it is about. */
+export const planReminders = (who: string, days: string[], time: string, name = '') =>
   next(async () => {
     const library = await load()
-    await library.cancelAllScheduledNotificationsAsync()
+    await cancel(library, who)
     for (const day of days) {
       const date = momentInIndia(day, time)
       if (date.getTime() <= Date.now()) continue
       await library.scheduleNotificationAsync({
-        identifier: idOf(day),
-        content: { title: 'Is anything missing from today?', body: 'Add it now, or mark the day as done.' },
+        identifier: idOf(who, day),
+        content: {
+          title: (name ? name + ': is' : 'Is') + ' anything missing from today?',
+          body: 'Add it now, or mark the day as done.',
+        },
         trigger: { type: library.SchedulableTriggerInputTypes.DATE, date, channelId },
       })
     }

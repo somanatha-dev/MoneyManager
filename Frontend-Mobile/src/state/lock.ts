@@ -5,8 +5,8 @@ import { AppState as Phone, Platform } from 'react-native'
 import { scan } from '@/lib/finger'
 import { lockSafe } from '@/lib/secret'
 
-// The app lock. It opens the app on this phone and has nothing to do with signing in. It belongs to the phone and to one
-// person, and the server never hears of it.
+// The app lock. It opens one account on this phone and has nothing to do with signing in. Each account has its own or none,
+// and the server never hears of it.
 
 /** Six digits on large keys, or a password with letters. */
 export type LockKind = 'digits' | 'text'
@@ -42,18 +42,18 @@ const pauses = [0, 0, 0, 0, 0, 30, 60, 120, 300, 300]
 const pauseAfter = (wrong: number) => (pauses[wrong] ?? 0) * 1000
 
 const isKept = (value: any): value is Kept => !!value && typeof value.who === 'string' && typeof value.hash === 'string'
-function read(): Kept | null {
+function readFrom(place: ReturnType<typeof lockSafe>): Kept | null {
   try {
-    const value = JSON.parse(lockSafe.read() ?? 'null')
+    const value = JSON.parse(place.read() ?? 'null')
     return isKept(value) ? value : null
   } catch {
     return null
   }
 }
+/** Where the lock of an account is. The one from before there could be several stays where it always was. */
+const placeOf = (who: string) => (readFrom(lockSafe())?.who === who ? lockSafe() : lockSafe(who))
 
-const kept = read()
-// Closing the app always locks it.
-let state: State = { kept, locked: !!kept, covered: false }
+let state: State = { kept: null, locked: false, covered: false }
 const listeners = new Set<() => void>()
 function set(change: Partial<State>) {
   state = { ...state, ...change }
@@ -61,7 +61,7 @@ function set(change: Partial<State>) {
 }
 /** Throws when the phone cannot keep it. */
 function keep(next: Kept) {
-  lockSafe.write(JSON.stringify(next))
+  placeOf(next.who).write(JSON.stringify(next))
   set({ kept: next })
 }
 
@@ -108,6 +108,19 @@ export const lock = {
     return () => void listeners.delete(listener)
   },
 
+  /** Another account is open from now on, or none. Opening one always asks for its lock. */
+  use(who: string) {
+    const kept = who ? readFrom(placeOf(who)) : null
+    const mine = kept?.who === who ? kept : null
+    left = 0
+    set({ kept: mine, locked: !!mine, covered: false })
+  },
+  /** Nothing of this account stays here. */
+  forget(who: string) {
+    placeOf(who).remove()
+    if (state.kept?.who === who) set({ kept: null, locked: false, covered: false })
+  },
+
   /** How long until the next try, in milliseconds. Never longer than the pause itself, whatever the clock says. */
   wait: () => Math.min(Math.max(0, (state.kept?.until ?? 0) - Date.now()), pauseAfter(state.kept?.wrong ?? 0)),
   /** Too many wrong tries. Only the finger or the password for signing in open it now. */
@@ -152,8 +165,7 @@ export const lock = {
     if (state.kept) keep({ ...state.kept, ...patch })
   },
   turnOff() {
-    lockSafe.remove()
-    set({ kept: null, locked: false, covered: false })
+    if (state.kept) lock.forget(state.kept.who)
   },
 
   /** For a window of the phone that the app itself opens, such as the one for sharing a file. */

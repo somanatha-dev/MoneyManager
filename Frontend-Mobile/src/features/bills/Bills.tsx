@@ -1,7 +1,7 @@
 import { useRef, useState, type ComponentRef } from 'react'
 import { StyleSheet, View, type ScrollView } from 'react-native'
-import Animated from 'react-native-reanimated'
 import { Backdrop } from '@/components/Backdrop'
+import { Enter } from '@/components/Enter'
 import { IconButton } from '@/components/buttons'
 import { Note } from '@/components/cards'
 import { Segments } from '@/components/controls'
@@ -13,7 +13,6 @@ import { billCards } from '@/domain/billCards.js'
 import { advance, datePart, label, lastDay, sum } from '@/domain/model.js'
 import { useCloseWithTab } from '@/lib/useCloseWithTab'
 import { useApp, type AppState } from '@/state/app'
-import { appear } from '@/theme/motion'
 import { HeroColors, PaperColors, useColors, useTheme } from '@/theme/ThemeProvider'
 import { useLayout } from '@/theme/useLayout'
 import type { BillCard } from '@/types'
@@ -106,7 +105,7 @@ function BillsPaper({ cards, stack, toTop, top }: PaperProps) {
         </View>
       )}
       {app.assist?.bills}
-      <Animated.View key={tab} entering={appear} style={{ marginTop: 8, marginBottom: 20 }}>
+      <Enter key={tab} as="appear" style={{ marginTop: 8, marginBottom: 20 }}>
         <List
           match={match}
           bring={(group) => {
@@ -114,7 +113,7 @@ function BillsPaper({ cards, stack, toTop, top }: PaperProps) {
             toTop()
           }}
         />
-      </Animated.View>
+      </Enter>
       <Note icon="info">This only records payments. It never moves money.</Note>
     </View>
   )

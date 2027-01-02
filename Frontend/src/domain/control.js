@@ -1,8 +1,9 @@
-// The control centre: what opens for the account that runs MoneyManager, instead of money. Both apps say the same here.
+// The super admin page, which opens for the super admin instead of money. Both apps say the same here.
 import { label, twelve } from './model.js'
+import { validEmail } from './people.js'
 import { isTight, newReports } from './reports.js'
 
-export const controlName = 'Control centre'
+export const controlName = 'Super admin'
 /** Its pages, with their icons. */
 export const controlPages = [
   ['People', 'people'],
@@ -12,7 +13,7 @@ export const controlPages = [
 
 /** Stands where others have their entries. */
 export const controlNote =
-  'There is no money in this account, and there never will be. For your own entries, sign in with your own account.'
+  'There is no money in this account. For your own, switch to your own account or create one under People.'
 
 // ---- Health
 
@@ -68,9 +69,18 @@ export function healthTitle({ list, space, server }) {
 
 // ---- For a super admin from before version 3, whose money is in the same account
 
-export const apartTitle = 'One account for two things'
+export const apartTitle = 'Give your money its own account'
 export const apartText =
-  'This account runs MoneyManager and has your own money in it. From version 3 on, the two live apart: an account that only runs MoneyManager, and yours. Whoever ever gets into one of them then does not have the other as well.'
-export const apartHow = 'On your computer, in the folder Backend, with another email address of yours:'
-export const apartCommand = 'npm.cmd run superadmin other@example.com 9876543210 "Your name"'
-export const apartNote = 'This account keeps everything that is in it, and you stay signed in.'
+  'Your money is still inside the super admin account. With an account of its own, both are here as circles and you switch with one tap.'
+export const apartAction = 'Create my account'
+/** What the sheet says. `email` is the address of the super admin. */
+export const apartNote = (email) =>
+  `All your entries move with you, and you stay signed in. The super admin keeps ${email} and its password.`
+/** What is wrong with the details of the new account, or nothing. */
+export function apartProblem({ name, email, password }, me) {
+  if (!name.trim()) return 'Enter your name.'
+  if (!validEmail(email)) return 'Enter an email like name@example.com.'
+  if (email.trim().toLowerCase() === me.email) return 'The super admin keeps this address. Use another one.'
+  if (password.length < 8) return 'Use a password of at least eight characters.'
+  return ''
+}

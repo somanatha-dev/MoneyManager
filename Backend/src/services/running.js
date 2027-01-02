@@ -1,4 +1,4 @@
-// What the server can do right now, for the page Health of the control centre. It says nothing about anybody.
+// What the server can do right now, for the page Health of the super admin page. It says nothing about anybody.
 const { clock } = require('../../../Frontend/src/domain/model.js')
 const { offline } = require('../ai/groq')
 const { hintFor } = require('../ai/settings')

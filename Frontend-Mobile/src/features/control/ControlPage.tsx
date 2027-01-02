@@ -3,17 +3,26 @@ import { StyleSheet, View } from 'react-native'
 import { Backdrop } from '@/components/Backdrop'
 import { Icon } from '@/components/Icon'
 import { Columns, Page } from '@/components/Page'
+import { Press } from '@/components/Press'
 import { Text } from '@/components/Text'
 import { controlName } from '@/domain/control.js'
+import { switchTitle } from '@/domain/several.js'
+import { Circle } from '@/features/accounts/Circle'
+import { several } from '@/state/account'
+import { useApp } from '@/state/app'
+import { useSeveral } from '@/state/useSeveral'
 import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
 
 type HeadProps = { title: string; text: string; panel: boolean }
-/** Above every page of the control centre. It always says where somebody is. */
+/** Above every part of the super admin page. The circle leads to the other accounts. */
 function ControlHead({ title, text, panel }: HeadProps) {
   const { hero } = useTheme()
   const { insets, gutter } = useLayout()
+  const { navigate } = useApp()
+  const { list, open } = useSeveral()
+  const mine = list.find(({ id }) => id === open)
   return (
     <HeroColors>
       <View
@@ -24,11 +33,22 @@ function ControlHead({ title, text, panel }: HeadProps) {
         ]}
       >
         <Backdrop colours={hero.backdrop} />
-        <View style={[styles.name, { backgroundColor: hero.chip }]}>
-          <Icon name="shield" size={17} />
-          <Text kind="label" color="ink">
-            {controlName}
-          </Text>
+        <View style={styles.top}>
+          <View style={[styles.name, { backgroundColor: hero.chip }]}>
+            <Icon name="shield" size={17} />
+            <Text kind="label" color="ink">
+              {controlName}
+            </Text>
+          </View>
+          {mine && (
+            <Press
+              label={list.length > 1 ? switchTitle : 'Your account'}
+              hitSlop={6}
+              onPress={() => (list.length > 1 ? several.choose() : navigate('You'))}
+            >
+              <Circle item={mine} size={42} ground={hero.solid} />
+            </Press>
+          )}
         </View>
         <Text accessibilityRole="header" style={[display(34, -0.034, 1.12), styles.title]}>
           {title}
@@ -60,10 +80,10 @@ export function ControlPage({ title, text, parts }: Omit<HeadProps, 'panel'> & {
 const styles = StyleSheet.create({
   head: { overflow: 'hidden', paddingBottom: 26, borderBottomLeftRadius: 36, borderBottomRightRadius: 36 },
   panel: { paddingTop: 24, paddingHorizontal: 28, borderRadius: 36 },
+  top: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', minHeight: 42 },
   name: {
     flexDirection: 'row',
     alignItems: 'center',
-    alignSelf: 'flex-start',
     gap: 7,
     paddingVertical: 6,
     paddingLeft: 10,

@@ -15,7 +15,7 @@ export const privacy = [
   {
     icon: 'phone',
     title: 'On your devices',
-    text: 'The phone app keeps a copy of your entries, so that it opens at once. Signing out deletes it. The website keeps none. “Your devices” knows the kind of phone or browser and when it was last used, and never where you are.',
+    text: 'The phone app keeps a copy of your entries, so that it opens at once. Signing out deletes it. Each account on a phone has its own copy and its own app lock. The website keeps no entries, only the names and emails of the accounts you signed in to there, until you sign out. “Your devices” knows the kind of phone or browser and when it was last used, and never where you are.',
   },
   {
     icon: 'spark',

@@ -15,7 +15,7 @@ How the assistant works, what it may do, what leaves the server, and how to swit
 
 ## Switching AI on
 
-**A key alone does not switch it on.** Without all of these steps nothing is sent to Groq, and the assistant only answers everyday questions. Until then the chat shows "Without AI", and the super admin sees in the control centre, under **Health**, which step is missing.
+**A key alone does not switch it on.** Without all of these steps nothing is sent to Groq, and the assistant only answers everyday questions. Until then the chat shows "Without AI", and the super admin sees in the super admin page, under **Health**, which step is missing.
 
 1. In Groq, delete any key that was ever visible to somebody else and make a new one.
 2. In Groq, check that the organisation is on the **Free** plan and that no payment card is saved.
@@ -115,7 +115,7 @@ A setting can lower a limit. A number above Groq's is ignored. Groq can change i
 | `goals`, `hints` | Savings goals and remembered categories. They are part of the ledger and of its backup | Until deleted |
 | `aibudget` | One document that counts requests. Numbers only | The last 24 hours |
 
-The choices under **Profile → Assistant** are in `users.assistant`. Chats belong to one person and one ledger. Admins cannot read them. After restoring a backup the chats start empty, and undoing the restore brings them back.
+The choices under **Profile → Assistant** are in `users.assistant`. Chats belong to one person and one ledger. Nobody else can read them, not even the super admin. After restoring a backup the chats start empty, and undoing the restore brings them back.
 
 ## Switching it off, and going back
 

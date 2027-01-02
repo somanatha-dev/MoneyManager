@@ -14,9 +14,19 @@
       }
     </style>
     <script>
-      // Ask for the figures while the app itself is still loading. src/app/session.js waits for this answer.
-      window.opening = fetch('/api/v1/bootstrap')
-      window.opening.catch(function () {})
+      // Ask for the figures while the app itself is still loading. src/app/session.js waits for this answer. With several
+      // accounts in this browser, somebody chooses one first. See src/app/several.js.
+      try {
+        var open = sessionStorage.getItem('moneymanager:open')
+        var list = JSON.parse(localStorage.getItem('moneymanager:accounts')) || []
+      } catch (error) {
+        list = []
+      }
+      if (!open && list.length === 1) open = list[0].id
+      if (open || !list.length) {
+        window.opening = fetch('/api/v1/bootstrap', open ? { headers: { 'X-Account': open } } : {})
+        window.opening.catch(function () {})
+      }
       // Restore the saved theme before the first paint. src/app/theme.js keeps it in step afterwards.
       try {
         var saved = JSON.parse(localStorage.getItem('moneymanager:salary:1:preferences'))
@@ -34,6 +44,24 @@
   </head>
   <body>
     <div id="root"></div>
+    <div id="going" role="status" hidden><i></i><b></b></div>
+    <script>
+      // The circle of an account, while the page changes from one to another.
+      window.showCircle = function (circle) {
+        var cover = document.getElementById('going')
+        cover.hidden = false
+        cover.firstElementChild.textContent = circle.letter
+        cover.firstElementChild.style.setProperty('--colour', circle.colour)
+        cover.firstElementChild.toggleAttribute('data-boss', circle.boss)
+        cover.lastElementChild.textContent = circle.name
+        return cover
+      }
+      try {
+        var going = JSON.parse(sessionStorage.getItem('moneymanager:going'))
+        sessionStorage.removeItem('moneymanager:going')
+        if (going) window.showCircle(going)
+      } catch (error) {}
+    </script>
     <script type="module" src="/src/main.jsx"></script>
   </body>
 </html>

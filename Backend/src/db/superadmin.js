@@ -63,7 +63,7 @@ async function main([address = '', number = '', ...rest]) {
     console.log(`Sign in with ${email} and the password you just chose.`)
     if (!(await hasMoney(s, id)))
       console.log(
-        'It opens the control centre. There, confirm the address under You, or no notice about errors can reach you.'
+        'It opens the super admin page. There, confirm the address under You, or no notice about errors can reach you.'
       )
     // This command is for the day when nothing else works, so it must not end at a code that nobody can send.
     const codes = await makeRecoveryCodes(s, id)

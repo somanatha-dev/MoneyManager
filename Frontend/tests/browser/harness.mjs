@@ -143,6 +143,10 @@ async function setup(browser, server, theme, options) {
   /** Somebody else signs in, in the same browser. */
   async function become(person) {
     await context.clearCookies()
+    await p.evaluate(() => {
+      sessionStorage.removeItem('moneymanager:open')
+      localStorage.removeItem('moneymanager:accounts')
+    })
     await signIn(context, origin, person)
     await p.goto(origin + '/')
     await p.reload()
@@ -152,7 +156,12 @@ async function setup(browser, server, theme, options) {
 }
 
 function tools(p, origin) {
-  const ask = async (path) => (await (await p.request.get(origin + '/api/v1' + path)).json()).data
+  /** As the account that is open in this tab. */
+  const ask = async (path) => {
+    const who = await p.evaluate(() => sessionStorage.getItem('moneymanager:open'))
+    const headers = who ? { 'X-Account': who } : {}
+    return (await (await p.request.get(origin + '/api/v1' + path, { headers })).json()).data
+  }
   /** Every change has reached the server. */
   const sent = () =>
     p.waitForFunction(() => !Object.keys(sessionStorage).some((name) => name.startsWith('moneymanager:waiting')))

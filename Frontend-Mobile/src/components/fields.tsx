@@ -9,12 +9,11 @@ import {
   type ViewStyle,
 } from 'react-native'
 import { label as dateLabel, twelve } from '@/domain/model.js'
-import { appear } from '@/theme/motion'
 import { useApp } from '@/state/app'
 import type { Option } from '@/state/sheets'
 import { createStyles, useColors, useTheme } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
-import Animated from 'react-native-reanimated'
+import { Enter } from './Enter'
 import { IconButton } from './buttons'
 import { Icon } from './Icon'
 import { Press } from './Press'
@@ -298,8 +297,8 @@ export function Message({
     calm: [c.card, c.muted, 'wifi'],
   }[tone]
   return (
-    <Animated.View
-      entering={appear}
+    <Enter
+      as="appear"
       accessibilityRole="alert"
       accessibilityLiveRegion="polite"
       style={[shapes.message, { backgroundColor: background }]}
@@ -308,7 +307,7 @@ export function Message({
       <Text kind="label" style={[shapes.fill, { color: ink }]}>
         {children}
       </Text>
-    </Animated.View>
+    </Enter>
   )
 }
 

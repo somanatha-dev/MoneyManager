@@ -1,6 +1,6 @@
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
 import Svg, { Circle, G, Path, Text as SvgText } from 'react-native-svg'
+import { Enter } from '@/components/Enter'
 import { Button, TextButton } from '@/components/buttons'
 import { RowItem } from '@/components/cards'
 import { Message } from '@/components/fields'
@@ -13,7 +13,6 @@ import { during, expenses, inbound, label, names, sum, twelve } from '@/domain/m
 import { useApp } from '@/state/app'
 import type { SheetOptions } from '@/state/sheets'
 import { mix } from '@/theme/colour'
-import { pop } from '@/theme/motion'
 import { useTheme } from '@/theme/ThemeProvider'
 import { display, fonts } from '@/theme/type'
 import type { Row } from '@/types'
@@ -132,7 +131,7 @@ export function Review({ date, preview }: SheetOptions['review']) {
         </>
       }
     >
-      <Animated.View entering={pop} style={styles.arc}>
+      <Enter as="pop" style={styles.arc}>
         <DayArc rows={spending} hidden={prefs.hidden} />
         <View style={styles.total} pointerEvents="none">
           <Text maxFontSizeMultiplier={1} style={display(52, -0.05, 1.12)}>
@@ -140,7 +139,7 @@ export function Review({ date, preview }: SheetOptions['review']) {
           </Text>
           <Text kind="sub">{spending.length === 1 ? '1 expense' : (spending.length || 'No') + ' expenses'}</Text>
         </View>
-      </Animated.View>
+      </Enter>
       <Text kind="headline" accessibilityRole="header">
         {checked ? 'This day is done' : spending.length ? 'Is anything missing?' : 'Did you spend anything?'}
       </Text>

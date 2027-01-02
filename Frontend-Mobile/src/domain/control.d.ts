@@ -3,7 +3,7 @@ import type { Report, ReportsState } from './reports.js'
 export const controlName: string
 /** Stands where others have their entries. */
 export const controlNote: string
-/** The pages of the control centre, with their icons. */
+/** The super admin page has three parts, with their icons. */
 export const controlPages: ['People' | 'Health' | 'You', string][]
 
 /** What the server can do right now. */
@@ -26,6 +26,6 @@ export function healthTitle(
 /** For a super admin from before version 3, whose money is in the same account. */
 export const apartTitle: string
 export const apartText: string
-export const apartHow: string
-export const apartCommand: string
-export const apartNote: string
+export const apartAction: string
+export const apartNote: (email: string) => string
+export const apartProblem: (details: { name: string; email: string; password: string }, me: { email: string }) => string

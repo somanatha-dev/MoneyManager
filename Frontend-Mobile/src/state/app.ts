@@ -88,7 +88,7 @@ export type AppState = {
   payDate: string
   salaryDue: boolean
   accounts: Accounts
-  /** The account that runs MoneyManager is signed in. It has pages of its own, and no money. */
+  /** The super admin is signed in. That account has pages of its own, and no money. */
   control: boolean
   /** False for an account that has not entered its first numbers. */
   started: boolean
@@ -108,6 +108,8 @@ export type AppState = {
   changePrefs: (change: Partial<Preferences>) => void
   /** No theme follows the phone. `from` is where on the screen it was pressed: the colours spread from there. */
   setTheme: (theme: Scheme | undefined, from?: Point) => void
+  /** Opens a sheet that asks for the password, and says whether it was right. */
+  askPassword: () => Promise<boolean>
   signOut: () => void
   /** Deletes the account of whoever is signed in. Gives back something when that also takes a code. */
   leave: (password: string, code?: string) => Promise<CodeSent | undefined>

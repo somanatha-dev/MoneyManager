@@ -10,14 +10,13 @@ import {
   type Ref,
 } from 'react'
 import { FlatList, ScrollView, StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
 import { label } from '@/domain/model.js'
 import { initials } from '@/domain/people.js'
 import { goBack } from '@/lib/navigate'
 import { useApp, type View as ViewName } from '@/state/app'
-import { rise } from '@/theme/motion'
 import { useColors, useTheme } from '@/theme/ThemeProvider'
 import { useLayout } from '@/theme/useLayout'
+import { Enter } from './Enter'
 import { IconButton } from './buttons'
 import { Avatar } from './cards'
 import { Message } from './fields'
@@ -65,9 +64,9 @@ export function Columns({ parts }: { parts: (Part | false | null | undefined)[] 
   const shown = parts.filter((part): part is Part => !!part && !!part.node)
   const draw = (list: Part[], from = 0) =>
     list.map((part, i) => (
-      <Animated.View key={part.key} entering={rise(from + i)}>
+      <Enter key={part.key} index={from + i}>
         {part.node}
-      </Animated.View>
+      </Enter>
     ))
   if (columns === 1) return <>{draw(shown)}</>
   const both = shown.filter((part) => part.side === 'both')

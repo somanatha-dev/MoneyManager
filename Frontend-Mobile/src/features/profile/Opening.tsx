@@ -10,11 +10,11 @@ export function Opening({ offline, retry }: { offline: boolean; retry: () => voi
   const { hero } = useTheme()
   const { signOut } = useApp()
   return (
-    <Cover title={offline ? 'No connection' : 'Getting your money'}>
+    <Cover title={offline ? 'No connection' : 'Opening your account'}>
       {offline ? (
         <CoverText>
           <Text color="muted" center>
-            Your figures are safe in your account. This phone needs the internet once to bring them here.
+            Everything is safe in your account. This phone needs the internet once to bring it here.
           </Text>
           <Button tone="primary" size="large" onPress={retry}>
             Try again

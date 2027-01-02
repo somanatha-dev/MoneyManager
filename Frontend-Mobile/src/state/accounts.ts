@@ -7,7 +7,6 @@ import { recoveryCodesOf, type RecoveryCodes } from '@/domain/recoveryCodes.js'
 import type { Reports } from '@/domain/reports.js'
 import type { Me, Person } from '@/types'
 import { account } from './account'
-import { lock } from './lock'
 import { releases } from './release'
 import { reports } from './reporter'
 
@@ -54,20 +53,14 @@ export function accountsOf({ me, people }: AccountState, confirm: () => Promise<
     signedOut: !me || !!me.temporary,
     async signIn(email, password) {
       try {
-        const step = await account.signIn(email, password)
-        // Whoever has just typed that password does not have to unlock the app as well.
-        if (!step) lock.open()
-        return step
+        return await account.signIn(email, password)
       } catch (error) {
         // The server no longer lets this version in. Then the page that says where to get the new one is due.
         if ((error as { code?: string }).code === 'UPDATE_APP') void releases.ask(true)
         throw error
       }
     },
-    async enterCode(ticket, code) {
-      await account.enterCode(ticket, code)
-      lock.open()
-    },
+    enterCode: account.enterCode,
     confirm: account.confirm,
     choosePassword: account.choosePassword,
     async edit({ name, phone }) {

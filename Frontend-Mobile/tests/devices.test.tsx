@@ -74,7 +74,8 @@ const deleted = () => sent.filter(({ method }) => method === 'DELETE').map(({ pa
 test('the phone says which one it is, and brings its key along the next time', async () => {
   await signIn()
   expect(sent[0].body.device).toEqual({ name: 'Google Pixel 8' })
-  expect(deviceSafe.read()).toBe(key('n'))
+  // One for each account, so nothing tells the server that two of them are on the same phone.
+  expect(JSON.parse(deviceSafe.read()!)).toEqual({ [me.email]: key('n') })
   account.signOut()
   await pause()
   sent = []

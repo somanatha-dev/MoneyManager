@@ -1,0 +1,240 @@
+/* The circles: one for each account in this browser. */
+.circle {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 62px;
+  height: 62px;
+  border-radius: 50%;
+  color: #fff;
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 600;
+}
+.circle > span {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  border-radius: 50%;
+  background: var(--colour);
+}
+.circle > i {
+  position: absolute;
+  right: -2px;
+  bottom: -2px;
+  display: grid;
+  place-items: center;
+  width: 23px;
+  height: 23px;
+  border: 2.5px solid var(--sheet);
+  border-radius: 50%;
+  background: #fff;
+  color: #1b222c;
+}
+.circle.plus {
+  border: 1.5px dashed var(--muted);
+  background: var(--raised);
+  color: var(--ink);
+}
+/* The dial from Home, closed around it. */
+.circle.dialled {
+  width: 132px;
+  height: 132px;
+  font-size: 42px;
+}
+.circle.dialled > span {
+  width: 74%;
+  height: 74%;
+}
+.circle.dialled::before,
+#going > i::before {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: linear-gradient(var(--spend-3), var(--spend-1));
+  mask:
+    repeating-conic-gradient(from -1.5deg, #000 0 3deg, transparent 3deg 9deg),
+    radial-gradient(closest-side, transparent 84%, #000 84.5% 99%, transparent 99.5%);
+  mask-composite: intersect;
+  content: '';
+}
+.circle.dialled > i {
+  right: 12px;
+  bottom: 12px;
+  width: 34px;
+  height: 34px;
+  border-color: var(--hero-solid);
+}
+
+.picker,
+#going {
+  background: var(--hero);
+  color: var(--hero-ink);
+}
+.picker {
+  display: grid;
+  align-content: center;
+  justify-items: center;
+  gap: 18px;
+  min-height: 100dvh;
+  padding: 32px 20px;
+  text-align: center;
+}
+.picker > svg {
+  width: 56px;
+  height: auto;
+  --accent: var(--hero-ink);
+}
+.picker .title {
+  margin-bottom: 14px;
+  font-size: clamp(28px, 8vw, 38px);
+}
+.picker ul {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 18px 16px;
+  max-width: 820px;
+}
+.picker button,
+.accounts button {
+  display: grid;
+  justify-items: center;
+  border-radius: 24px;
+  transition: transform 0.16s var(--ease, ease-out);
+}
+.picker button {
+  gap: 2px;
+  width: 148px;
+  padding: 8px;
+}
+.picker button:active,
+.accounts button:active {
+  transform: scale(0.94);
+}
+.picker strong {
+  overflow: hidden;
+  max-width: 100%;
+  margin-top: 6px;
+  font-size: 17px;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.picker small {
+  min-height: 20px;
+  color: var(--hero-muted);
+  font-size: 14px;
+}
+.picker .circle.plus {
+  width: 98px;
+  height: 98px;
+  margin: 17px;
+  border: 2px dashed var(--hero-muted);
+  background: none;
+  color: var(--hero-ink);
+}
+.picker button:focus-visible {
+  outline-color: var(--hero-ink);
+}
+/* On the smallest phones there are still two in a row. */
+@media (max-width: 351px) {
+  .picker button {
+    width: 132px;
+    padding-inline: 0;
+  }
+}
+@media (hover: hover) {
+  .picker button:hover .circle {
+    filter: brightness(1.12);
+  }
+}
+
+/* Covers the page while it changes from one account to another, see index.html. */
+#going {
+  position: fixed;
+  z-index: 100;
+  inset: 0;
+  display: grid;
+  place-items: center;
+}
+#going[hidden] {
+  display: none;
+}
+#going > * {
+  grid-area: 1 / 1;
+}
+#going > i {
+  position: relative;
+  display: grid;
+  place-items: center;
+  width: 168px;
+  height: 168px;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, var(--colour) 73.5%, transparent 74%);
+  color: #fff;
+  font-family: var(--display);
+  font-size: 53px;
+  font-style: normal;
+  font-weight: 600;
+}
+#going > b {
+  max-width: 88vw;
+  margin-top: 250px;
+  overflow: hidden;
+  font-family: var(--display);
+  font-size: 26px;
+  font-weight: 600;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* In Profile */
+.card.accounts {
+  padding-inline: 0;
+  padding-bottom: 12px;
+}
+.accounts .heading {
+  padding-inline: 20px;
+}
+.accounts ul {
+  display: flex;
+  gap: 4px;
+  overflow-x: auto;
+  padding: 12px 12px 4px;
+  scrollbar-width: none;
+}
+.accounts button {
+  flex: none;
+  width: 88px;
+  padding: 4px 2px;
+}
+.accounts button > .circle {
+  margin-bottom: 8px;
+}
+.accounts button[aria-current] > .circle {
+  outline: 2.5px solid var(--accent);
+  outline-offset: 3px;
+}
+.accounts button:disabled {
+  opacity: 1;
+}
+.accounts strong,
+.accounts small {
+  overflow: hidden;
+  max-width: 100%;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.accounts strong {
+  font-size: 14.5px;
+  font-weight: 500;
+}
+.accounts small {
+  color: var(--muted);
+  font-size: 13px;
+}
+.accounts button[aria-current] small {
+  color: var(--accent-text);
+}

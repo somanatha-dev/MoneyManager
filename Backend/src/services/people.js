@@ -13,31 +13,23 @@ const {
   email,
   endAccess,
   hash,
-  lockAdmins,
   movingOf,
   name,
   newAccount,
+  oneAtATime,
   password,
   phone,
 } = require('./identity')
 const { ask, forgetInbox, startAgain } = require('./moving')
 
-/** Version 2 had admins. Its apps still ask for them, and then the answer says why there are none. */
-const role = z.enum(['Admin', 'Member'])
-const noAdmins = ({ role }) =>
-  check(
-    role !== 'Admin',
-    'There are no admins any more. Only the super admin looks after accounts.',
-    409,
-    'NO_ADMINS'
-  )
 /** What each request may say. Without a password, one is made up and given back once. */
 const bodies = {
-  create: z.strictObject({ name, email, phone: phone.default(''), role: role.default('Member') }).extend({
-    password: password.optional(),
-  }),
+  create: z
+    .strictObject({ name, email, phone: phone.default(''), role: z.literal('Member').default('Member') })
+    .extend({
+      password: password.optional(),
+    }),
   edit: z.strictObject({ name, email, phone }).partial(),
-  role: z.strictObject({ role }),
   access: z.strictObject({ on: z.boolean() }),
   password: z.strictObject({ password }).partial(),
   address: z.strictObject({ email }),
@@ -145,7 +137,7 @@ async function ownHistory(s, { _id }) {
 
 /** Reads the super admin again inside the transaction. It may have become somebody else a moment ago. */
 async function asSuper(s, session, req) {
-  await lockAdmins(s, session)
+  await oneAtATime(s, session)
   const { _id, epoch } = req.me
   const me = await s.users
     .findOne({ _id, epoch, ...active })
@@ -159,7 +151,6 @@ const isFree = async (s, session, email) =>
 
 async function create(s, req) {
   const input = bodies.create.parse(req.body)
-  noAdmins(input)
   const made = input.password ?? makePassword()
   const secret = await hash(made)
   return s.transaction(async (session) => {
@@ -209,12 +200,6 @@ const steps = {
     check(u.moving, 'No new address waits for an answer.', 409)
     u.moving = undefined
     return 'address-back'
-  },
-  /** Only for the apps of version 2. Everybody has the one role that is left. */
-  role(s, session, u, input) {
-    noAdmins(input)
-    u.role = input.role
-    return 'demote'
   },
   async access(s, session, u, { on }) {
     u.on = on

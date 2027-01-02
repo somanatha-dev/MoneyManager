@@ -3,7 +3,7 @@
   "info": {
     "title": "MoneyManager REST API",
     "version": "1.0.0",
-    "description": "Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native, and X-App says which app it is, such as \"android 2.0.0 (12)\". Routes under /admin are only for the super admin, whose account has no money in it, and the routes about money are for everybody else. See Backend/README.md for permissions and retry rules."
+    "description": "Integer paise and IST dates. Browser writes require the CSRF header. Native login uses X-Client: native, and X-App says which app it is, such as \"android 2.0.0 (12)\". A browser can be signed in to several accounts: each has a cookie named mm_sid_ and its id, and X-Account says which one a request is for. Routes under /admin are only for the super admin, whose account has no money in it, and the routes about money are for everybody else. See Backend/README.md for permissions and retry rules."
   },
   "servers": [
     {
@@ -46,7 +46,6 @@
             "type": "string",
             "enum": [
               "Super admin",
-              "Admin",
               "Member"
             ]
           },
@@ -128,7 +127,6 @@
             "type": "string",
             "enum": [
               "Super admin",
-              "Admin",
               "Member"
             ]
           },
@@ -5688,6 +5686,128 @@
         }
       }
     },
+    "/me/apart": {
+      "post": {
+        "tags": [
+          "me"
+        ],
+        "security": [
+          {
+            "session": []
+          },
+          {
+            "native": []
+          }
+        ],
+        "parameters": [
+          {
+            "name": "X-CSRF-Token",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "properties": {
+                  "name": {
+                    "type": "string",
+                    "minLength": 1,
+                    "maxLength": 60
+                  },
+                  "email": {
+                    "type": "string",
+                    "maxLength": 120,
+                    "format": "email",
+                    "pattern": "^(?:[A-Za-z0-9_'+\\-]+\\.)*[A-Za-z0-9_'+\\-]*[A-Za-z0-9_+-]@(?:[A-Za-z0-9][A-Za-z0-9\\-]*\\.)+[A-Za-z]{2,}$"
+                  },
+                  "password": {
+                    "type": "string",
+                    "minLength": 8,
+                    "maxLength": 128
+                  }
+                },
+                "required": [
+                  "name",
+                  "email",
+                  "password"
+                ],
+                "additionalProperties": false
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Success",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "data": {
+                      "type": "object",
+                      "properties": {
+                        "me": {
+                          "$ref": "#/components/schemas/Me"
+                        },
+                        "token": {
+                          "type": "string",
+                          "minLength": 43,
+                          "maxLength": 43
+                        },
+                        "device": {
+                          "type": "string",
+                          "minLength": 43,
+                          "maxLength": 43
+                        }
+                      },
+                      "required": [
+                        "me"
+                      ],
+                      "additionalProperties": false
+                    },
+                    "meta": {
+                      "$ref": "#/components/schemas/Meta"
+                    }
+                  },
+                  "required": [
+                    "data",
+                    "meta"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          },
+          "default": {
+            "description": "Structured error with code, message and request ID",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "properties": {
+                    "error": {
+                      "$ref": "#/components/schemas/Error"
+                    }
+                  },
+                  "required": [
+                    "error"
+                  ],
+                  "additionalProperties": false
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/me/email-verifications": {
       "post": {
         "tags": [
@@ -6191,10 +6311,7 @@
                   "role": {
                     "default": "Member",
                     "type": "string",
-                    "enum": [
-                      "Admin",
-                      "Member"
-                    ]
+                    "const": "Member"
                   },
                   "password": {
                     "type": "string",
@@ -7177,123 +7294,6 @@
                   "properties": {
                     "data": {
                       "$ref": "#/components/schemas/Done"
-                    },
-                    "meta": {
-                      "$ref": "#/components/schemas/Meta"
-                    }
-                  },
-                  "required": [
-                    "data",
-                    "meta"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          },
-          "default": {
-            "description": "Structured error with code, message and request ID",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "error": {
-                      "$ref": "#/components/schemas/Error"
-                    }
-                  },
-                  "required": [
-                    "error"
-                  ],
-                  "additionalProperties": false
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/admin/people/{id}/role": {
-      "put": {
-        "tags": [
-          "admin"
-        ],
-        "security": [
-          {
-            "session": []
-          },
-          {
-            "native": []
-          }
-        ],
-        "parameters": [
-          {
-            "name": "id",
-            "in": "path",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "X-CSRF-Token",
-            "in": "header",
-            "required": false,
-            "schema": {
-              "type": "string"
-            }
-          },
-          {
-            "name": "If-Match",
-            "in": "header",
-            "required": true,
-            "schema": {
-              "type": "string"
-            }
-          }
-        ],
-        "requestBody": {
-          "required": true,
-          "content": {
-            "application/json": {
-              "schema": {
-                "type": "object",
-                "properties": {
-                  "role": {
-                    "type": "string",
-                    "enum": [
-                      "Admin",
-                      "Member"
-                    ]
-                  }
-                },
-                "required": [
-                  "role"
-                ],
-                "additionalProperties": false
-              }
-            }
-          }
-        },
-        "responses": {
-          "200": {
-            "description": "Success",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "type": "object",
-                  "properties": {
-                    "data": {
-                      "type": "object",
-                      "properties": {
-                        "person": {
-                          "$ref": "#/components/schemas/Person"
-                        }
-                      },
-                      "required": [
-                        "person"
-                      ],
-                      "additionalProperties": false
                     },
                     "meta": {
                       "$ref": "#/components/schemas/Meta"

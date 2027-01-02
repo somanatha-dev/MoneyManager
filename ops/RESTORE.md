@@ -35,7 +35,7 @@ Print this page and keep it with the key. Take your time: a restore never writes
 8. **Tell everyone** from which day the records are. Whatever was entered later has to be entered again. Phones and browsers notice by themselves that they have to read everything again, and changes that were still waiting on a phone are sent.
 9. **Set up the backups again** with `Install-Backup.ps1`, because the address is a new one.
 
-**Whoever deleted their account after that backup was made is there again.** Compare **People** in the control centre with what you remember, and delete them once more.
+**Whoever deleted their account after that backup was made is there again.** Compare **People** on the super admin page with what you remember, and delete them once more.
 
 Delete the old database only when everything has worked for a few weeks.
 

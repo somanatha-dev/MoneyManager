@@ -2,7 +2,6 @@ import { StatusBar } from 'expo-status-bar'
 import { useEffect } from 'react'
 import { BackHandler, Keyboard, StyleSheet, View } from 'react-native'
 import { ScrollView } from 'react-native-gesture-handler'
-import Animated, { FadeOut } from 'react-native-reanimated'
 import { Backdrop } from '@/components/Backdrop'
 import { BrandMark } from '@/components/Icon'
 import { Text } from '@/components/Text'
@@ -31,15 +30,11 @@ export function Locked({ asks }: { asks: boolean }) {
     return () => listener.remove()
   }, [])
   return (
-    <Animated.View
-      exiting={FadeOut.duration(180)}
-      style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }]}
-      accessibilityViewIsModal
-    >
+    <View style={[StyleSheet.absoluteFill, { backgroundColor: hero.solid }]} accessibilityViewIsModal>
       <Backdrop colours={hero.backdrop} />
       <StatusBar style="light" />
       <HeroColors>{asks ? <Asking /> : <Quiet />}</HeroColors>
-    </Animated.View>
+    </View>
   )
 }
 

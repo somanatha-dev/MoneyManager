@@ -8,12 +8,12 @@ import Animated, {
   useSharedValue,
   withSpring,
   withTiming,
-  ZoomIn,
   type SharedValue,
 } from 'react-native-reanimated'
 import { scheduleOnRN } from 'react-native-worklets'
 import { gradient } from '@/components/Backdrop'
 import { IconButton } from '@/components/buttons'
+import { Enter } from '@/components/Enter'
 import { Icon } from '@/components/Icon'
 import { Press } from '@/components/Press'
 import { Text } from '@/components/Text'
@@ -106,11 +106,11 @@ function BillCard({ card, index, phase, width, drag, onPay, onResume, onFront }:
             <Icon name={billIcon(b)} size={26} weight={2} color={look.ink} />
           </View>
           {phase === 'stamp' && front ? (
-            <Animated.View entering={ZoomIn.duration(260)}>
+            <Enter as="pop">
               <View style={[styles.stamp, { borderColor: look.ink }]}>
                 <Text style={[display(23, -0.01), { color: look.ink }]}>Paid</Text>
               </View>
-            </Animated.View>
+            </Enter>
           ) : (
             <View style={[styles.tag, { backgroundColor: look.chip }]}>
               {paused && <Icon name="pause" size={14} weight={2.4} color={look.ink} />}

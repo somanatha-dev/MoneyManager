@@ -41,7 +41,7 @@ let password: string
 let offline: boolean
 beforeEach(() => {
   ;[who, password, offline] = ['u1', 'right', false]
-  lock.turnOff()
+  lock.forget('u1')
   jest.clearAllMocks()
   Object.defineProperty(Phone, 'currentState', { configurable: true, value: 'active' })
   hasFinger(0)
@@ -121,7 +121,7 @@ test('it is off until somebody wants it, and then opens with six digits', async 
   says('App lock is on.')
   says('Password only')
   // Not the digits themselves, in any form that could be read.
-  const kept = lockSafe.read()!
+  const kept = lockSafe('u1').read()!
   expect(kept).not.toContain('135246')
   expect(kept).not.toContain(createHash('sha256').update('135246').digest('hex'))
 
@@ -339,7 +339,7 @@ test('changing it or switching it off needs the password first', async () => {
   await type('App password', 'Lötus 7')
   await tap('Open')
   says('App lock is off.')
-  expect(lockSafe.read()).toBeNull()
+  expect(lockSafe('u1').read()).toBeNull()
 })
 
 test('it belongs to one person, and signing in is not asked twice', async () => {
@@ -385,13 +385,15 @@ test('a closed app is locked when it opens, and a damaged entry never locks anyb
   const load = () => {
     let state: any
     jest.isolateModules(() => {
-      state = require('@/state/lock').lock.get()
+      const { lock: fresh } = require('@/state/lock')
+      fresh.use('u1')
+      state = fresh.get()
     })
     return state
   }
   expect(load()).toMatchObject({ locked: true, covered: false })
   for (const damaged of ['', '{', '7', '{"who":"u1"}']) {
-    lockSafe.write(damaged)
+    lockSafe('u1').write(damaged)
     expect([damaged, load().kept, load().locked]).toEqual([damaged, null, false])
   }
 })

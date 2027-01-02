@@ -98,6 +98,8 @@ export type SheetOptions = {
   salary: object
   search: object
   setup: object
+  /** An account of its own for the money of the super admin. */
+  separate: object
   signOut: object
   time: TimeChoice
 }

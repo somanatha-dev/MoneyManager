@@ -3,6 +3,7 @@ import { ChoiceSheet } from '@/components/pickers/ChoiceSheet'
 import { DateSheet } from '@/components/pickers/DateSheet'
 import { MonthSheet } from '@/components/pickers/MonthSheet'
 import { TimeSheet } from '@/components/pickers/TimeSheet'
+import { SeparateSheet } from '@/features/accounts/SeparateSheet'
 import { Filters } from '@/features/activity/Filters'
 import { Review } from '@/features/activity/Review'
 import { Search } from '@/features/activity/Search'
@@ -95,6 +96,7 @@ const sheets: { [K in SheetKind]: (sheet: SheetOf<K>, app: AppState) => ReactNod
   salary: (options) => <PlanForm {...options} />,
   search: () => <Search />,
   setup: (options) => <PlanForm {...options} />,
+  separate: () => <SeparateSheet />,
   signOut: () => <SignOut />,
   time: (options) => <TimeSheet {...options} />,
 }

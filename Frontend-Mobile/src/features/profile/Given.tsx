@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Enter } from '@/components/Enter'
 import { Button, Buttons, TextButton } from '@/components/buttons'
 import { Avatar } from '@/components/cards'
 import { Field, Input } from '@/components/fields'
@@ -8,7 +8,6 @@ import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { firstName, givenText, initials } from '@/domain/people.js'
 import { useApp } from '@/state/app'
-import { pop } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
 import type { Person } from '@/types'
@@ -36,12 +35,12 @@ export function Given({ person, password, title, headline }: GivenProps) {
       }
     >
       <View style={styles.ready}>
-        <Animated.View entering={pop}>
+        <Enter as="pop">
           <Avatar name={initials(person.name)} tint={person.tint} size={84} />
           <View style={[styles.tick, { backgroundColor: c.good, borderColor: c.sheet }]}>
             <Icon name="check" size={18} weight={2.8} color={c.sheet} />
           </View>
-        </Animated.View>
+        </Enter>
         <Text kind="headline" center style={{ marginTop: 14 }}>
           {headline}
         </Text>

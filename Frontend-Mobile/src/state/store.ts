@@ -45,8 +45,13 @@ export function loadPhone() {
   for (const name of ['demo', 'accounts', 'workspace']) remove(name)
   const { value, error } = read<Partial<Preferences>>('preferences', {}, isPreferences)
   const prefs: PhonePrefs = { theme: value.theme, hidden: value.hidden, notify: value.notify }
-  return { prefs, error, reminders: read<ReminderState>('reminders', {}, isObject).value }
+  return { prefs, error }
 }
+/** Which nights an account was asked about already. */
+export const loadReminders = (who: string): ReminderState =>
+  who
+    ? (read<ReminderState | null>('reminders.' + who, null, isObject).value ?? read('reminders', {}, isObject).value)
+    : {}
 
 /** Before there were accounts, entries could be kept on the phone itself. They can move into the account. */
 export function onThisPhone(): LedgerData | null {

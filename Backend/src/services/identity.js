@@ -58,8 +58,8 @@ async function endAccess(s, session, user, but) {
   await cancelCode(s, user, session)
 }
 /** Changes of the super admin wait for each other, so that two of them cannot overlap. */
-const lockAdmins = (s, session) =>
-  s.locks.updateOne({ _id: 'admins' }, { $inc: { rev: 1 } }, { upsert: true, session })
+const oneAtATime = (s, session) =>
+  s.locks.updateOne({ _id: 'super' }, { $inc: { rev: 1 } }, { upsert: true, session })
 
 const minutes = { recover: 10, verify: 20, signin: 10 }
 async function issue(s, session, user, purpose, email) {
@@ -142,7 +142,7 @@ async function makeSuperAdmin(s, details) {
   const chosen = { ...input, password: await hash(input.password), role: 'Super admin' }
   Object.assign(chosen, { on: true, invited: false, temporary: false })
   return s.transaction(async (session) => {
-    await lockAdmins(s, session)
+    await oneAtATime(s, session)
     const u = await s.users.findOne({ email: input.email }).session(session)
     // From before version 3 a super admin may still have some. They must be able to get a new password too.
     check(!u || isSuper(u) || !(await hasMoney(s, u._id, session)), withMoney, 409, 'HAS_MONEY')
@@ -170,19 +170,46 @@ async function makeSuperAdmin(s, details) {
   })
 }
 /**
- * Version 2 had admins as well. They become ordinary accounts, with everything that is in them. While a new version
- * starts, the old one is still there and could make another, so the clean-up of the server looks for them every time.
+ * Gives the money of a super admin from before version 3 an account of its own. The account with the entries stays what
+ * it is, with its devices and chats, and gets the new address and password. The super admin gets a new, empty account
+ * with the address and password from before. So not a single entry moves, and both are ready at once.
  */
-async function endAdmins(s) {
-  const found = await s.users.find({ role: 'Admin' }, { _id: 1 }).lean()
-  if (!found.length) return
-  const boss = await s.users.findOne({ role: 'Super admin' }, { _id: 1 }).lean()
-  for (const { _id } of found)
-    await s.transaction(async (session) => {
-      const change = { $set: { role: 'Member' }, $inc: { revision: 1 } }
-      const { modifiedCount } = await s.users.updateOne({ _id, role: 'Admin' }, change, { session })
-      if (modifiedCount) await audit(s, session, boss?._id ?? _id, _id, 'demote')
-    })
+async function giveMoneyAnAccount(s, me, input) {
+  const secret = await hash(input.password)
+  return s.transaction(async (session) => {
+    await oneAtATime(s, session)
+    const u = await s.users
+      .findOne({ _id: me._id, epoch: me.epoch, ...active })
+      .select('+password')
+      .session(session)
+    check(u && isSuper(u) && (await hasMoney(s, u._id, session)), 'This is done already.', 409, 'DONE')
+    check(input.email !== u.email, 'The account for your money needs another email address.', 422, 'SAME')
+    const isSame = await matches(u.password, input.password)
+    check(!isSame, 'Choose another password than the one of the super admin.', 422, 'SAME')
+    const isTaken = await s.users.exists({ email: input.email }).session(session)
+    check(!isTaken, 'Another account already uses that email.', 409, 'EMAIL_TAKEN')
+    const { name, phone, email, password, verified } = u
+    const details = { name, phone, email, password, verified, invited: false, temporary: false }
+    const boss = newAccount({ ...details, role: 'Super admin' })
+    u.set({ name: input.name, email: input.email, password: secret, role: 'Member', verified: false })
+    u.set({ moving: undefined, revision: u.revision + 1 })
+    await u.save({ session })
+    await s.users.create([boss], { session })
+    // The paper with these codes belongs to the super admin. A link or code on its way was for the address from before.
+    await s.recoverycodes.updateMany({ user: u._id }, { $set: { user: boss._id } }, { session })
+    await s.tokens.deleteMany({ user: u._id }, { session })
+    await cancelCode(s, u._id, session)
+    // What the super admin did with the accounts of others is part of that account, and not of anybody's money.
+    const done = { actor: u._id, target: { $ne: u._id } }
+    await s.audit.updateMany(done, { $set: { actor: boss._id } }, { session })
+    await audit(s, session, boss._id, u._id, 'apart')
+    return s.users.findById(boss._id).session(session).lean()
+  })
+}
+/** Version 2 had admins as well. Everybody has an ordinary account now, and nothing tells of them any more. */
+async function forgetAdmins(s) {
+  await s.users.updateMany({ role: 'Admin' }, { $set: { role: 'Member' }, $inc: { revision: 1 } })
+  await s.audit.deleteMany({ action: { $in: ['promote', 'demote'] } })
 }
 module.exports = {
   active,
@@ -191,17 +218,18 @@ module.exports = {
   consume,
   email,
   endAccess,
-  endAdmins,
+  forgetAdmins,
+  giveMoneyAnAccount,
   hash,
   hasMoney,
   issue,
-  lockAdmins,
   makeSuperAdmin,
   matches,
   movesOn,
   movingOf,
   name,
   newAccount,
+  oneAtATime,
   password,
   phone,
   profile,

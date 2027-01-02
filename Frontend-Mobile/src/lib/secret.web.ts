@@ -5,6 +5,7 @@ const safe = (name: string) => ({
   remove: () => sessionStorage.removeItem(name),
 })
 
-export const secret = safe('moneymanager.session')
+export const sessionSafe = (id: string) => safe('moneymanager.session.' + id)
+export const oldSession = safe('moneymanager.session')
 export const deviceSafe = safe('moneymanager.device')
-export const lockSafe = safe('moneymanager.lock')
+export const lockSafe = (id?: string) => safe('moneymanager.lock' + (id ? '.' + id : ''))

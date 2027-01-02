@@ -289,8 +289,8 @@ run({
       const noMoney = async () =>
         assert.doesNotMatch(await p.locator('body').innerText(), /₹|\b(?:Home|Activity|Plan|Reports|Payday)\b/)
       assert.equal(await page(), 'People')
-      assert.equal(await p.title(), 'Control centre · MoneyManager')
-      await see('Control centre')
+      assert.equal(await p.title(), 'Super admin · MoneyManager')
+      await see('Super admin')
       await see('3 can sign in')
       await noMoney()
       assert.deepEqual(await p.locator('nav:visible button').allInnerTexts(), ['People', 'Health', 'You'])
@@ -312,7 +312,7 @@ run({
       await fill('Name', 'Kavya M')
       await tap('Save')
       await closed()
-      await see('Kavya M, the one super admin')
+      await see('Kavya M')
       // The theme is the one of this browser, in other colours.
       const canvas = () => p.evaluate(() => getComputedStyle(document.body).backgroundColor)
       const before = await canvas()
@@ -345,22 +345,22 @@ run({
       await go('Reports')
       await p.goto(page.origin + '/#Profile')
       await p.reload()
-      await see('One account for two things')
-      await see('npm.cmd run superadmin')
+      await see('Give your money its own account')
+      await p.getByRole('button', { name: 'Create my account' }).waitFor()
       await see('Error reports')
       await click(/^See all/)
       await see('Mira Nair')
-      assert.equal(await p.getByText('Control centre').count(), 0)
+      assert.equal(await p.locator('.control-head').count(), 0)
       const { name, email, phone, password } = boss
       await makeSuperAdmin(server.store, { name, email, phone, password })
-      // The same browser goes on with the money, and with nothing else.
+      // Somebody did it on the server, with the command for emergencies. This browser goes on with the money, and with nothing else.
       await p.reload()
       await p.locator('.app[data-page="Profile"]').waitFor()
-      for (const text of ['One account for two things', 'Create account', 'Mira Nair']) await gone(text)
+      for (const text of ['Give your money its own account', 'Create account', 'Mira Nair']) await gone(text)
       assert.equal(await p.locator('.profile-reports').count(), 0)
       assert.equal((await load()).rows.length, entries)
       await become(boss)
-      await see('Control centre')
+      await see('Super admin')
       await see('Mira Nair')
       await see('Asha Rao')
     },
@@ -619,7 +619,11 @@ run({
         await other.signIn(boss.email, boss.password)
         await other.p.locator('.app').waitFor()
         await other.p.getByText(/^Erased on/).waitFor()
-        const events = (await (await other.p.request.get(page.origin + '/api/v1/admin/history')).json()).data.events
+        // The key of the deleted account is still in this browser, so the question says whom it is for.
+        const { _id } = await store.users.findOne({ email: boss.email }).lean()
+        const asked = { headers: { 'X-Account': String(_id) } }
+        const { data } = await (await other.p.request.get(page.origin + '/api/v1/admin/history', asked)).json()
+        const { events } = data
         assert.deepEqual([events[0].action, events[0].name], ['left', member.name])
       } finally {
         Object.assign(config, { needsCode: undefined }, before)
@@ -744,7 +748,7 @@ run({
         await other.p.getByRole('button', { name: 'Continue' }).click()
         await other.p.locator('.app').waitFor()
         // Not remembered, so it is asked again. Each code opens the account once.
-        await other.p.context().clearCookies({ name: 'mm_sid' })
+        await other.p.context().clearCookies({ name: /^mm_sid/ })
         await other.p.goto(page.origin + '/account/login')
         await signIn(other.p)
         await other.p.getByRole('button', { name: 'Use a recovery code' }).click()

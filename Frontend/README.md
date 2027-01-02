@@ -20,7 +20,7 @@ In Backend run `npm.cmd run db` once, then `npm.cmd run dev`. In another termina
 | Folder | Contents |
 | --- | --- |
 | `src/app` | Signing in and out, requests to the server, the shell and navigation, shared context, theme switching, which sheet opens, and the page that is shown when something goes wrong |
-| `src/domain` | Money maths, bill schedules, categories and chart numbers. `account.js` holds the ledger of whoever is signed in, `people.js` says who may do what, `accounts.js` is what the super admin does with other accounts, `control.js` has the words of the control centre, `commands.js` words each change for the server, `sync.js` applies its answers. The backend and the phone app use these files too. No React here |
+| `src/domain` | Money maths, bill schedules, categories and chart numbers. `account.js` holds the ledger of whoever is signed in, `people.js` says who may do what, `accounts.js` is what the super admin does with other accounts, `control.js` has the words of the super admin page, `commands.js` words each change for the server, `sync.js` applies its answers. The backend and the phone app use these files too. No React here |
 | `src/components` | Parts used on more than one screen: buttons, fields, sheets, rows, icons, charts, and wording that repeats |
 | `src/features` | One folder for each area: home, entry, activity, plan, bills, reports, profile, settings, assistant, and `control` for the super admin |
 | `src/styles` | `themes` for colours, `base` for type and movement, `components` for shared parts, `screens` for one screen each |
@@ -29,13 +29,17 @@ In Backend run `npm.cmd run db` once, then `npm.cmd run dev`. In another termina
 
 ## Themes and sizes
 
-Both themes share the same components and layout. Colours live only in `src/styles/themes`: `light.css`, `dark.css`, and `control.css` for what is different in the control centre. To add one, name it in both files and use that name in a layout file. `npm test` fails if a theme misses a colour or if text is too faint to read.
+Both themes share the same components and layout. Colours live only in `src/styles/themes`: `light.css`, `dark.css`, and `control.css` for what is different on the super admin page. To add one, name it in both files and use that name in a layout file. `npm test` fails if a theme misses a colour or if text is too faint to read.
 
 The layout changes at 700 px (two columns) and 960 px (the side rail replaces the bottom bar), and it works from 320 px up. People who ask their device for less movement get none.
 
+## Several accounts
+
+`src/app/several.js` knows which accounts somebody has signed in to with this browser. A tab shows one of them, and with more than one `Picker.jsx` asks first. Going to another opens the page again, so nothing of the one before is left in it. The circle that covers the change is drawn by `index.html`.
+
 ## Two sides
 
-`src/app/App.jsx` opens one of two apps, depending on who is signed in: `Ledger.jsx` with somebody's money, or `Control.jsx` for the account that runs MoneyManager. Each has pages, a menu and colours of its own, so nobody mixes them up. They share the sheets about accounts, and `hooks.js` for navigation and the theme. What the server allows is in [The border](../Backend/README.md#the-border).
+`src/app/App.jsx` opens one of two apps, depending on who is signed in: `Ledger.jsx` with somebody's money, or `Control.jsx` for the super admin. Each has pages, a menu and colours of its own, so nobody mixes them up. They share the sheets about accounts, and `hooks.js` for navigation and the theme. What the server allows is in [The border](../Backend/README.md#the-border).
 
 ## Data
 

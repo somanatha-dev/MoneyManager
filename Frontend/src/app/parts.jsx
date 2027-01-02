@@ -1,4 +1,4 @@
-// What both sides of the app have around their pages: the one with money, and the control centre.
+// What both sides of the app have around their pages: the one with money, and the super admin page.
 import { useApp } from './context.js'
 import { IconButton } from '../components/controls.jsx'
 import { Icon } from '../components/icons.jsx'

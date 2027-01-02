@@ -2,6 +2,7 @@
 const path = require('node:path')
 const express = require('express')
 const { glyphs } = require('../../../Frontend/src/components/glyphs.js')
+const { addHelp, addText, addTitle } = require('../../../Frontend/src/domain/several.js')
 
 /** Each page has one form, or several that follow each other. `data-does` is what ../pages/account.js does with it. */
 const pages = {
@@ -122,13 +123,14 @@ ${key === 'code' ? '<p class="hint" id="sent"></p>' : ''}`
 }
 const more = {
   login: `<a href="/account/forgot" data-for="login">Forgot your password?</a>
-<p data-for="login">New here? Ask the person who runs MoneyManager for an account.</p>
+<p data-for="login" id="help">New here? Ask the person who runs MoneyManager for an account.</p>
+<a href="/" id="others" data-for="login" hidden>Back to the accounts</a>
 <button type="button" class="again" data-for="enter" hidden></button>
 <button type="button" class="spare" data-for="enter" hidden>Use a recovery code</button>
 <a href="/account/login" data-for="enter spare" hidden>Back to sign in</a>`,
   forgot: `<button type="button" class="again" data-for="check" hidden></button>
 <a href="/account/login">Back to sign in</a>`,
-  choose: '<a href="/account/login">Use another account</a>',
+  choose: '<a href="/account/login" id="others">Use another account</a>',
   verify: '<a href="/account/login">Back to sign in</a>',
   email: '<a href="/">Back to MoneyManager</a>',
 }
@@ -149,7 +151,7 @@ const html = (key, forms) => `<!doctype html>
 <link rel="stylesheet" href="/account/account.css">
 <script src="/account/account.js"></script>
 </head>
-<body>
+<body${key === 'login' ? ` data-title="${addTitle}" data-text="${addText}" data-help="${addHelp}"` : ''}>
 <header class="greeting">
 <svg viewBox="0 0 34 25" fill="none" role="img" aria-label="MoneyManager"><path d="M3 20 9 6Q10 4 11 6L17 18 22 6Q23 4 24 6L31 20" stroke-width="5.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
 <div aria-live="polite"><h1>${forms[0].title}</h1><p>${forms[0].text}</p></div>

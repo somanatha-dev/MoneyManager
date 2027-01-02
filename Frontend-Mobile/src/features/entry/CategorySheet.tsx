@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
-import Animated from 'react-native-reanimated'
+import { Enter } from '@/components/Enter'
 import { Button, Chip, Chips, IconButton } from '@/components/buttons'
 import { RowItem, Tag, Tile } from '@/components/cards'
 import { CategoryTile } from '@/components/entries'
@@ -20,7 +20,6 @@ import {
 import { uid } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import type { SheetOptions } from '@/state/sheets'
-import { pop } from '@/theme/motion'
 import { useColors } from '@/theme/ThemeProvider'
 import { useLayout } from '@/theme/useLayout'
 import type { Category } from '@/types'
@@ -44,9 +43,9 @@ function NewCategory({ category, choose }: { category: Fresh; choose: Choose }) 
   return (
     <View style={[styles.fresh, short && styles.freshShort, { backgroundColor: c.raised }]}>
       <View style={styles.freshName}>
-        <Animated.View key={icon} entering={pop}>
+        <Enter key={icon} as="pop">
           <Tile icon={icon} tone={'tint-' + category.tint} size={size} iconSize={size / 2 + 1} weight={1.8} />
-        </Animated.View>
+        </Enter>
         <View style={styles.fill}>
           <Text kind="name" style={{ fontSize: 19, lineHeight: 25 }}>
             {name}

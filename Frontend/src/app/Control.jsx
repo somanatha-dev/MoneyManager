@@ -9,7 +9,7 @@ const pages = controlPages.map(([name]) => name)
 const pageOf = (name) => pages.find((page) => page === name) || pages[0]
 const title = controlName + ' · MoneyManager'
 
-/** The app of the account that runs MoneyManager: other people's accounts, and whether everything works. No money. */
+/** The app of the super admin: other people's accounts, and whether everything works. No money. */
 export function Control() {
   const online = useSyncExternalStore(account.subscribe, shown)
   const today = useClock().slice(0, 10)
