@@ -46,7 +46,18 @@ const quietly = (task) => {
   }
 }
 /** Why the app was closed, in the words of the phone, or nothing. */
-const crash = () => quietly(() => adb('logcat', '-b', 'crash', '-d', '-v', 'raw')).trim()
+/** Why the app was closed, or why its pages went away while it stayed open and empty. */
+function crash() {
+  const closed = quietly(() => adb('logcat', '-b', 'crash', '-d', '-v', 'raw')).trim()
+  if (
+    closed ||
+    !quietly(() => adb('logcat', '-d', '-e', 'Destroying ReactInstance', '-v', 'raw')).includes('React')
+  )
+    return closed
+  const lines = quietly(() => adb('logcat', '-d', '-v', 'brief')).split('\n')
+  const ours = lines.filter((line) => /^E\/unknown:|ReactNativeJS/.test(line))
+  return 'It went on without any pages.\n' + ours.slice(0, 25).join('\n')
+}
 
 /** What the tool said that reads the screen, when it could not. */
 let trouble = ''
@@ -63,7 +74,12 @@ function look() {
   return [...xml.matchAll(/<node [^>]*>/g)].map(([node]) => {
     const get = (key) => (new RegExp(` ${key}="([^"]*)"`).exec(node)?.[1] ?? '').replaceAll('&amp;', '&')
     const [left, top, right, bottom] = (get('bounds').match(/\d+/g) ?? []).map(Number)
-    return { words: [get('text'), get('content-desc')], at: [(left + right) / 2, (top + bottom) / 2] }
+    const isField = get('class').endsWith('EditText')
+    return {
+      isField,
+      words: [get('text'), get('content-desc')],
+      at: [(left + right) / 2, (top + bottom) / 2],
+    }
   })
 }
 const seen = (words) => (node) => node.words.some((text) => (words.test ? words.test(text) : text === words))
@@ -114,6 +130,13 @@ async function reach(words) {
     await sleep(600)
   }
 }
+/** A page with what is on it. Once there was only its top, and nobody noticed for weeks. */
+async function whole(page, card) {
+  await see(page)
+  await see(card, 30).catch((error) => {
+    throw Object.assign(error, { ofTheApp: true })
+  })
+}
 /** Waits until it is no longer there. Pages that are covered are still in the list, so this is how one notices a change. */
 async function gone(words, seconds = 60) {
   for (const until = Date.now() + seconds * 1000; Date.now() < until; await sleep(700))
@@ -121,7 +144,10 @@ async function gone(words, seconds = 60) {
   throw Error(`"${words}" did not go away.`)
 }
 async function type(words, text) {
-  await tap(words)
+  await see(words)
+  // Only the field. Its title has the same words, and so may a page that is covered.
+  const field = look().find((node) => node.isField && seen(words)(node))
+  await press(field ?? (await see(words)))
   // The address of whoever was here before may still be there.
   shell('input', 'keyevent', 'KEYCODE_MOVE_END', ...Array(40).fill('KEYCODE_DEL'))
   shell('input', 'text', text)
@@ -162,12 +188,19 @@ async function use(apk) {
     const { config, owner, boss, store } = test
     const client = createClient(config)
     await client('auth/sessions', { email: owner.email, password: owner.password }, { status: 201 })
-    const ledger = { ...migrateLedger(fresh(clock().slice(0, 10))), enabled: false }
+    const today = clock().slice(0, 10)
+    const ledger = { ...migrateLedger(fresh(today)), enabled: false }
     const { data } = await client('imports/validate', { ledger })
     await client('imports/' + data.importId + '/commit', { confirmed: true }, { status: 201 })
+    // With an entry there is something on every page.
+    await client('entries', { type: 'expense', amount: 5000, cat: 'food', date: today, time: '00:01' })
 
-    for (const scale of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'])
-      shell('settings', 'put', 'global', scale, '0')
+    /** The app reads this when it starts. */
+    const movement = (on) => {
+      for (const scale of ['window_animation_scale', 'transition_animation_scale', 'animator_duration_scale'])
+        shell('settings', 'put', 'global', scale, on ? '1' : '0')
+    }
+    movement(false)
     quietly(() => shell('settings', 'put', 'secure', 'autofill_service', 'null'))
     // The screen would go dark while something takes long.
     quietly(() => shell('svc power stayon true; settings put system screen_off_timeout 1800000'))
@@ -206,25 +239,39 @@ async function use(apk) {
       await open('You', 'Quick settings')
     })
     await step('An account with money comes beside it, without signing out', async () => {
-      await open('Add account', 'Password')
+      // The page below has "Email" and "Password" as well, so they would not show that the new one is there.
+      await open('Add account', 'Back')
       await signIn(owner)
-      await gone('Password')
+      await gone('Back')
       await see('Add an entry')
     })
-    await step('The circles lead from one to the other', async () => {
-      goTo('profile')
-      await open(/^Switch to Test boss/, 'Create account')
-      await open('Switch account', 'Choose an account')
-      await tap('Test owner')
-      await gone('Choose an account')
-      await see('Add an entry')
-    })
+    // All pages change at once, which Android does not always take well. So it happens more than once.
+    const around = async (times) => {
+      for (let i = 0; i < times; i++) {
+        goTo('profile')
+        await open(/^Switch to Test boss/, 'Health')
+        await whole('Health', 'Create account')
+        await open('Switch account', 'Choose an account')
+        await open('Test owner', 'Add an entry')
+        await gone('Choose an account')
+        await whole('Add an entry', /^No spending limit yet/)
+      }
+    }
+    await step('The circles lead from one to the other', () => around(3))
     await step('It starts again, and asks which account', async () => {
       end()
+      movement(true)
       begin()
       await see('Choose an account')
-      await tap(/^Test boss/)
-      await see('Create account')
+      await open('Test owner', 'Add an entry')
+    })
+    await step('The circles lead from one to the other, with all movement', () => around(5))
+    await step('Without movement again, for the rest', async () => {
+      end()
+      movement(false)
+      begin()
+      await open(/^Test boss/, 'Health')
+      await whole('Health', 'Create account')
     })
     await step(
       'Signing out of one opens the other, and signing out of that one leads to the sign-in page',
