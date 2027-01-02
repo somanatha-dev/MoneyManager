@@ -275,16 +275,25 @@ run({
     as: boss,
     people: [second, member],
     async run({ p, click, tap, fill, go, sheet, see, closed, server, theme, ask }) {
-      // The address said "Home", which is not there.
+      // The address said "Home", which is not there, so it opens on its first page.
       const page = () => p.locator('.app').getAttribute('data-page')
       const noMoney = async () =>
         assert.doesNotMatch(await p.locator('body').innerText(), /₹|\b(?:Home|Activity|Plan|Reports|Payday)\b/)
-      assert.equal(await page(), 'People')
+      assert.equal(await page(), 'Overview')
       assert.equal(await p.title(), 'Super admin · MoneyManager')
       await see('Super admin')
+      await see('What is free')
+      await noMoney()
+      await go('People')
       await see('3 can sign in')
       await noMoney()
-      assert.deepEqual(await p.locator('nav:visible button').allInnerTexts(), ['People', 'Controls', 'Health', 'You'])
+      assert.deepEqual(await p.locator('nav:visible button').allInnerTexts(), [
+        'Overview',
+        'People',
+        'Controls',
+        'Health',
+        'You',
+      ])
       // No key opens a form for money, and no form asks for a start.
       for (const key of ['n', '/', 'h']) await p.keyboard.press(key)
       assert.equal(await sheet().count(), 0)
@@ -352,6 +361,7 @@ run({
       assert.equal((await load()).rows.length, entries)
       await become(boss)
       await see('Super admin')
+      await go('People')
       await see('Mira Nair')
       await see('Asha Rao')
     },
@@ -609,6 +619,7 @@ run({
         config.needsCode = undefined
         await other.signIn(boss.email, boss.password)
         await other.p.locator('.app').waitFor()
+        await other.p.locator('nav:visible').getByRole('button', { name: 'People' }).click()
         await other.p.getByText(/^Erased on/).waitFor()
         // The key of the deleted account is still in this browser, so the question says whom it is for.
         const { _id } = await store.users.findOne({ email: boss.email }).lean()

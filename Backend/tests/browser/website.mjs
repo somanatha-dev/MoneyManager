@@ -152,6 +152,7 @@ try {
   await login(chief.p, boss.email)
   await chief.see('Super admin')
   assert.equal((await stored(chief.p)).status(), 403)
+  await chief.visit('People')
   await chief.click('Create account')
   await chief.fill('Name', 'Test Member')
   await chief.fill('Email', 'member@example.test')

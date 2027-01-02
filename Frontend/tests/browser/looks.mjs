@@ -6,7 +6,7 @@ import { book, boss, desktop, owner, phone, run } from './harness.mjs'
 const { createClient } = createRequire(import.meta.url)('../../../Backend/src/db/testStore.js')
 const screens = ['Home', 'Activity', 'Plan', 'Reports', 'Bills', 'Profile', 'Ask']
 /** The pages of the super admin. */
-const control = ['People', 'Health', 'You']
+const control = ['Overview', 'People', 'Controls', 'Health', 'You']
 const people = [
   { name: 'Ravi Kumar', email: 'ravi@example.test' },
   { name: 'Meenakshi Sundaram Venkataraman', email: 'meenakshi.sundaram@example.test' },
@@ -377,6 +377,15 @@ run({
 
   ...Object.fromEntries(screens.map((screen) => ['every-size-' + screen, everySize(screen)])),
   ...Object.fromEntries(control.map((screen) => ['every-size-' + screen, everySize(screen, { as: boss })])),
+  'every-size-Home-with-a-question': {
+    ...everySize('Home'),
+    async run(page) {
+      await page.server.store.users.updateOne({ email: owner.email }, { $unset: { 'prefs.counted': 1 } })
+      await page.p.reload()
+      await page.see('May we count what you use?')
+      await everySize('Home').run(page)
+    },
+  },
   // One account for both, as before version 3.
   'every-size-Profile-of-both': everySize('Profile', { both: true }),
   'every-size-People-of-both': everySize('People', { both: true }),

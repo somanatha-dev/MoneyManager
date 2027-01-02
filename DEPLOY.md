@@ -285,6 +285,15 @@ Until version 3, one account did both: it was the super admin and had your own m
 
 For a second or third account, for you or for somebody who asks: as the super admin **People → Create account**, and then **Profile → Add account** on the phone where it belongs. Each account needs an email address of its own.
 
+## Overview
+
+The first thing on the super admin page. **Everything works** means that nothing has to be done. Otherwise **Needs a look** says what, and a tap leads there.
+
+- **People** has the last 4 weeks, or half a year. It begins with the day on which this version went online, and days before that are empty.
+- **What they use** stays empty until five people have said yes to the question on their Home. With fewer it would say too much about each of them.
+- **What is free** shows how much is left of AI, emails and the database. From 80 % on, or 70 % for the database, the bar changes its colour. When one is used up, only that part rests until the next day, except the database, see [When the database fills up](#when-the-database-fills-up).
+- **How fast and how well the server works** is under **Health → The last 7 days**.
+
 ## Controls
 
 On the super admin page, **Controls** has what people can use. Everything there counts at once, on every phone and with every version of the app.
