@@ -9,7 +9,7 @@ import { Press } from '@/components/Press'
 import { Shake } from '@/components/Shake'
 import { Sheet, useSlot } from '@/components/Sheet'
 import { Text } from '@/components/Text'
-import { label, levels, names, outstanding, twelve } from '@/domain/model.js'
+import { grouped, label, levels, names, outstanding, twelve } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import type { SheetOptions } from '@/state/sheets'
 import { useColors } from '@/theme/ThemeProvider'
@@ -23,12 +23,6 @@ import { useEntry, type EntryForm } from './useEntry'
 
 const kinds = ['Expense', 'Bill', 'Other'] as const
 const otherTypes = (Object.entries(names) as [EntryType, string][]).filter(([type]) => type !== 'expense')
-
-/** 125000.5 reads 1,25,000.5 while it is typed. */
-function grouped(value: string) {
-  const [whole, ...part] = value.split('.')
-  return [whole.replace(/\B(?=(\d\d)*\d{3}$)/g, ','), ...part].join('.')
-}
 
 function BigAmount({ value, size, room }: { value: string; size: number; room: number }) {
   const { prefs } = useApp()

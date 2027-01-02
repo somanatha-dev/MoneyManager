@@ -64,13 +64,43 @@ export function parseAmount(raw) {
   const [i, f = ''] = String(raw).split('.')
   return Number(i) * 100 + Number(f.padEnd(2, '0'))
 }
-/** Rupees the way India groups them: ₹12,34,567. Paise only show when there are any. */
+/** Digits the way India groups them: 12,34,567. It also takes a number that is still being typed, such as "1500.". */
+export function grouped(raw) {
+  const [, sign, digits, rest] = /^(-?)(\d*)(.*)$/s.exec(raw)
+  if (digits.length < 4) return raw
+  return sign + digits.slice(0, -3).replace(/\B(?=(\d\d)+$)/g, ',') + ',' + digits.slice(-3) + rest
+}
+/** Rupees: ₹12,34,567. Paise only show when there are any. */
 export function money(a) {
   const paise = Math.round(Math.abs(a))
-  const rupees = String(Math.floor(paise / 100))
-  const grouped =
-    rupees.slice(0, -3).replace(/\B(?=(\d\d)+$)/g, ',') + (rupees.length > 3 ? ',' : '') + rupees.slice(-3)
-  return (a < 0 ? '−' : '') + '₹' + grouped + (a % 100 ? '.' + pad(paise % 100) : '')
+  const rupees = grouped(String(Math.floor(paise / 100)))
+  return (a < 0 ? '−' : '') + '₹' + rupees + (a % 100 ? '.' + pad(paise % 100) : '')
+}
+/** Where the cursor is after typing, for a field that does not say so. What stands behind it is the same as before. */
+export function caretIn(shown, text) {
+  if (text.startsWith(shown) || shown.startsWith(text)) return text.length
+  let same = 0
+  while (same < Math.min(shown.length, text.length) && shown.at(-1 - same) === text.at(-1 - same)) same++
+  return text.length - same
+}
+/**
+ * Somebody types in a field that shows its number with commas. `before` is the number without them, `text` what the field
+ * says now, and `caret` where the cursor is. It gives the new number, and where the cursor belongs once the commas are put
+ * in again: behind the same digit. With `forward` the key for deleting to the right was used.
+ */
+export function typeAmount(before, text, caret, forward = false) {
+  const plain = (part) => part.replace(/[,\s₹]/g, '')
+  let raw = plain(text)
+  let digits = plain(text.slice(0, caret)).length
+  // Only a comma was deleted. What is meant is the digit beside it.
+  if (raw === before && text.length < grouped(before).length) {
+    if (!forward) digits = Math.max(0, digits - 1)
+    raw = raw.slice(0, digits) + raw.slice(digits + 1)
+  }
+  const shown = grouped(raw)
+  let place = 0
+  for (let passed = 0; passed < digits && place < shown.length; place++) if (shown[place] !== ',') passed++
+  return { raw, caret: place }
 }
 export const sum = (rows) => rows.reduce((s, t) => s + t.amount, 0)
 export const ofType = (rows, type) => rows.filter((t) => t.type === type)
