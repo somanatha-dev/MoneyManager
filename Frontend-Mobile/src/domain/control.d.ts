@@ -4,7 +4,7 @@ export const controlName: string
 /** Stands where others have their entries. */
 export const controlNote: string
 /** The parts of the super admin page, with their icons. */
-export const controlPages: ['People' | 'Controls' | 'Health' | 'You', string][]
+export const controlPages: ['Overview' | 'People' | 'Controls' | 'Health' | 'You', string][]
 
 /** What the server can do right now. */
 export type Server = {

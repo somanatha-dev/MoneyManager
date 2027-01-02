@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict'
 import { randomUUID } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
+import { shift } from '../../src/domain/model.js'
 import { boss, desktop, owner, patience, phone, run } from './harness.mjs'
 
 const password = 'Test-' + randomUUID()
@@ -30,7 +31,81 @@ async function elsewhere({ context, origin, theme }) {
   }
 }
 
+/** Totals of the days before, as if the service had run for a while. */
+const before = (store) =>
+  store.counts.create(
+    Array.from({ length: 20 }, (_, i) => ({
+      ...{ _id: shift('2026-12-26', -i), active: 1 + (i % 2), week: 2, month: 2, people: 2 },
+      ...{ broke: { crash: i === 4 ? 2 : 0 }, refused: i === 1 ? 3 : 0, speed: { ms50: 90, ms200: 10 } },
+      expires: new Date(Date.now() + 1e9),
+    }))
+  )
+
 run({
+  overview: {
+    as: boss,
+    hash: '#Overview',
+    people: [mira],
+    async run({ p, see, click, go, server, sheet }) {
+      const { store, config } = server
+      config.email = () => 'ok'
+      await before(store)
+      const review = { text: 'It was my brother.', at: new Date() }
+      const stopped = { kind: 'suspended', since: new Date(), review }
+      await store.users.updateOne({ email: mira.email }, { $set: { stopped, seen: '2026-12-26', invited: false } })
+      await p.reload()
+      await see('Mira asks for a review')
+      await see('2 people in the last 7 days')
+      // Nobody said yes, so it says nothing about what they use.
+      await see(/Once 5 people have said yes, you see it here. So far nobody has/)
+      assert.equal(await p.getByText('Goals').count(), 0)
+      const bar = (name) => p.getByRole('button', { name })
+      await bar('Friday 25 December, 2 people').click()
+      await see('2 people, Friday 25 December')
+      assert.equal(await bar(/^Tuesday 1 December, not counted yet/).isDisabled(), true)
+      await click('Half a year')
+      await bar('This week, 2 people').waitFor()
+      await bar(/^Mira asks for a review/).click()
+      await sheet().getByText('Used the app yesterday').waitFor()
+      await sheet().getByText('It was my brother.').waitFor()
+      await click('Close')
+      await go('Health')
+      await see('In 4 weeks: 2 reports')
+      await see('Half of all answers within 0.05 s')
+      await bar('Tuesday 22 December, 2 reports').click()
+      await see('Tuesday 22 December: 2 reports')
+    },
+  },
+
+  // Asked once, and the answer can be changed where it is explained.
+  'may-it-be-counted': {
+    async run({ p, see, click, server, sheet }) {
+      const { users } = server.store
+      const mine = () => users.findOne({ email: owner.email }).lean()
+      await users.updateOne({ email: owner.email }, { $unset: { 'prefs.counted': 1 } })
+      await p.reload()
+      await see('May we count what you use?')
+      await click('Read more')
+      await sheet()
+        .getByText(/^Nothing, until you say yes. .* entries, bills, .* and the backup/)
+        .waitFor()
+      assert.equal(await switchOf(p, 'Count what I use').getAttribute('aria-checked'), 'false')
+      await click('Close')
+      await click('Yes')
+      await p.getByText('May we count what you use?').waitFor({ state: 'detached' })
+      await p.waitForFunction(async () => {
+        const who = sessionStorage.getItem('moneymanager:open')
+        const answer = await fetch('/api/v1/me/preferences', { headers: { 'X-Account': who } })
+        return (await answer.json()).data.counted === true
+      })
+      // It is not asked again.
+      await p.reload()
+      await p.locator('.page-home').waitFor()
+      assert.equal(await p.getByText('May we count what you use?').count(), 0)
+      assert.equal((await mine()).prefs.counted, true)
+    },
+  },
+
   controls: {
     as: boss,
     hash: '#Controls',

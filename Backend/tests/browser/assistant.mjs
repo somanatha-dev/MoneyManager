@@ -412,6 +412,7 @@ try {
 
   const chief = tools(await page())
   await chief.login(boss.email)
+  await chief.visit('People')
   await chief.click('Create account')
   await chief.fill('Name', 'Ravi Test')
   await chief.fill('Email', 'ravi@example.test')

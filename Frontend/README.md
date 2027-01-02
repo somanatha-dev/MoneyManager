@@ -20,7 +20,7 @@ In Backend run `npm.cmd run db` once, then `npm.cmd run dev`. In another termina
 | Folder | Contents |
 | --- | --- |
 | `src/app` | Signing in and out, requests to the server, the shell and navigation, shared context, theme switching, which sheet opens, and the page that is shown when something goes wrong |
-| `src/domain` | Money maths, bill schedules, categories and chart numbers. `account.js` holds the ledger of whoever is signed in, `people.js` says who may do what, `accounts.js` is what the super admin does with other accounts, `control.js` has the words of the super admin page, `commands.js` words each change for the server, `sync.js` applies its answers. The backend and the phone app use these files too. No React here |
+| `src/domain` | Money maths, bill schedules, categories and chart numbers. `account.js` holds the ledger of whoever is signed in, `people.js` says who may do what, `accounts.js` is what the super admin does with other accounts, `control.js` has the words of the super admin page, `overview.js` its totals and `counted.js` what is counted, `commands.js` words each change for the server, `sync.js` applies its answers. The backend and the phone app use these files too. No React here |
 | `src/components` | Parts used on more than one screen: buttons, fields, sheets, rows, icons, charts, and wording that repeats |
 | `src/features` | One folder for each area: home, entry, activity, plan, bills, reports, profile, settings, assistant, and `control` for the super admin |
 | `src/styles` | `themes` for colours, `base` for type and movement, `components` for shared parts, `screens` for one screen each |

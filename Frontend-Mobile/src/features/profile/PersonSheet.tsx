@@ -5,6 +5,7 @@ import { Form, Message } from '@/components/fields'
 import { Sheet, useSlot } from '@/components/Sheet'
 import { Text } from '@/components/Text'
 import { label } from '@/domain/model.js'
+import { lastUse } from '@/domain/overview.js'
 import { firstName, initials, personHint, personStatus, showMobile } from '@/domain/people.js'
 import { rulesText } from '@/domain/rules.js'
 import { useRules } from '@/features/control/useRules'
@@ -76,14 +77,16 @@ function Controls({ person }: { person: Person }) {
   const { moving, stopped } = person
   const { own } = useRules(id)
   const hint = moving ? '' : personHint(person)
+  const use = lastUse(person, today)
   return (
     <Form>
       {stopped && <Stopped person={{ ...person, stopped }} />}
       {moving && <Waiting person={{ ...person, moving }} />}
       {!!hint && <Note icon="info">{hint}</Note>}
       <View>
+        {use && <RowItem first lead={<Tile icon="activity" />} title={use.title} text={use.text} />}
         <RowItem
-          first
+          first={!use}
           lead={<Tile icon="sliders" />}
           title="Limits and switches"
           text={rulesText(own[id], today) || 'The same as everyone'}

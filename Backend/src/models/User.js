@@ -1,4 +1,5 @@
 const { define, int, link, part, text } = require('./fields')
+const { parts } = require('../../../Frontend/src/domain/counted.js')
 const { kinds, longestReview, longestWords } = require('../../../Frontend/src/domain/stopped.js')
 
 /** A person who can sign in. Their money is in a ledger, never here. */
@@ -51,7 +52,12 @@ const schema = define({
     showInsights: Boolean,
     /** Whether reports about crashes may be sent. They are, until somebody switches them off. */
     reports: Boolean,
+    /** Whether it may be counted which parts they use. It is not, until somebody says yes. */
+    counted: Boolean,
   },
+  /** The last day on which they used the app, and each of its parts. Never what for. See services/counting.js. */
+  seen: text(10),
+  used: part(Object.fromEntries(parts.map(({ id }) => [id, text(10)]))),
   /** How the assistant may help. Sending anything to the AI service is off until the person turns it on. */
   assistant: {
     on: Boolean,

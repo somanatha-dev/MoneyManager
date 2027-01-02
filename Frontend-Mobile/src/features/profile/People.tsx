@@ -9,9 +9,7 @@ import { Text } from '@/components/Text'
 import { label } from '@/domain/model.js'
 import { accessText, initials, isSuper } from '@/domain/people.js'
 import { ControlPage } from '@/features/control/ControlPage'
-import { UpdateCard } from '@/features/home/UpdateCard'
 import { useApp } from '@/state/app'
-import { useRelease } from '@/state/release'
 import { display } from '@/theme/type'
 import type { Person } from '@/types'
 import { Faces, PersonRow, PrivacyNote } from './PersonRow'
@@ -104,10 +102,9 @@ function PeopleList() {
   )
 }
 
-/** The first page of the super admin page. For a super admin from before version 3 it opens over their Profile. */
+/** The accounts of other people. For a super admin from before version 3 it opens over their Profile. */
 export function People() {
   const { accounts, control } = useApp()
-  const { newer } = useRelease()
   const parts: ComponentProps<typeof Columns>['parts'] = [
     { key: 'summary', node: <Summary /> },
     { key: 'list', side: 'right', node: <PeopleList /> },
@@ -117,7 +114,7 @@ export function People() {
       <ControlPage
         title="People"
         text={accessText(accounts.people.filter((person) => !person.erasedOn))}
-        parts={[newer && { key: 'update', side: 'both', node: <UpdateCard release={newer} /> }, ...parts]}
+        parts={parts}
       />
     )
   // Whoever is not the super admin, or not any more, has nothing to do here.

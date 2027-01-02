@@ -13,6 +13,7 @@ import { LazyChat } from '../features/assistant/parts.jsx'
 import { Bills } from '../features/bills/Bills.jsx'
 import { Home } from '../features/home/Home.jsx'
 import { Plan } from '../features/plan/Plan.jsx'
+import { CountCard } from '../features/profile/Counted.jsx'
 import { AddressCard } from '../features/profile/NewAddress.jsx'
 import { People } from '../features/profile/People.jsx'
 import { Profile } from '../features/profile/Profile.jsx'
@@ -163,6 +164,7 @@ export function Shell({ context, chat, page, seen, stack, toast, warning, notice
             )}
             {/* Without a connection nobody can answer, and then the message about that has this place. */}
             {page === 'Home' && !warning && !notice && <AddressCard />}
+            {page === 'Home' && !warning && !notice && <CountCard />}
             <Pages page={page} seen={seen} />
           </main>
           <Dock page={page} />

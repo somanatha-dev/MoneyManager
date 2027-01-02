@@ -1,5 +1,6 @@
 // "May this person do this now?" Nothing else on the server reads the rules. What they mean is in
 // Frontend/src/domain/rules.js, and both apps show what this says.
+const { addOnce } = require('./counting')
 const { allowedNow, numbers, periodOf, switchOf } = require('../../../Frontend/src/domain/rules.js')
 
 const day = 86400000
@@ -63,10 +64,14 @@ async function take(s, { me, today }, number) {
   const { switches, most, total } = allowedNow(await rulesOf(s, me._id), today)
   if (!switches[switchOf(number)].on) return { problem: 'switched' }
   const { from } = periodOf(number, today)
-  if (!(await count(s, number, from, me._id, most[number]))) return { problem: 'person' }
+  if (!(await count(s, number, from, me._id, most[number]))) {
+    addOnce(s, today, 'reached.' + number, me._id)
+    return { problem: 'person' }
+  }
   const giveBack = () => uncount(s, number, from, me._id)
   if (!(await count(s, number, from, null, total[number]))) {
     await giveBack()
+    addOnce(s, today, 'full.' + number)
     return { problem: 'day' }
   }
   return {

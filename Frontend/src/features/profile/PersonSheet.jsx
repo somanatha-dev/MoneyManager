@@ -7,6 +7,7 @@ import { FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { label } from '../../domain/model.js'
 import { waitingText, waitingTitle } from '../../domain/moving.js'
+import { lastUse } from '../../domain/overview.js'
 import { firstName, initials, personHint, personStatus, showMobile, stoppedTitle } from '../../domain/people.js'
 import { rulesText } from '../../domain/rules.js'
 import { liftWords, reviewLine, stoppedText, stoppedToast } from '../../domain/stopped.js'
@@ -147,6 +148,7 @@ function Controls({ person }) {
   const name = firstName(person.name)
   const to = (kind) => () => open(kind, { id: person.id })
   const hint = personHint(person)
+  const use = lastUse(person, today)
   return (
     <div className="form">
       {person.stopped && <Stopped person={person} />}
@@ -158,6 +160,7 @@ function Controls({ person }) {
         </p>
       )}
       <div>
+        {use && <Action icon="activity" name={use.title} text={use.text} />}
         <Action
           icon="sliders"
           name="Limits and switches"

@@ -175,7 +175,8 @@ async function use(apk) {
   const { startTest, createClient } = require('../Backend/src/db/testStore')
   const { fresh, clock } = require('../Frontend/src/domain/model.js')
   const { migrateLedger } = require('../Frontend/src/domain/storage.js')
-  const test = await startTest({ now: () => Date.now() })
+  const { countTitle, countYes } = require('../Frontend/src/domain/counted.js')
+  const test = await startTest({ now: () => Date.now(), email: () => 'ok' })
   const step = async (what, task) => {
     console.log(what)
     await task().catch((error) => {
@@ -221,11 +222,14 @@ async function use(apk) {
       await type('Email', email)
       await type('Password', password)
     }
+    /** The first page of the super admin page, with its chart. */
+    const people = /^\d+ (person|people) in the last 7 days$/
     await step('The super admin signs in, and finds the super admin page', async () => {
       adb('reverse', 'tcp:' + port, 'tcp:' + new URL(config.origin).port)
       await signIn(boss)
       await see('Super admin')
-      await see('Create account')
+      await see('Everything works')
+      await see(people)
       await open('Health', 'Right now')
       if (look().some(seen('Add an entry'))) throw Object.assign(Error('There is money.'), { ofTheApp: true })
     })
@@ -266,6 +270,15 @@ async function use(apk) {
       await signIn(owner)
       await gone('Back')
       await see('Add an entry')
+    })
+    await step('Everybody is asked once whether it may be counted what they use', async () => {
+      await see(countTitle)
+      await reach(countYes)
+      await tap(countYes)
+      await gone(countTitle)
+      const answer = async () => (await store.users.findOne({ email: owner.email }).lean()).prefs?.counted
+      for (let i = 0; i < 20 && !(await answer()); i++) await sleep(700)
+      if (!(await answer())) throw Error('The answer did not arrive.')
     })
     await step('The form for an entry offers what was used last, and says where the keys write', async () => {
       await open('Add an entry', 'Save and next')
@@ -314,7 +327,7 @@ async function use(apk) {
       for (let i = 0; i < times; i++) {
         goTo('profile')
         await open(/^Switch to Test boss/, 'Health')
-        await whole('Health', 'Create account')
+        await whole('Health', people)
         // The rays around the circles turn for a while, and the screen can only be read once they rest.
         await open('Switch account', 'Choose an account', 40)
         await open('Test owner', 'Add an entry')
@@ -336,7 +349,7 @@ async function use(apk) {
       movement(false)
       begin()
       await open(/^Test boss/, 'Health')
-      await whole('Health', 'Create account')
+      await whole('Health', people)
     })
     await step(
       'Signing out of one opens the other, and signing out of that one leads to the sign-in page',
@@ -344,14 +357,14 @@ async function use(apk) {
         await open('You', 'Quick settings')
         await open('Sign out', 'Stay')
         await tap('Sign out')
-        await gone('Create account')
+        await gone(people)
         await see('Add an entry')
         goTo('profile')
         await open('Sign out', 'Stay')
         await tap('Sign out')
         await see('Welcome back')
         await signIn(boss)
-        await see('Create account')
+        await see(people)
         await open('You', 'Quick settings')
         await open('Sign out', 'Stay')
         await tap('Sign out')

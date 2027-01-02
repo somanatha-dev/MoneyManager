@@ -1,4 +1,5 @@
 // The page "Your privacy", with the same words in both apps. Whoever changes what is kept or sent changes them here too.
+import { fewest, partsText } from './counted.js'
 import { keptFor } from './people.js'
 
 export const privacy = [
@@ -10,7 +11,7 @@ export const privacy = [
   {
     icon: 'user',
     title: 'Who sees what',
-    text: 'Nobody sees your money in the app, not even the person who runs MoneyManager. That person sees your name, email and mobile number, whether you can sign in, how often you used AI or made a report, and what broke for you, and can suspend or lock an account. Nobody else can choose your password or put another email address into your account. Only the person who runs MoneyManager could open its database and the encrypted backups.',
+    text: 'Nobody sees your money in the app, not even the person who runs MoneyManager. That person sees your name, email and mobile number, whether you can sign in, the last day on which you used the app, with which version and on how many devices, how often you used AI or made a report, and what broke for you, and can suspend or lock an account. Nobody else can choose your password or put another email address into your account. Only the person who runs MoneyManager could open its database and the encrypted backups.',
   },
   {
     icon: 'phone',
@@ -21,6 +22,11 @@ export const privacy = [
     icon: 'spark',
     title: 'What goes to AI',
     text: 'Nothing, until you switch it on under “Assistant”. Then your questions, some of the words you type and your totals go to Groq, but never your list of entries. The same goes for the words of a report under “Export”. Your name, the names of people you borrowed from, and account and phone numbers are taken out first.',
+  },
+  {
+    icon: 'people',
+    title: 'What is counted',
+    text: `Nothing, until you say yes. Then the last day on which you used each part is kept: ${partsText}. Never what you entered, how often or at what time. The person who runs MoneyManager only sees how many people use a part, and no number below ${fewest}. Saying no deletes it at once. How many people use the app on a day is known without names.`,
   },
   {
     icon: 'alert',

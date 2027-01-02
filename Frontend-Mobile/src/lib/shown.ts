@@ -11,7 +11,9 @@ const names: Record<string, string> = {
   profile: 'Profile',
   people: 'People',
   // The super admin page opens on this one.
-  control: 'People',
+  control: 'Overview',
+  overview: 'Overview',
+  controls: 'Controls',
   health: 'Health',
   you: 'You',
   ask: 'Ask',

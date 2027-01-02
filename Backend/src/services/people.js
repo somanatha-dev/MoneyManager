@@ -74,6 +74,7 @@ const person = (u, today) => ({
   revision: u.revision,
   ...movingOf(u),
   ...stoppedOf(u, today),
+  ...(u.seen ? { seen: u.seen } : {}),
   ...(u.removed ? { erasedOn: erasedOn(u.removed) } : {}),
 })
 const unknown = 'No such account.'
@@ -94,24 +95,38 @@ function personId(req) {
 }
 const reaches = (me, u) => u && leads(me, u) && !(u.removed && gone(u))
 
-/** Whoever still has a phone with version 1. Since there is a newer one, it matters: that one cannot enter codes. */
-const withOldApp = async (s, release) =>
-  release?.latest
-    ? s.sessions.distinct('user', {
-        channel: 'native',
-        app: { $exists: false },
-        expires: { $gt: new Date() },
-      })
-    : []
-async function list(s, me, release, today) {
-  const [people, old] = await Promise.all([
-    s.users.find({ _id: { $ne: me._id } }).lean(),
-    withOldApp(s, release),
+/** On how many devices each person is signed in right now, and the newest version of the phone app among them. */
+async function devicesOf(s, release) {
+  const isPhone = { $eq: ['$channel', 'native'] }
+  const isOld = { $and: [isPhone, { $eq: [{ $type: '$app' }, 'missing'] }] }
+  const found = await s.sessions.aggregate([
+    { $match: { expires: { $gt: new Date() } } },
+    { $sort: { seen: 1 } },
+    {
+      $group: {
+        _id: '$user',
+        devices: { $sum: 1 },
+        apps: { $push: '$app' },
+        old: { $max: isOld },
+      },
+    },
   ])
-  const hasOld = new Set(old.map(String))
+  // A phone with version 1 does not say so. Since there is a newer one it matters, because that one cannot enter codes.
+  const about = ({ devices, apps, old }) => ({
+    devices,
+    ...(apps.length ? { app: apps.at(-1) } : {}),
+    ...(old && release?.latest ? { oldApp: true } : {}),
+  })
+  return new Map(found.map((x) => [String(x._id), about(x)]))
+}
+async function list(s, me, release, today) {
+  const [people, devices] = await Promise.all([
+    s.users.find({ _id: { $ne: me._id } }).lean(),
+    devicesOf(s, release),
+  ])
   return people
     .filter((u) => reaches(me, u))
-    .map((u) => ({ ...person(u, today), ...(hasOld.has(String(u._id)) ? { oldApp: true } : {}) }))
+    .map((u) => ({ ...person(u, today), ...(devices.get(String(u._id)) ?? { devices: 0 }) }))
 }
 /** Somebody whom this super admin looks after. A deleted one only while they can still be restored. */
 async function find(s, me, req) {

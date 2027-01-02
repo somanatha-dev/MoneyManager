@@ -491,6 +491,8 @@ const slateLight: Tokens = {
   select: '#2b3442',
   bill: '#3d4c62',
   billSoft: '#e6eaf0',
+  bar: '#6f8cb3',
+  barOver: '#2b3442',
   key: '#f1f3f6',
   strip: { ground: '#e7eaef', button: '#2b3442', ink: '#ffffff', muted: '#ccd4df', on: '#dfe5ee', onInk: '#171d26' },
   dockLine: '#d3d9e1',
@@ -515,6 +517,8 @@ const slateDark: Tokens = {
   onSelect: '#171d26',
   bill: '#c3cfdf',
   billSoft: '#2b3646',
+  bar: '#8aa4c8',
+  barOver: '#f1f4f8',
   navOn: '#2b3646',
   key: '#1f2630',
   strip: { ground: '#10141a', button: '#ffffff', ink: '#171d26', muted: '#555f6e', on: '#b9c6d8', onInk: '#10141a' },
@@ -535,6 +539,8 @@ const slatePaper: Tokens = {
   select: '#2b3442',
   bill: '#3d4c62',
   billSoft: '#e6eaf0',
+  bar: '#6f8cb3',
+  barOver: '#2b3442',
   strip: slateDark.strip,
 }
 const slateHero = (hero: Hero, from: string, to: string): Hero => ({

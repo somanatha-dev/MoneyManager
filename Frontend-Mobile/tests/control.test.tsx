@@ -73,6 +73,9 @@ test('the super admin opens the super admin page, and is never asked about money
   await signIn(boss)
   expect(screen).toHavePathname('/control')
   expect(shown('Super admin')).toBe(true)
+  expect(shown('Overview')).toBe(true)
+  await tap('People')
+  expect(screen).toHavePathname('/control/people')
   expect(shown('1 can sign in')).toBe(true)
   expect(labelled(/^Ravi Nair, /)).toBe(true)
   expect(labelled(aboutMoney)).toBe(false)
@@ -134,6 +137,7 @@ test('one after the other on the same phone, each sees only their own side', asy
 test('without a connection it opens as it was', async () => {
   await open('/')
   await signIn(boss)
+  await tap('People')
   offline = true
   await account.sync(true)
   await pause()

@@ -17,6 +17,8 @@ const themes = process.env.MONEY_THEME ? [process.env.MONEY_THEME] : ['light', '
 const prefix = 'moneymanager:salary:1:'
 const shots = mkdtempSync(join(tmpdir(), 'money-checks-'))
 const together = 5
+/** A server takes twenty whole ledgers from one person in a quarter of an hour. After so many journeys a new one starts. */
+const perServer = 18
 /** How long a step may take. GitHub's machines are slower than most, so they get more. */
 export const patience = 1000 * (process.env.MONEY_SECONDS || 8)
 
@@ -48,6 +50,8 @@ async function openServer() {
   const { store, config } = test
   const users = await store.users.collection.find({}).toArray()
   const person = users.find(({ email }) => email === owner.email)
+  // Whether their use may be counted was asked already. One journey in controls.mjs is about that.
+  person.prefs = { counted: false }
   return {
     ...test,
     origin: config.origin,
@@ -232,11 +236,14 @@ export async function run(journeys) {
   try {
     await Promise.all(
       Array.from({ length: Math.min(together, total) }, async () => {
-        const server = await openServer()
-        try {
-          while (queue.length) if (await attempt(browser, server, ...queue.shift())) passed += 1
-        } finally {
-          await server.close()
+        while (queue.length) {
+          const server = await openServer()
+          try {
+            for (let i = 0; i < perServer && queue.length; i++)
+              if (await attempt(browser, server, ...queue.shift())) passed += 1
+          } finally {
+            await server.close()
+          }
         }
       })
     )

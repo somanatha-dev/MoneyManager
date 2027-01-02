@@ -5,6 +5,8 @@ const { schema: report } = require('../models/Report')
 const { names } = require('../assistant/settings')
 const { answer, parts, scope } = require('../assistant/shape')
 const { bodies: accounts } = require('./accounts')
+const { parts: usedParts } = require('../../../Frontend/src/domain/counted.js')
+const { speeds } = require('../../../Frontend/src/domain/overview.js')
 const { numbers, switches } = require('../../../Frontend/src/domain/rules.js')
 const { kinds: stops } = require('../../../Frontend/src/domain/stopped.js')
 
@@ -56,6 +58,8 @@ const Person = strict({
   erasedOn: day.optional(),
   /** Still has a phone with version 1. Only said once there is a newer one. */
   oldApp: z.literal(true).optional(),
+  /** The last day on which they used the app, on how many devices they are signed in, and the version of their phone app. */
+  ...{ seen: day.optional(), devices: z.int().min(0).optional(), app: z.string().optional() },
 })
 const Preferences = accounts.preferences
 
@@ -168,6 +172,35 @@ const RulesForAll = Rules.extend({
 })
 const RulesForOne = Rules.extend({ used })
 
+/** Totals for the super admin page. There is nobody's name in them, except of somebody who asked for a review. */
+const some = z.int().min(0)
+const meter = { used: some, most: z.int().min(1) }
+const Overview = strict({
+  /** The first day that was counted, or nothing yet. */
+  since: day.nullable(),
+  /** `today`, `week` and `month` are those who used the app, and `yes` those who may be counted. */
+  people: strict({ all: some, today: some, week: some, month: some, yes: some }),
+  days: z.array(strict({ day, active: some, broke: some, refused: some, braked: some, failed: some })),
+  weeks: z.array(strict({ from: day, active: some })),
+  /** In the last 7 days. Without a number there are some, but fewer than five. Nothing while fewer than five said yes. */
+  parts: strict(Object.fromEntries(usedParts.map(({ id }) => [id, some.nullable()]))).nullable(),
+  limits: strict({
+    ...{ answers: strict({ ...meter, reached: some }), help: strict({ ...meter, reached: some }) },
+    reports: strict({ reached: some }),
+  }),
+  emails: strict(meter),
+  space: strict(meter).optional(),
+  speed: z.partialRecord(z.enum(speeds.map(({ id }) => id)), some),
+  look: z.array(
+    strict({
+      id: z.string(),
+      count: some.optional(),
+      person: objectId.optional(),
+      name: z.string().optional(),
+    })
+  ),
+})
+
 const schemas = {
   ...{
     Me,
@@ -185,6 +218,7 @@ const schemas = {
     Insight,
     RulesForAll,
     RulesForOne,
+    Overview,
   },
   Done: done,
   Error: strict({
@@ -316,6 +350,7 @@ const answers = {
   'post /auth/stopped/review': done,
   'post /auth/stopped/leave': strict({ erasedOn: day }),
   /** Only for the super admin page. */
+  'get /admin/overview': Overview,
   'get /admin/server': strict({
     version: z.string(),
     started: localTime,

@@ -58,7 +58,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | ------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `src/models`                    | One Mongoose schema for each collection. `fields.js` has the types they share                                                                                                                                                  |
 | `src/db`                        | The connection, turning stored records into what the apps use and back, saving a change, cleaning up                                                                                                                           |
-| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what the super admin does with other accounts, `rules.js` switches and limits, `allowed.js` whether somebody may use something now, `stopped.js` what a suspended person can still do, `moving.js` a new email address that waits for its owner, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `running.js` what the server can do right now, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
+| `src/services`                  | `money.js` has every change to a ledger, `identity.js` accounts and passwords, `people.js` what the super admin does with other accounts, `rules.js` switches and limits, `allowed.js` whether somebody may use something now, `stopped.js` what a suspended person can still do, `moving.js` a new email address that waits for its owner, `devices.js` where somebody is signed in, `recovery.js` codes for forgotten passwords, `signin.js` codes on a new device and those on paper, `reports.js` what broke and for whom, `watch.js` the email about it, `counting.js` how the app is used and `overview.js` the totals of it, `running.js` what the server can do right now, `space.js` how full the database is, `email.js` and `messages.js` everything that is sent to people, `validation.js` what is accepted |
 | `src/assistant`                 | Understanding a question, working out the answer, chats, and what may be sent to the AI                                                                                                                                        |
 | `src/export` | A report of somebody's money as Excel or PDF: the figures, the words, both files, their fonts, and the weekly limit |
 | `src/ai`                        | The only connection to Groq, its limits and its switch                                                                                                                                                                         |
@@ -98,6 +98,7 @@ All settings are in `Backend/.env`. Never commit that file, and never put its va
 | `exports` | For which times one person had a report made in the last days, to count them. Never the file | Person |
 | `rules` | What is switched off or limited: one document for everyone, and one for each person who has something of their own | |
 | `usage` | How often one person, or everybody together, used something with a limit on one day. Numbers only, never what for | Person. Deleted by itself after 35 days |
+| `counts` | The totals of one day: how many people used the app, what broke, how fast the server was. Nobody's name | Day. Deleted by itself after 13 months |
 | `locks`         | One document that keeps two changes of accounts apart                                         |                                                                                                             |
 
 - **Types.** Money is whole paise as a 64-bit integer, so sums never drift. Dates and moments are real dates. Links between collections are ObjectIds. MongoDB checks every document against the schema too, so nothing malformed gets in by another way.
@@ -146,14 +147,14 @@ There are two kinds of accounts, and nobody has both in one.
 |  | The super admin | Everybody else |
 | --- | --- | --- |
 | How many | One, made with the command above | As many as the super admin creates |
-| What opens | The super admin page: People, Controls, Health and You | The app with their money |
+| What opens | The super admin page: Overview, People, Controls, Health and You | The app with their money |
 | Money | None, and never any | Their own, and nobody else's |
 | Creates, deletes, restores and erases accounts | Yes | – |
 | Suspends and locks accounts, signs out everywhere, changes name and mobile number of others | Yes | – |
 | Switches AI and reports on and off, and says how many there are, for everyone or for one person | Yes | – |
 | Gives a password, while nobody has used the account yet | Yes | – |
 | Enters a new email for someone, who then says yes or no | Yes | – |
-| Sees error reports, and what the server can do | Yes | – |
+| Sees error reports, what the server can do, and totals of how the app is used | Yes | – |
 | Deletes their own account | After handing the role over | Yes |
 
 - The rules are in `Frontend/src/domain/people.js`. The server checks every request with them, and both apps use the same file to show only what is allowed.
@@ -176,6 +177,18 @@ What people can use, and how often. `Frontend/src/domain/rules.js` has the list,
 - **The person is told,** and never that something is broken: how many AI answers are left, what is switched off and until when. `GET /assistant` and `GET /exports` say so.
 - **Saving an entry and the backup are never in this list.** The apps would lose what the server refuses, and records belong to their owner.
 - The super admin sees how often somebody used AI and reports, and never what for. `usage` has numbers only.
+
+### What is counted
+
+**Overview** on the super admin page shows how many people use the app, which parts of it, and how much of the free services is left (`GET /admin/overview`, `src/services/overview.js`). `Frontend/src/domain/overview.js` has the words, and `Frontend/src/domain/counted.js` the list of parts.
+
+- **No app sends anything for it.** `src/services/counting.js` looks at the requests that come anyway, adds up in memory and writes every five minutes, so nobody waits for it. If the server stops without a warning, those five minutes are missing.
+- **Of everybody** it keeps the last day on which they used the app (`seen` in `users`). The super admin sees it under **People → the person**, to know which accounts are still used.
+- **Of those who said yes,** also the last day for each part, such as bills or goals (`used` in `users`). Never what for, how often or at what time. Everybody is asked once on Home, and **Your privacy → Count what I use** changes the answer. A no deletes what was kept, at once. Without an answer nothing of this is kept.
+- **The super admin never sees who used which part,** and no number of people below five: it says "Under 5". While fewer than five have said yes it says nothing at all about the parts, because even "nobody" would tell on them.
+- **Everything else is a total of one day** in `counts`, without names: people, wrong passwords, requests that failed or came too fast, answers by how long they took, and how often an account reached its limit.
+- **Needs a look** stands above it when there is something to do: a suspended person asks for a review, emails cannot be sent, the database fills up, new error reports came, AI was used up three days in a row, or 50 wrong passwords in one day.
+- `src/services/counting.test.js` checks all of this, also that the answer names nobody.
 
 ### Suspended and locked
 

@@ -208,6 +208,24 @@
   font-size: 18px;
   overflow-wrap: anywhere;
 }
+.count-card {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 24px;
+  align-items: center;
+}
+.count-card > div:first-child {
+  flex: 1 1 320px;
+}
+.count-card .text-button {
+  display: inline;
+  min-height: 0;
+  padding: 0;
+}
+.count-card .buttons {
+  flex: 1 0 220px;
+  max-width: 360px;
+}
 .history .row:last-child {
   border-bottom: 0;
 }
