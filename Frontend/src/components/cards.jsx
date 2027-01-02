@@ -28,12 +28,24 @@ export function CardHead({ title, children }) {
   )
 }
 
+/** A day as a leaf of a calendar, so that nobody has to work out which month it is in. */
 export function DayStamp({ day, warn }) {
   return (
-    <span className={'day-stamp' + (warn ? ' warn' : '')}>
+    <time className={'day-stamp' + (warn ? ' warn' : '')} dateTime={day}>
+      <span className="leaf-month">{label(day, { month: 'short' }).slice(0, 3)}</span>
       <b>{Number(day.slice(-2))}</b>
       <span>{label(day, { weekday: 'short' })}</span>
-    </span>
+    </time>
+  )
+}
+
+/** Above the days of one month in a list, with what they come to. */
+export function MonthHead({ title, amount }) {
+  return (
+    <div className="month-head">
+      <h3 className="heading small">{title}</h3>
+      {amount && <small>{amount}</small>}
+    </div>
   )
 }
 

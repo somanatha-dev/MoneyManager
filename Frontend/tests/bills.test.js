@@ -1,7 +1,18 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import { changeEntry, summary, fresh } from '../src/domain/model.js'
-import { amend, recordBill, retire, rule, slot, successor, unpaid } from '../src/domain/bills.js'
+import {
+  agenda,
+  agendaEnd,
+  amend,
+  monthName,
+  recordBill,
+  retire,
+  rule,
+  slot,
+  successor,
+  unpaid,
+} from '../src/domain/bills.js'
 import { isLedger, isPreferences, migrateLedger } from '../src/domain/storage.js'
 import { demoBills, demoDate as today, sample } from './fixtures/ledger.js'
 
@@ -167,4 +178,43 @@ test('resuming today keeps the original unpaid slot exactly once', () => {
   const due = unpaid(resumed, today).filter((item) => item.due === today)
   assert.equal(due.length, 1)
   assert.equal(due[0].b.id, b.id)
+})
+
+test('bills come month by month, with payday in its place and what each month comes to', () => {
+  const bill = (due, amount, estimate = false) => ({ due, amount, estimate })
+  const items = [
+    bill('2026-12-29', 79900),
+    bill('2027-01-05', 120000),
+    bill('2027-01-20', null),
+    bill('2027-02-01', 5000),
+  ]
+  const parts = agenda(items, '2027-01-05')
+  assert.deepEqual(
+    parts.map(({ month, total, about }) => [month, total, about]),
+    [
+      ['2026-12', 79900, false],
+      // One of them has no price yet.
+      ['2027-01', 120000, true],
+      ['2027-02', 5000, false],
+    ]
+  )
+  // Payday stands in front of the bills of its own day.
+  assert.deepEqual(
+    parts[1].list.map(({ day, item }) => [day, item?.amount]),
+    [
+      ['2027-01-05', undefined],
+      ['2027-01-05', 120000],
+      ['2027-01-20', null],
+    ]
+  )
+  assert.equal(agenda(items, '').flatMap(({ list }) => list).length, 4)
+  assert.deepEqual(agenda([], '2027-01-05'), [])
+  // Payday after the last bill still has its month.
+  assert.equal(agenda(items, '2027-03-01').at(-1).month, '2027-03')
+  // Always up to the end of a month, and at least forty days.
+  assert.deepEqual(['2026-12-27', '2027-01-01'].map(agendaEnd), ['2027-02-28', '2027-02-28'])
+  assert.deepEqual(
+    [monthName('2026-12', '2026-12-27'), monthName('2027-01', '2026-12-27')],
+    ['December', 'January 2027']
+  )
 })

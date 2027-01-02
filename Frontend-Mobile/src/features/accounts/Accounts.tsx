@@ -9,7 +9,7 @@ import { apartAction, apartText, apartTitle } from '@/domain/control.js'
 import { addShort, addTitle, circlesTitle, lineOf, type Listed } from '@/domain/several.js'
 import { several } from '@/state/account'
 import { useApp } from '@/state/app'
-import { useSeveral } from '@/state/useSeveral'
+import { usePrepared, useSeveral } from '@/state/useSeveral'
 import { useColors } from '@/theme/ThemeProvider'
 import { Circle } from './Circle'
 import { openFrom } from './Picker'
@@ -49,6 +49,7 @@ function Small({ item, on }: { item: Listed; on: boolean }) {
 export function Accounts() {
   const { list, open } = useSeveral()
   const c = useColors()
+  usePrepared()
   return (
     <Card style={styles.card}>
       <Text kind="heading" accessibilityRole="header" style={styles.title}>

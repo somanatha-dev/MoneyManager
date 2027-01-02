@@ -141,6 +141,30 @@ run({
     },
   },
 
+  // The commas of India come by themselves, and the cursor stays where somebody types.
+  'commas-while-typing': {
+    async run({ p, click, sheet, tap, closed, load }) {
+      await click('Add an entry')
+      const amount = sheet().getByLabel('Amount', { exact: true })
+      await amount.pressSequentially('1234567')
+      assert.equal(await amount.inputValue(), '12,34,567')
+      // In the middle: behind the 2, and then a key that only meets a comma.
+      await amount.evaluate((field) => field.setSelectionRange(2, 2))
+      await p.keyboard.type('9')
+      assert.equal(await amount.inputValue(), '1,29,34,567')
+      await p.keyboard.press('ArrowRight')
+      await p.keyboard.press('Backspace')
+      assert.equal(await amount.inputValue(), '12,34,567')
+      await p.keyboard.press('End')
+      await p.keyboard.type('.5')
+      assert.equal(await amount.inputValue(), '12,34,567.5')
+      await sheet().locator('.top-categories button').first().click()
+      await tap('Save')
+      await closed()
+      assert.equal(rows(await load(), 123456750).length, 1)
+    },
+  },
+
   'one-line': {
     size: desktop,
     async run({ p, see, load }) {

@@ -8,7 +8,7 @@ import {
   type TextInputProps,
   type ViewStyle,
 } from 'react-native'
-import { label as dateLabel, twelve } from '@/domain/model.js'
+import { caretIn, grouped, label as dateLabel, twelve, typeAmount } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import type { Option } from '@/state/sheets'
 import { createStyles, useColors, useTheme } from '@/theme/ThemeProvider'
@@ -111,19 +111,40 @@ export function Input({ label, change, missing, style, start, end, box, onFocus,
   )
 }
 
-export function AmountInput({ value, change, placeholder = '0.00', big, ...props }: InputProps & { big?: boolean }) {
+/**
+ * An amount, with commas in it while it is typed. Whoever uses it only ever sees the number without them. While amounts
+ * are hidden there are no commas, because the dots would show where they are.
+ */
+export function AmountInput({
+  value = '',
+  change,
+  placeholder = '0.00',
+  big,
+  ...props
+}: InputProps & { big?: boolean }) {
   const { prefs } = useApp()
+  const shown = prefs.hidden ? value : grouped(value)
+  // At the end the phone keeps the cursor by itself. In the middle it would end up beside the wrong digit.
+  const [caret, setCaret] = useState<number | null>(null)
+  function type(text: string) {
+    const typed = typeAmount(value, text, caretIn(shown, text))
+    setCaret(prefs.hidden || typed.caret === grouped(typed.raw).length ? null : typed.caret)
+    change(typed.raw)
+  }
   return (
     <Input
       {...props}
       box={big && shapes.bigBox}
       start={<Text style={big ? shapes.bigRupee : shapes.rupee}>₹</Text>}
-      value={value}
+      value={shown}
       placeholder={placeholder}
       secureTextEntry={prefs.hidden}
       inputMode="decimal"
-      maxLength={15}
-      change={(text) => change(text.replaceAll(',', ''))}
+      // Up to ten digits with their commas, and the paise
+      maxLength={18}
+      selection={caret === null ? undefined : { start: caret, end: caret }}
+      onSelectionChange={() => setCaret(null)}
+      change={type}
       style={big ? shapes.bigAmount : shapes.amount}
     />
   )

@@ -256,7 +256,8 @@ export function DialCentre({
   below?: string
 }) {
   const { hero } = useTheme()
-  const size = width * (figure.length > 9 ? 0.094 : figure.length > 6 ? 0.124 : 0.16)
+  // ₹1,34,045 and even ₹1,01,34,045 have to fit between the strokes.
+  const size = width * ([0.145, 0.124, 0.104, 0.104, 0.09][figure.length - 6] ?? (figure.length > 10 ? 0.08 : 0.16))
   const small = { fontSize: Math.max(13.5, width * 0.039), lineHeight: Math.max(18, width * 0.051), color: hero.muted }
   return (
     <View pointerEvents="none" style={[styles.centre, { height: width * 0.27, top: width * 0.29 }]}>

@@ -19,8 +19,10 @@ const dayGap = (a, b) => {
 export function findRepeats(db, today, dismissed = []) {
   const groups = new Map()
   for (const row of expenses(db.rows)) {
-    const name = words(row.note || '')
-    if (!row.bill && name && row.date <= today) groups.set(name, [...(groups.get(name) || []), row])
+    const name = row.bill || row.date > today ? '' : words(row.note || '')
+    if (!name) continue
+    if (groups.has(name)) groups.get(name).push(row)
+    else groups.set(name, [row])
   }
   const scheduled = db.bills.filter((b) => b.status !== 'ended').map((b) => words(b.name))
   const found = []

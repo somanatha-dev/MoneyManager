@@ -6,6 +6,12 @@ import { several } from './account'
 /** The accounts on this phone, and whether one of them is being chosen or added. */
 export const useSeveral = () => useSyncExternalStore(several.subscribe, several.get)
 
+/** While the circles are on screen, the accounts behind them get ready. */
+export function usePrepared() {
+  const { list } = useSeveral()
+  useEffect(() => several.prepare(), [list])
+}
+
 /** After this long away, whoever comes back may be somebody else, or want another account. */
 const longAway = 15 * 60_000
 

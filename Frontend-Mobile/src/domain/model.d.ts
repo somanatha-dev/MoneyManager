@@ -21,7 +21,18 @@ export const label: (date: string, options?: Options) => string
 export function twelve(time: string): string
 export const toInput: (amount?: number | null) => string
 export function parseAmount(raw: string): number | null
+/** Digits the way India groups them: 12,34,567. */
+export function grouped(raw: string): string
 export function money(paise: number): string
+/** Where the cursor is after `shown` became `text`. */
+export function caretIn(shown: string, text: string): number
+/** What somebody has typed in a field with commas, and where the cursor belongs. */
+export function typeAmount(
+  before: string,
+  text: string,
+  caret: number,
+  forward?: boolean
+): { raw: string; caret: number }
 export const sum: (rows: { amount: number }[]) => number
 export const ofType: (rows: Row[], type: EntryType) => Row[]
 export const expenses: (rows: Row[]) => Row[]

@@ -156,11 +156,12 @@ export function Dial({ month, spent, count, plan, room = 0, marks = [], picked, 
 }
 
 export function DialCentre({ above, figure, below }) {
-  const size = figure.length > 9 ? 'long' : figure.length > 6 ? 'medium' : ''
+  // ₹1,34,045 and even ₹1,01,34,045 have to fit between the strokes.
+  const size = [14.5, 12.4, 10.4, 10.4, 9][figure.length - 6] ?? (figure.length > 10 ? 8 : 16)
   return (
     <div className="dial-centre">
       <span>{above}</span>
-      <strong className={size}>{figure}</strong>
+      <strong style={{ fontSize: size + 'cqi' }}>{figure}</strong>
       <span>{below}</span>
     </div>
   )

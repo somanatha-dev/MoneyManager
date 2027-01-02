@@ -146,9 +146,11 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
   }
   /** Takes in what the server sent. Only one question about the ledger is asked at a time, so it is always newer. */
   function receive({ data, meta }) {
-    const db = data.ledger === null ? null : follow(held.db, data)
+    const before = held
+    const db = data.ledger === null ? null : follow(before.db, data)
     held = { db, revision: meta.revision, mark: meta.mark ?? '' }
-    keep()
+    // Most answers have nothing new, and then the copy on this device is still right.
+    if (db !== before.db || held.revision !== before.revision || held.mark !== before.mark) keep()
   }
   /** Asks what is new, unless the `answer` is here already. */
   async function catchUp(answer) {
@@ -156,14 +158,15 @@ export function createAccount({ request, secret = nowhere, disk = nowhere, queue
     const { me, preferences, ...news } = answer.data
     const before = held.db
     receive({ ...answer, data: news })
-    const changed = held.db !== before || !state.loaded
-    set({
-      loaded: true,
-      revision: held.revision,
+    const person = {
       ...(isSame(me, state.me) ? {} : { me }),
       ...(isSame(preferences, state.prefs) ? {} : { prefs: { ...preferences, ...prefsToSend } }),
-      ...(changed ? { db: together() } : {}),
-    })
+    }
+    if (!state.loaded || Object.keys(person).length) keep()
+    const changed = held.db !== before || !state.loaded
+    // Without anything new, whatever is on screen does not have to look again.
+    if (changed || held.revision !== state.revision || Object.keys(person).length)
+      set({ loaded: true, revision: held.revision, ...person, ...(changed ? { db: together() } : {}) })
     // Someone else was first with these, and sending them now would undo that.
     if (before)
       for (const item of state.waiting)

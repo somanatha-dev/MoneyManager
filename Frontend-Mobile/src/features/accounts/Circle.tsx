@@ -1,5 +1,5 @@
 import { StyleSheet, View } from 'react-native'
-import Svg, { Line } from 'react-native-svg'
+import { Rays } from '@/components/charts/Rays'
 import { Icon } from '@/components/Icon'
 import { Text } from '@/components/Text'
 import { isSuper } from '@/domain/people.js'
@@ -7,29 +7,12 @@ import { colourOf, letterOf, type Listed } from '@/domain/several.js'
 import { mix } from '@/theme/colour'
 import { fonts } from '@/theme/type'
 
-const count = 36
-const pattern = [5, 8, 4, 10, 7, 12, 5, 9, 6, 13, 8, 5, 11]
-/** The dial from Home, closed around a circle. `colours` go from the top down. */
-function Dial({ size, colours: [from, to] }: { size: number; colours: [string, string] }) {
-  return (
-    <Svg style={StyleSheet.absoluteFill} width={size} height={size} viewBox="0 0 200 200">
-      {Array.from({ length: count }, (_, i) => {
-        const angle = (i / count) * Math.PI * 2 - Math.PI / 2
-        const end = 82 + pattern[i % pattern.length]
-        const at = (far: number) => [100 + far * Math.cos(angle), 100 + far * Math.sin(angle)]
-        const [[x1, y1], [x2, y2]] = [at(82), at(end)]
-        const down = 1 - Math.abs(count / 2 - i) / (count / 2)
-        const line = { x1, y1, x2, y2, stroke: mix(from, to, down), strokeWidth: 4.5, strokeLinecap: 'round' as const }
-        return <Line key={i} {...line} />
-      })}
-    </Svg>
-  )
-}
+const lengths = [5, 8, 4, 10, 7, 12, 5, 9, 6, 13, 8, 5, 11]
 
 type CircleProps = {
   item: Listed
   size: number
-  /** Around it, for the large ones. */
+  /** The colours of the dial around it, from the top down, for the large ones. */
   dial?: [string, string]
   /** What is behind it, for the edge of the small sign. */
   ground: string
@@ -40,7 +23,17 @@ export function Circle({ item, size, dial, ground }: CircleProps) {
   const sign = Math.round(inner * 0.34)
   return (
     <View style={[styles.room, { width: size, height: size }]}>
-      {dial && <Dial size={size} colours={dial} />}
+      {dial && (
+        <View style={StyleSheet.absoluteFill}>
+          <Rays
+            {...{ size, lengths }}
+            count={36}
+            inner={82}
+            weight={4.5}
+            tone={(down) => mix(dial[0], dial[1], down)}
+          />
+        </View>
+      )}
       <View
         style={[
           styles.room,

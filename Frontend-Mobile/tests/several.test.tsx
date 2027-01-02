@@ -164,6 +164,29 @@ test('a second account comes beside the first, and one tap leads from one to the
   expect([shown('Shop lunch'), shown('Asha lunch')]).toEqual([false, true])
 })
 
+test('the circle covers the change, and goes as soon as the next account is there', async () => {
+  await open('/')
+  await signIn(asha)
+  await add(shop)
+  await open('/profile')
+  const states: string[] = []
+  const stop = several.subscribe(() => states.push(several.get().open))
+  const after = async (time: number) => {
+    await pause(time)
+    const { going, covered, open: id } = several.get()
+    return { going, covered, id }
+  }
+  several.go('a1')
+  // At first it is only on its way, and nothing below it has changed.
+  expect(await after(30)).toEqual({ going: 'a1', covered: false, id: 'b2' })
+  expect(await after(120)).toEqual({ going: 'a1', covered: true, id: 'a1' })
+  expect(screen).toHavePathname('/')
+  expect(await after(350)).toEqual({ going: '', covered: false, id: 'a1' })
+  // Nobody was open in between, so every page was drawn once.
+  expect(states).not.toContain('')
+  stop()
+})
+
 test('the super admin is one of the circles, and opens the super admin page', async () => {
   await open('/')
   await signIn(asha)
@@ -195,8 +218,15 @@ test('opening the app shows the circles, and asks nothing for anybody before one
   expect(again.several.get()).toMatchObject({ choosing: true, open: '' })
   expect(again.account.get().me).toBeNull()
   expect(asked).toEqual([])
+  // While the circles are there, the copies on the phone are read. Nothing is asked or shown.
+  again.several.prepare()
+  await pause(300)
+  expect([asked, again.several.get().open]).toEqual([[], ''])
+  const reads = jest.spyOn(localStorage, 'getItem')
   again.several.go('a1')
   await pause(900)
+  expect(reads.mock.calls.filter(([name]) => name.includes(':account:'))).toEqual([])
+  reads.mockRestore()
   expect(again.account.get()).toMatchObject({ me: { id: 'a1' }, loaded: true })
   expect(again.account.get().db.rows[0].note).toBe('Asha lunch')
 })

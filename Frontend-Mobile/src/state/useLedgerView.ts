@@ -48,6 +48,7 @@ export function useLedgerView(db: LedgerData, today: string) {
     startOver() {
       setCursor(null)
       setFilters(initialFilters)
+      setReportFrom(null)
     },
   }
 }

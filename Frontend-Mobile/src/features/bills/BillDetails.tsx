@@ -123,6 +123,7 @@ export function BillDetails({ b, item }: { b: Bill; item?: ToPay | null }) {
               <RowItem
                 key={other.key}
                 first={!i}
+                when={other.due}
                 lead={<DayStamp day={other.due} warn={other.due < today} />}
                 title={other.amount ? fmt(other.amount) : 'No price yet'}
                 text={
@@ -154,6 +155,7 @@ export function BillDetails({ b, item }: { b: Bill; item?: ToPay | null }) {
             <RowItem
               key={row.id}
               first={!i}
+              when={row.date}
               lead={<DayStamp day={row.date} />}
               title={timing(row)}
               text={fullDate(row.date)}

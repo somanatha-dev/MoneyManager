@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  caretIn,
   changeEntry,
   clock,
   dayOf,
@@ -10,14 +11,16 @@ import {
   findMatches,
   formatAmount,
   fresh,
+  grouped,
   levels,
   ofType,
   outstanding,
   parseAmount,
   periods,
   ratio,
-  summary,
   sum,
+  summary,
+  typeAmount,
   upsert,
 } from '../src/domain/model.js'
 import { sample } from './fixtures/ledger.js'
@@ -159,6 +162,45 @@ test('decimal input, Indian grouping, unbudgeted and over-budget periods, and pr
   assert.equal(over.dailyLimit, 0)
 })
 
+test('an amount has its commas while it is typed, and the cursor stays behind the same digit', () => {
+  const cases = {
+    '': '',
+    5: '5',
+    1500: '1,500',
+    '1500.': '1,500.',
+    150000.5: '1,50,000.5',
+    1234567890: '1,23,45,67,890',
+  }
+  for (const [raw, shown] of Object.entries(cases)) assert.equal(grouped(raw), shown)
+  assert.deepEqual([grouped('-250000'), grouped('.5'), grouped('abc')], ['-2,50,000', '.5', 'abc'])
+  // One key after the other, as a phone tells it: only what the field says now.
+  let raw = ''
+  for (const key of '150000.75') {
+    const text = grouped(raw) + key
+    const typed = typeAmount(raw, text, caretIn(grouped(raw), text))
+    raw = typed.raw
+    assert.equal(typed.caret, grouped(raw).length)
+  }
+  assert.equal(raw, '150000.75')
+  /** The cursor is at the sign | before and afterwards. */
+  const edit = (before, after, forward) => {
+    const [old, text] = [before.replaceAll('|', ''), after.replaceAll('|', '')]
+    const plain = old.replaceAll(',', '')
+    const typed = typeAmount(plain, text, after.indexOf('|'), forward)
+    if (!forward && old !== text) assert.equal(caretIn(old, text), after.indexOf('|'), 'a phone finds it too')
+    const shown = grouped(typed.raw)
+    return shown.slice(0, typed.caret) + '|' + shown.slice(typed.caret)
+  }
+  assert.equal(edit('1|,500', '12|,500'), '12|,500')
+  assert.equal(edit('1,|50,000', '1,2|50,000'), '12|,50,000')
+  assert.equal(edit('12|,500', '1|,500'), '1|,500')
+  // A comma is no digit of its own: deleting it takes the digit beside it along.
+  assert.equal(edit('1,|500', '1|500'), '|500')
+  assert.equal(edit('1|,500', '1|500', true), '1|00')
+  assert.equal(edit('|1,500', '9|1,500'), '9|1,500')
+  // What is pasted may have signs of its own.
+  assert.deepEqual(typeAmount('', '₹ 2,50,000', 10), { raw: '250000', caret: 8 })
+})
 test('fixed bill reminders clamp to month-end and respect recorded fixed spending', () => {
   const db = fresh('2027-02-01')
   db.plans = [{ since: '2027-02', budget: paise(10000), fixed: paise(8000), fixedDay: 31 }]

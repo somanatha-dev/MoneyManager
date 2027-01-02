@@ -45,7 +45,6 @@ const quietly = (task) => {
     return ''
   }
 }
-/** Why the app was closed, in the words of the phone, or nothing. */
 /** Why the app was closed, or why its pages went away while it stayed open and empty. */
 function crash() {
   const closed = quietly(() => adb('logcat', '-b', 'crash', '-d', '-v', 'raw')).trim()
@@ -245,6 +244,36 @@ async function use(apk) {
       await gone('Back')
       await see('Add an entry')
     })
+    await step(
+      'An amount gets its commas, and the cursor stays behind the digit that was typed',
+      async () => {
+        goTo('plan')
+        await open(/^Salary/, 'Monthly salary')
+        const field = () => look().find((node) => node.isField && seen('Monthly salary')(node))
+        const says = async (amount) => {
+          for (let i = 0; i < 12 && !field()?.words.includes(amount); i++) await sleep(700)
+          const { words } = field() ?? { words: [] }
+          if (!words.includes(amount))
+            throw Object.assign(Error(`It says "${words.join(', ')}" and not ${amount}.`), { ofTheApp: true })
+        }
+        await press(field())
+        shell('input', 'text', '95000')
+        await says('95,000')
+        // In front of everything, and then digit after digit in the middle.
+        shell('input', 'keyevent', 'KEYCODE_MOVE_HOME')
+        for (const digit of '12') {
+          shell('input', 'text', digit)
+          await sleep(600)
+        }
+        await says('12,95,000')
+        shell('input', 'keyevent', 'KEYCODE_DEL')
+        await says('1,95,000')
+        shell('input', 'keyevent', 'KEYCODE_BACK')
+        await sleep(600)
+        await tap('Close')
+        await gone('Monthly salary')
+      }
+    )
     // All pages change at once, which Android does not always take well. So it happens more than once.
     const around = async (times) => {
       for (let i = 0; i < times; i++) {
