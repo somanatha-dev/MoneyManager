@@ -16,7 +16,7 @@ on:
           - Take the last fix back from everybody
           - Build a new app
       news:
-        description: 'For a fix to your phone: what is new, in one sentence'
+        description: 'For a fix to your phone: what is new. It may stay empty'
         type: string
 
 permissions:
@@ -42,27 +42,22 @@ jobs:
       (needs.start.result == 'success' || needs.start.result == 'skipped')
     environment: phones
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 75
     env:
       WHAT: ${{ inputs.what }}
       NEWS: ${{ inputs.news }}
     steps:
-      # Going back must always work, also while something is red.
-      - name: Only what has passed every check
-        if: ${{ !startsWith(inputs.what, 'Take') }}
-        env:
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          result=$(gh api "repos/$GITHUB_REPOSITORY/commits/$GITHUB_SHA/check-runs?check_name=all%20good" --jq '.check_runs[0].conclusion')
-          if [ "$result" != success ]; then
-            echo 'The checks of this version are not all green. Wait for "all good", then start again.' | tee -a "$GITHUB_STEP_SUMMARY"
-            exit 1
-          fi
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 22
+      # Right after a merge they are still running. Going back must always work, also while something is red.
+      - name: Wait until every check is green
+        if: ${{ !startsWith(inputs.what, 'Take') }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: node ops/phones.js wait
       - run: npm ci
         working-directory: Frontend-Mobile
       # Installed before the key is there, so that no package can read it on the way.

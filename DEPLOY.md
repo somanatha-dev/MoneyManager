@@ -158,8 +158,8 @@ A build in the cloud is one of 15 free ones a month. Most changes do not need on
 
 A corrected word or a repaired mistake reaches the phones without a new app. Everything in our own code and pictures can be sent this way. **New permissions, packages with native code and a new version of Expo cannot.** `node ops/phones.js native` knows the difference and stops what would crash.
 
-1. **Merge the change** like any other, and wait until `all good` is green in `main`.
-2. **Send it to your own phone:** GitHub → **Actions → Phones → Run workflow**, choose **1. Send a fix to my phone**, and say in one sentence what is new. GitHub asks for your click before it uses the key.
+1. **Merge the change** like any other.
+2. **Send it to your own phone:** GitHub → **Actions → Phones → Run workflow**, and choose **1. Send a fix to my phone**. What is new may stay empty, then it is the title of the pull request. GitHub asks for your click before it uses the key. After that it waits until every check is green, and sends the fix. Render waits for this run too, so the server gets the new version a few minutes after it.
 3. **On your phone,** close the app and open it twice. The first time it loads the fix, the second time it uses it. **Profile → This app** says when the running fix was made.
 4. **When it works, send it to everybody:** the same page, **2. Send that fix to everybody**. They get exactly the files that you tried. Each phone uses them from the second start on, and nobody has to do anything.
 
@@ -223,6 +223,8 @@ GitHub tests every change by itself, and Render only takes what passed. The file
 2. **`Checks` runs everything** in about four minutes: the server on the same database as here, the website, the built website in Chrome, the phone app as iPhone and as Android, and the server once more, built and started like on Render. `Security` looks for known kinds of mistakes, for passwords and keys, and for packages with known holes.
 3. **Merge it** once `all good` is green. The rule for `main` does not allow it earlier.
 4. **The same checks run once more in `main`.** When all of them are green, Render builds the new version and only switches to it when it is ready. To see that it has arrived: `node ops/live.js`.
+
+**The server stays on an older version?** Everything that runs on GitHub for a version counts as a check of it, also **Phones** and **Live server**. One red cross keeps Render from using that version, and one that waits for your click makes it wait. Look at the crosses beside the newest change in `main`. Merging the next change brings everything along, or press **Manual Deploy → Deploy latest commit** in Render.
 
 | File | When | What for |
 | --- | --- | --- |

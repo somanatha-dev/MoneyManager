@@ -11,16 +11,31 @@ const { setTimeout: sleep } = require('node:timers/promises')
 const root = path.join(__dirname, '..')
 /** A new version is built and started within a few minutes. A server that was asleep needs about one. */
 const minutes = Number(process.env.WAIT_MINUTES || 0)
+/**
+ * For so long after a merge the version before it is fine too. GitHub needs this: whatever runs there counts as a check
+ * of the newest version, and Render does not use that one before all of its checks are green. So waiting for it there
+ * would keep it away.
+ */
+const newMinutes = Number(process.env.NEW_MINUTES || 0)
 
 /** Phones with version 1 only know this one. It has to answer them for as long as anybody still has that version. */
 const first = 'https://moneymanager-yt2i.onrender.com'
 /** The phone app has the address built in, so that is the one that has to work. */
 const realServer = () =>
   JSON.parse(readFileSync(path.join(root, 'Frontend-Mobile/src/lib/address.json'), 'utf8')).server
-const newest = () =>
-  execFileSync('git', ['ls-remote', 'origin', 'refs/heads/main'], { cwd: root, encoding: 'utf8' }).split(
-    '\t'
-  )[0]
+const git = (...args) => execFileSync('git', args, { cwd: root, encoding: 'utf8', stdio: 'pipe' }).trim()
+const newest = () => git('ls-remote', 'origin', 'refs/heads/main').split('\t')[0]
+
+function isOnItsWay(version, commit) {
+  if (!newMinutes || !version) return false
+  try {
+    const age = Date.now() / 60000 - git('log', '-1', '--format=%ct', commit) / 60
+    git('merge-base', '--is-ancestor', version, commit)
+    return age < newMinutes
+  } catch {
+    return false
+  }
+}
 
 async function main([address = realServer(), commit = newest()]) {
   // Only the real server has to be able to send emails. The ones in tests have no key.
@@ -30,9 +45,9 @@ async function main([address = realServer(), commit = newest()]) {
     async 'runs the right version'() {
       const { live, version } = await (await ask('/api/v1/health/live')).json()
       const same = !!version && (commit.startsWith(version) || version.startsWith(commit))
-      return (
-        (live === true && same) || `it is ${version || 'an older one'}, and should be ${commit.slice(0, 7)}`
-      )
+      if (live === true && (same || isOnItsWay(version, commit))) return true
+      const wrong = `it is ${version?.slice(0, 7) || 'an older one'}, and should be ${commit.slice(0, 7)}`
+      return isReal ? wrong + '. See "The server stays on an older version" in DEPLOY.md' : wrong
     },
     async 'has its database'() {
       const answer = await ask('/api/v1/health/ready')

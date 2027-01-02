@@ -3,7 +3,7 @@ const assert = require('node:assert/strict')
 const { mkdtempSync, mkdirSync, readFileSync, rmSync, writeFileSync } = require('node:fs')
 const { tmpdir } = require('node:os')
 const path = require('node:path')
-const { checkFiles, nativeProblem, standing, tasks } = require('./phones')
+const { checkFiles, nativeProblem, standing, tasks, titleOf } = require('./phones')
 
 const root = path.join(__dirname, '..')
 const read = (file) => readFileSync(path.join(root, file), 'utf8')
@@ -131,9 +131,36 @@ test('what stands is worked out from everything that was sent', () => {
   )
 })
 
-test('nothing is sent without words, and nothing at all without the key', async () => {
-  for (const words of [undefined, '', '  ', 'x'.repeat(201), 'Taken back. x'])
-    await assert.rejects(tasks.try(words), /in one sentence/)
+test('it waits for checks that are still running, and only stops when one is red', async (t) => {
+  t.mock.method(console, 'log', () => {})
+  const wait = (...answers) => {
+    let asked = 0
+    const ask = async () => {
+      const answer = answers[Math.min(asked++, answers.length - 1)]
+      if (answer instanceof Error) throw answer
+      return answer
+    }
+    return tasks.wait({ ask, pause: 1, most: 200 }).then(() => asked)
+  }
+  assert.equal(await wait('success'), 1)
+  // Not there yet, running, and GitHub has hiccups.
+  assert.equal(await wait('', '', Error('GitHub says 502'), '', 'success'), 5)
+  for (const red of ['failure', 'cancelled', 'timed_out'])
+    await assert.rejects(wait('', red), /is red, so nothing/)
+  await assert.rejects(wait(''), /did not finish/)
+})
+
+test('without words, a fix has the title of what was merged', () => {
+  assert.equal(
+    titleOf('Merge pull request #26 from a/b\n\nSeveral accounts as circles'),
+    'Several accounts as circles'
+  )
+  assert.equal(titleOf('One word was wrong\n\nAnd more about it.'), 'One word was wrong')
+  assert.equal(titleOf('Merge pull request #26 from a/b'), 'Merge pull request #26 from a/b')
+})
+
+test('nothing is sent with words that mean something else, and nothing at all without the key', async () => {
+  await assert.rejects(tasks.try('Taken back. x'), /in other words/)
   const { EAS_CLI, EXPO_TOKEN } = process.env
   delete process.env.EAS_CLI
   delete process.env.EXPO_TOKEN
