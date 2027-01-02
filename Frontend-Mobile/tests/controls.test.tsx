@@ -156,6 +156,7 @@ test('without a connection nothing pretends to be changed', async () => {
 
 test('suspending says for how long and why, and can be lifted', async () => {
   await signIn(boss)
+  await tap('People')
   await tap(/^Mira Nair, /)
   await tap(/^Suspend or lock/)
   await type('What they read', '  Please talk to me. ')
@@ -191,6 +192,7 @@ test('suspending says for how long and why, and can be lifted', async () => {
 test('locking says when only the super admin can unlock it again', async () => {
   person = { ...person, verified: false }
   await signIn(boss)
+  await tap('People')
   await tap(/^Mira Nair, /)
   await tap(/^Suspend or lock/)
   await tap('Lock')

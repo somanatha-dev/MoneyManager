@@ -5,6 +5,8 @@ import { datePart, dayOf, during, expenses } from '@/domain/model.js'
 import { useApp } from '@/state/app'
 import { useRelease } from '@/state/release'
 import type { LedgerData } from '@/types'
+import { isAsked } from '@/domain/counted.js'
+import { CountCard } from '@/features/profile/Counted'
 import { AddressCard } from '@/features/profile/NewAddress'
 import { useLayout } from '@/theme/useLayout'
 import { Balances, HomeFoot } from './extras'
@@ -47,6 +49,11 @@ export function Home() {
         parts={[
           !!accounts.me.moving && { key: 'address', side: 'both', node: <AddressCard /> },
           !!newer && { key: 'update', side: 'both', node: <UpdateCard release={newer} /> },
+          // One question at a time, and none for somebody who has only just begun.
+          !isAsked(prefs) &&
+            !accounts.me.moving &&
+            !newer &&
+            !first && { key: 'count', side: 'both', node: <CountCard /> },
           prefs.dayFirst && day,
           !first && { key: 'due', side: 'left', node: <Upcoming current={current} /> },
           !prefs.dayFirst && day,

@@ -3,13 +3,14 @@ import { peopleOf, type PeopleActions } from '@/domain/accounts.js'
 import { devicesOf, type DeviceActions } from '@/domain/devices.js'
 import { exportsOf, type Exports } from '@/domain/exports.js'
 import { movingOf, type AddressActions } from '@/domain/moving.js'
+import type { OverviewStore } from '@/domain/overview.js'
 import { recoveryCodesOf, type RecoveryCodes } from '@/domain/recoveryCodes.js'
 import type { Reports } from '@/domain/reports.js'
 import type { RulesStore } from '@/domain/rules.js'
 import type { Me, Person } from '@/types'
 import { account } from './account'
 import { releases } from './release'
-import { reports, rules } from './reporter'
+import { overview, reports, rules } from './reporter'
 
 /** Who is signed in, and the accounts the super admin looks after. Each action throws what went wrong. */
 export type Accounts = PeopleActions & {
@@ -34,6 +35,8 @@ export type Accounts = PeopleActions & {
   reports: Reports
   /** What people can use, and how often. Only for the super admin as well. */
   rules: RulesStore
+  /** How the service is doing, in totals. Only for the super admin as well. */
+  overview: OverviewStore
   /** Codes on paper, for the super admin only. */
   recoveryCodes: RecoveryCodes
   /** Reports as files. */
@@ -50,6 +53,7 @@ export function accountsOf({ me, people }: AccountState, confirm: () => Promise<
     address: movingOf(account),
     reports,
     rules,
+    overview,
     recoveryCodes: recoveryCodesOf(account, confirm),
     exports: exportsOf(account, confirm),
     me: me ?? nobody,

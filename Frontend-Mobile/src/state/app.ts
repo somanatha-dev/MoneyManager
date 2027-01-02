@@ -21,7 +21,8 @@ import type {
   Summary,
 } from '@/types'
 
-export type View = 'Home' | 'Activity' | 'Plan' | 'Reports' | 'Bills' | 'Profile' | 'People' | 'Health' | 'You'
+export type View =
+  'Home' | 'Activity' | 'Plan' | 'Reports' | 'Bills' | 'Profile' | 'Overview' | 'People' | 'Controls' | 'Health' | 'You'
 export type Toast = {
   message: string
   /** Shows a button that takes it back. */

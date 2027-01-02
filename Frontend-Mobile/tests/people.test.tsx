@@ -85,7 +85,7 @@ beforeEach(() => {
       return me.role === 'Member' ? answer({ error: { code: 'FORBIDDEN', message: 'No.' } }, 403) : done({ people })
     if (path === '/admin/reports') return done({ reports: [] })
     if (path.endsWith('/rules')) return done({ ...{ revision: 0, off: {}, most: {}, total: {} }, used: {}, people: [] })
-    if (['/assistant', '/admin/server'].includes(path))
+    if (['/assistant', '/admin/server', '/admin/overview'].includes(path))
       return answer({ error: { code: 'NOT_FOUND', message: 'Not here.' } }, 404)
     sent.push({ path, method, body })
     if (path === '/auth/recovery') return done({ by, wait: 60 })
@@ -117,10 +117,10 @@ async function signIn(secret = password) {
   await type('Password', secret)
   await tap('Sign in')
 }
-/** The super admin begins with the people. */
 async function openPeople() {
   await open('/')
   await signIn()
+  await tap('People')
 }
 const shown = (text: string | RegExp) => screen.queryAllByText(text).length > 0
 

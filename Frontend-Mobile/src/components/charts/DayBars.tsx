@@ -9,7 +9,8 @@ import { Press } from '../Press'
 import { Text } from '../Text'
 import { Axis } from './Axis'
 
-type Point = { key: string; name: string; amount: number | null; future?: boolean }
+/** `none` says why there is no number. */
+type Point = { key: string; name: string; amount: number | null; future?: boolean; none?: string }
 const highestOf = (points: { amount?: number | null }[]) =>
   points.reduce((best, point, i) => ((point.amount || 0) > (points[best].amount || 0) ? i : best), 0)
 
@@ -96,14 +97,14 @@ export function DayBars({
               key={point.key}
               shrink={1}
               haptic="select"
-              disabled={point.future || !pick}
+              disabled={point.future || !!point.none || !pick}
               selected={picked === i}
-              label={point.name + ', ' + (point.future ? 'still to come' : fmt(amount))}
+              label={point.name + ', ' + (point.none ?? (point.future ? 'still to come' : fmt(amount)))}
               onPress={() => pick?.(picked === i ? null : i)}
               style={styles.slot}
             >
               <View style={[styles.fill, picked != null && picked !== i && styles.dim]}>
-                {point.future ? null : amount ? (
+                {point.future || point.none ? null : amount ? (
                   <View style={[styles.space, { left: `${gap}%`, right: `${gap}%` }]}>
                     <Rise
                       {...shared}

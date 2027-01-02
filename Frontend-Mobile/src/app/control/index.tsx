@@ -1,4 +1,4 @@
-import { People } from '@/features/profile/People'
+import { Overview } from '@/features/control/Overview'
 import { appScreen } from '@/shell/appScreen'
 
-export default appScreen(People, 'first')
+export default appScreen(Overview, 'first')

@@ -26,7 +26,7 @@ const money: TabNames = {
   plan: ['Plan', 'wallet'],
   reports: ['Reports', 'bars'],
 }
-const names = controlPages.map(([title, icon]) => [title === 'People' ? 'index' : title.toLowerCase(), [title, icon]])
+const names = controlPages.map(([title, icon]) => [title === 'Overview' ? 'index' : title.toLowerCase(), [title, icon]])
 const control: TabNames = Object.fromEntries(names)
 
 type BarProps = BottomTabBarProps & { tabs: TabNames }

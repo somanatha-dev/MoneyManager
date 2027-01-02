@@ -175,6 +175,8 @@ export type Preferences = {
   showInsights: boolean
   /** Whether error reports may be sent. They are, until somebody switches them off. */
   reports?: boolean
+  /** Whether it may be counted which parts of the app they use. Nothing until they were asked. */
+  counted?: boolean
   /** Nightly notifications from this phone. */
   notify?: boolean
   version?: number
@@ -229,6 +231,10 @@ export type Person = {
   moving?: Moving
   /** Nobody can use the account for a while. */
   stopped?: Stopped
+  /** The last day on which they used the app, on how many devices they are signed in, and the version of their app. */
+  seen?: string
+  devices?: number
+  app?: string
   /** The account is deleted, and everything in it is erased on this day. */
   erasedOn?: string
   revision?: number

@@ -4,8 +4,10 @@ import { Switch } from '@/components/controls'
 import { Form } from '@/components/fields'
 import { Sheet } from '@/components/Sheet'
 import { Text } from '@/components/Text'
+import { countName, countPromise } from '@/domain/counted.js'
 import { historyName, historyText, privacy, reportsPromise } from '@/domain/privacy.js'
 import { useApp } from '@/state/app'
+import { CountSwitch } from './Counted'
 
 /** The switch for error reports, in Profile and next to what is said about them. */
 export function ReportsSwitch() {
@@ -16,7 +18,7 @@ export function ReportsSwitch() {
 
 /** What is kept, who sees it, and how to leave. */
 export function Privacy() {
-  const { open } = useApp()
+  const { open, control } = useApp()
   return (
     <Sheet title="Your privacy">
       <Form gap={20}>
@@ -44,6 +46,10 @@ export function Privacy() {
           text={reportsPromise}
           end={<ReportsSwitch />}
         />
+        {/* The super admin is not one of those who are counted. */}
+        {!control && (
+          <RowItem lead={<Tile icon="people" />} title={countName} text={countPromise} end={<CountSwitch />} />
+        )}
       </Form>
     </Sheet>
   )

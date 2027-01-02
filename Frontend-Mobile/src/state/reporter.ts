@@ -1,3 +1,4 @@
+import { createOverview } from '@/domain/overview.js'
 import { createReporter } from '@/domain/report.js'
 import { createReports } from '@/domain/reports.js'
 import { createRules } from '@/domain/rules.js'
@@ -22,6 +23,8 @@ export const reporter = createReporter({
 export const reports = createReports(account)
 /** What is switched off or limited, also only for the super admin. */
 export const rules = createRules(account)
+/** How the service is doing, in totals. Also only for the super admin. */
+export const overview = createOverview(account)
 
 type Handler = (error: unknown, isFatal?: boolean) => void
 type Phone = {

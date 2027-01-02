@@ -10,6 +10,8 @@ const paths: Record<View, Href> = {
   Bills: '/plan/bills',
   Profile: '/profile',
   People: '/people',
+  Overview: '/control',
+  Controls: '/control/controls',
   Health: '/control/health',
   You: '/control/you',
 }
@@ -25,11 +27,12 @@ function once(step: string, go: () => void) {
   go()
 }
 
-/** Between the three tabs of the super admin page. */
+/** Between the tabs of the super admin page. */
 export function goToControl(view: View) {
+  const own = view === 'Controls' || view === 'Health' || view === 'You'
   once(view, () => {
     showPage(view)
-    router.navigate(view === 'Health' || view === 'You' ? paths[view] : '/control')
+    router.navigate(view === 'People' ? '/control/people' : own ? paths[view] : '/control')
   })
 }
 

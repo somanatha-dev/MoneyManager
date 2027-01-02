@@ -16,7 +16,8 @@ export function ControlTabs() {
         sceneStyle: { backgroundColor: canvas },
       }}
     >
-      <Tabs.Screen name="index" options={{ title: 'People' }} />
+      <Tabs.Screen name="index" options={{ title: 'Overview' }} />
+      <Tabs.Screen name="people" options={{ title: 'People' }} />
       <Tabs.Screen name="controls" options={{ title: 'Controls' }} />
       <Tabs.Screen name="health" options={{ title: 'Health' }} />
       <Tabs.Screen name="you" options={{ title: 'You' }} />
