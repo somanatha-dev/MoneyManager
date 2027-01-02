@@ -235,7 +235,10 @@ export const several = {
   go: (id: string) => go(id),
   /** The first page of this account is on screen, so its circle can go. */
   drawn(id: string) {
-    if (state.going === id && state.open === id) later(arrive, Math.max(0, begun + moves.least - Date.now()))
+    if (state.going !== id || state.open !== id) return
+    const rest = begun + moves.least - Date.now()
+    if (rest > 0) later(arrive, rest)
+    else arrive()
   },
   /**
    * Reads the copies of the other accounts while the phone has nothing else to do, one after the other. Opening one of them

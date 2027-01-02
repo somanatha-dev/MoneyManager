@@ -184,7 +184,7 @@ test('an amount has its commas while it is typed, and the cursor stays behind th
   assert.equal(raw, '150000.75')
   /** The cursor is at the sign | before and afterwards. */
   const edit = (before, after, forward) => {
-    const [old, text] = [before.replace('|', ''), after.replace('|', '')]
+    const [old, text] = [before.replaceAll('|', ''), after.replaceAll('|', '')]
     const plain = old.replaceAll(',', '')
     const typed = typeAmount(plain, text, after.indexOf('|'), forward)
     if (!forward && old !== text) assert.equal(caretIn(old, text), after.indexOf('|'), 'a phone finds it too')

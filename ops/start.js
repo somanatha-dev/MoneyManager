@@ -45,7 +45,6 @@ const quietly = (task) => {
     return ''
   }
 }
-/** Why the app was closed, in the words of the phone, or nothing. */
 /** Why the app was closed, or why its pages went away while it stayed open and empty. */
 function crash() {
   const closed = quietly(() => adb('logcat', '-b', 'crash', '-d', '-v', 'raw')).trim()
