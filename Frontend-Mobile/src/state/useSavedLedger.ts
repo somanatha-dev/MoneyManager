@@ -15,7 +15,7 @@ import { account } from './account'
 import { accountsOf } from './accounts'
 import { homeDefaults, type AppState, type SaveLedger, type Toast } from './app'
 import type { AnySheet, SheetKind, SheetStack } from './sheets'
-import { loadPhone, loadReminders, store, type ReminderState } from './store'
+import { loadPhone, loadReminders, schemeOf, store, type ReminderState } from './store'
 import { useClock } from './useClock'
 import { useLedgerView } from './useLedgerView'
 import { useNightlyReminder } from './useNightlyReminder'
@@ -61,7 +61,7 @@ export function useSavedLedger(
 ): AppState {
   const now = useClock()
   const today = now.slice(0, 10)
-  const phone = useColorScheme() === 'dark' ? 'dark' : 'light'
+  const phone = useColorScheme()
   const [kept] = useState(loadPhone)
   const [device, setDevice] = useState(kept.prefs)
   // Shown behind the first questions of a new account. It is empty, and never saved.
@@ -82,7 +82,7 @@ export function useSavedLedger(
   const confirm = () => new Promise<boolean>((done) => push({ kind: 'confirm', done }))
   const accounts = accountsOf(online, confirm)
   const { view, setReportFrom, startOver, applyFilters } = useLedgerView(db, today)
-  const scheme = prefs.theme || phone
+  const scheme = schemeOf(prefs.theme, phone)
   const sheetOpen = sheets.length > 0
 
   useNightlyReminder({
@@ -288,7 +288,7 @@ export function useSavedLedger(
     restore,
     changePrefs,
     setTheme(theme, from) {
-      const to = theme || phone
+      const to = schemeOf(theme, phone)
       turnTheme({ now: scheme, to, page: paletteFor(to, control).page, from, change: () => changePrefs({ theme }) })
     },
     navigate(to, source = null) {

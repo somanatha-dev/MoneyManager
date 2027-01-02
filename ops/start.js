@@ -101,14 +101,14 @@ const press = async ({ at }) => {
 }
 const tap = async (words) => press(await see(words))
 /** For something in a page that may still be scrolling. Like a person, it taps again when nothing happens. */
-async function open(words, expected) {
+async function open(words, expected, seconds = 12) {
   let why = ''
   for (let i = 0; i < 4; i++) {
     let [before, now] = [null, await see(words)]
     for (let j = 0; j < 5 && String(before?.at) !== String(now.at); j++)
       [before, now] = [now, await see(words)]
     await press(now)
-    const came = await see(expected, 12).catch((error) => {
+    const came = await see(expected, seconds).catch((error) => {
       if (error.ofTheApp) throw error
       why = `It was tapped at ${now.at}. ${error.message}`
     })
@@ -267,6 +267,18 @@ async function use(apk) {
       await gone('Back')
       await see('Add an entry')
     })
+    await step('The form for an entry offers what was used last, and says where the keys write', async () => {
+      await open('Add an entry', 'Save and next')
+      // The category of the only entry. It comes first, and then the form is ready for the next one.
+      for (const key of ['7', '00']) await tap(key)
+      await tap('Dining')
+      await open('Save and next', /^Dining, /)
+      for (let i = 0; i < 20 && !(await store.entries.countDocuments({ amount: 70000 })); i++)
+        await sleep(700)
+      if (!(await store.entries.countDocuments({ amount: 70000 }))) throw Error('The entry did not arrive.')
+      await tap('Close')
+      await gone('Save and next')
+    })
     await step(
       'An amount gets its commas, and the cursor stays behind the digit that was typed',
       async () => {
@@ -303,7 +315,8 @@ async function use(apk) {
         goTo('profile')
         await open(/^Switch to Test boss/, 'Health')
         await whole('Health', 'Create account')
-        await open('Switch account', 'Choose an account')
+        // The rays around the circles turn for a while, and the screen can only be read once they rest.
+        await open('Switch account', 'Choose an account', 40)
         await open('Test owner', 'Add an entry')
         await gone('Choose an account')
         await whole('Add an entry', /^No spending limit yet/)

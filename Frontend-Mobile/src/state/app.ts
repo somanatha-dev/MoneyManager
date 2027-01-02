@@ -106,8 +106,8 @@ export type AppState = {
   /** Puts another ledger in the place of this one, and says so. Throws what went wrong. */
   restore: (ledger: LedgerData, message?: string) => Promise<void>
   changePrefs: (change: Partial<Preferences>) => void
-  /** No theme follows the phone. `from` is where on the screen it was pressed: the colours spread from there. */
-  setTheme: (theme: Scheme | undefined, from?: Point) => void
+  /** `from` is where on the screen it was pressed: the colours spread from there. */
+  setTheme: (theme: Preferences['theme'], from?: Point) => void
   /** Opens a sheet that asks for the password, and says whether it was right. */
   askPassword: () => Promise<boolean>
   signOut: () => void

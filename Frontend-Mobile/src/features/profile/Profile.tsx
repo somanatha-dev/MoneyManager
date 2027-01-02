@@ -51,7 +51,9 @@ function ProfileHero() {
         <Backdrop colours={hero.backdrop} />
         <PageHead plain title="Profile" back="Home" />
         <View style={styles.identity}>
-          <Ring size={panel ? 200 : 172} colour={colourIn(list, me)}>{initials(me.name).charAt(0)}</Ring>
+          <Ring size={panel ? 200 : 172} colour={colourIn(list, me)}>
+            {initials(me.name).charAt(0)}
+          </Ring>
           <Text center accessibilityRole="header" style={[display(31, -0.035, 1.15), { marginTop: 6 }]}>
             {me.name}
           </Text>
@@ -194,10 +196,10 @@ function Setting({ icon, name, text, onPress, first, children }: SettingProps) {
 }
 
 const themes = [
-  { value: '', title: 'Same as the phone' },
   { value: 'light', title: 'Light' },
   { value: 'dark', title: 'Dark' },
-]
+  { value: 'phone', title: 'Same as the phone' },
+] as const
 
 function AppLock({ first }: { first?: boolean }) {
   const { accounts, open } = useApp()
@@ -217,7 +219,7 @@ function AppLock({ first }: { first?: boolean }) {
 
 function Appearance() {
   const { prefs, setTheme, open } = useApp()
-  const theme = prefs.theme || ''
+  const theme = prefs.theme || 'light'
   return (
     <Setting
       icon="moon"
@@ -227,8 +229,8 @@ function Appearance() {
         open('choice', {
           title: 'Appearance',
           value: theme,
-          options: themes,
-          choose: (value) => setTheme((value || undefined) as 'light' | 'dark' | undefined),
+          options: [...themes],
+          choose: (value) => setTheme(value as typeof theme),
         })
       }
     />
