@@ -57,7 +57,7 @@ Screens have one column on phones, two from 700 points, and a side rail from 960
 
 ## Several accounts
 
-`src/state/account.ts` holds the accounts of this phone. One is open, or none while the circles are on screen (`src/features/accounts`). Everything else asks `account`, which is always the open one, and never has to know that there are others. Between two of them nobody is open for a moment, so every page, sheet and chat lets go of the one before. What an account could not send goes out later with its own key, also while another is open.
+`src/state/account.ts` holds the accounts of this phone. One is open, or none while the circles are on screen (`src/features/accounts`). Everything else asks `account`, which is always the open one, and never has to know that there are others. From one to another, the circle of the next one covers everything. Then the sheets and the chat of the one before go, the first page is drawn, and the circle leaves as soon as that page is there. The copies of the others are read ahead, while the circles are on screen. What an account could not send goes out later with its own key, also while another is open.
 
 ## Two sides
 
@@ -72,6 +72,7 @@ Cards come into place with `Enter`, and whatever lies over the pages fades with 
 - Every button is `Press`. The phone itself moves it under the finger, so it answers even while the app is drawing.
 - Move between screens only with `src/lib/navigate.ts`, and open sheets with `open()` from `useApp()`. Both ignore the second half of a double tap.
 - A page is drawn ahead of time, and one that is out of sight takes in changes later. See `src/shell/appScreen.tsx`.
+- Every page starts over for the next account, and while nobody is open there are no pages at all.
 - A form reads what was typed last when it saves, not what is on the screen.
 - `npm.cmd run lint` fails on code that React cannot speed up by itself.
 
