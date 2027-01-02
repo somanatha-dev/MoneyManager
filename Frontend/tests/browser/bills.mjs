@@ -58,6 +58,9 @@ run({
       assert.deepEqual([row.amount, row.bill.due], [79900, '2026-12-29'])
       await click('Paid')
       await see('Was due 29 Dec 2026')
+      // Each month says its name and what it came to, and each date its month.
+      assert.equal(await p.locator('.month-head').first().innerText(), 'December\n₹799')
+      assert.match(await p.locator('.bill-list .row .day-stamp').first().innerText(), /^DEC\n27\n/)
       await click('Undo')
       assert.equal(paid(await load()).length, 0)
       assert.equal(await front(p), 'Home Wi-Fi')
@@ -151,14 +154,15 @@ run({
         (await p.locator('.bills-sheet .row').filter({ hasText: 'Home Wi-Fi' }).allInnerTexts()).map((text) =>
           Number(text.match(/\d+/)[0])
         )
-      assert.deepEqual(await days(), [29, 29])
+      // Whole months, so that each one comes to what it says.
+      assert.deepEqual(await days(), [29, 29, 28])
       await click('Edit')
       await tap('A day later')
       await tap('Just this one')
       await tap('Save')
       await closed()
-      // Only December moves. January keeps its usual day.
-      assert.deepEqual(await days(), [30, 29])
+      // Only December moves. The others keep their usual day.
+      assert.deepEqual(await days(), [30, 29, 28])
       assert.equal((await load()).bills[0].changes['2026-12-29'].due, '2026-12-30')
     },
   },
