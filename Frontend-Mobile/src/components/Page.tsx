@@ -204,8 +204,10 @@ export function ListPage<T>({ head, intro, note, data, keyOf, render, empty, end
           style={styles.fill}
           showsVerticalScrollIndicator={false}
           keyboardShouldPersistTaps="handled"
-          initialNumToRender={6}
-          windowSize={7}
+          // A few days at a time, so that the phone can answer in between.
+          initialNumToRender={5}
+          maxToRenderPerBatch={3}
+          windowSize={5}
           contentContainerStyle={[{ gap: 12, paddingBottom: dockSpace }, !split && [edges, { paddingTop: insets.top }]]}
           ListHeaderComponent={
             split && !note ? undefined : (

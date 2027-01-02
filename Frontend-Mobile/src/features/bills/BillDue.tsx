@@ -19,6 +19,7 @@ export function BillDue({ item, first }: { item: BillItem; first?: boolean }) {
   return (
     <RowItem
       first={first}
+      when={item.due}
       lead={<DayStamp day={item.due} warn={item.due < today} />}
       title={item.b.name}
       text={amount + ', ' + lowerFirst(relative(item.due, today))}

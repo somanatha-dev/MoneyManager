@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { CloseButton, Dialog } from '../../components/Dialog.jsx'
 import { Segments } from '../../components/controls.jsx'
-import { Field, FormError } from '../../components/fields.jsx'
+import { BigAmount, Field, FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { rankCategories } from '../../domain/categories.js'
 import { label, levels, names, outstanding, twelve } from '../../domain/model.js'
@@ -13,28 +13,6 @@ import { useEntry } from './useEntry.js'
 
 const kinds = ['Expense', 'Bill', 'Other']
 const otherTypes = Object.entries(names).filter(([type]) => type !== 'expense')
-
-function AmountField({ value, change, problem }) {
-  const { prefs } = useApp()
-  return (
-    <label className={'big-amount' + (problem ? ' nag' : '')} data-long={value.length > 7 || undefined}>
-      <span aria-hidden="true">₹</span>
-      <input
-        aria-label="Amount"
-        data-focus=""
-        type={prefs.hidden ? 'password' : 'text'}
-        // The keypad below replaces the phone keyboard.
-        inputMode={matchMedia('(max-width: 699px)').matches ? 'none' : 'decimal'}
-        autoComplete={prefs.hidden ? 'new-password' : 'off'}
-        maxLength={13}
-        placeholder="0"
-        value={value}
-        style={{ width: `${Math.max(1, value.length) * 0.62 + 0.15}em` }}
-        onChange={(event) => change(event.target.value.replace(/[,\s₹]/g, ''))}
-      />
-    </label>
-  )
-}
 
 function WhenFields({ form }) {
   const { today } = useApp()
@@ -306,7 +284,15 @@ export function Entry({ modal, back }) {
             />
           )}
           {showWhen && <WhenFields form={form} />}
-          <AmountField value={draft.value} change={(value) => change({ value })} problem={problem.field === 'amount'} />
+          <BigAmount
+            focus
+            label="Amount"
+            value={draft.value}
+            change={(value) => change({ value })}
+            className={problem.field === 'amount' ? 'nag' : ''}
+            // The keypad below replaces the phone keyboard.
+            inputMode={matchMedia('(max-width: 699px)').matches ? 'none' : 'decimal'}
+          />
           <p className="sr-only" role="alert">
             {nagsVisibly ? problem.text : ''}
           </p>

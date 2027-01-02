@@ -4,9 +4,10 @@ import type { Me } from '@/types'
 import { request } from '@/lib/api'
 import { coverFor } from '@/lib/covered'
 import { thisPhone } from '@/lib/device'
+import { whenQuiet } from '@/lib/quiet'
 import { clearReminders } from '@/lib/reminders'
 import { oldSession, sessionSafe } from '@/lib/secret'
-import { begin, mark } from '@/lib/probe'
+import { begin as start, mark } from '@/lib/probe'
 import { lock } from './lock'
 import { disk, loadPhone } from './store'
 
@@ -22,6 +23,8 @@ type State = {
   choosing: boolean
   /** The app is on its way to this account. Its circle covers the change. */
   going: string
+  /** That circle covers everything now, so what is below it may change. */
+  covered: boolean
   /** Somebody signs in to one more, or again to the one with this address. */
   adding: { email: string } | null
   /** Somebody has just deleted their account here. It is the day on which it is erased for good. */
@@ -29,8 +32,11 @@ type State = {
 }
 
 const place = 'signed-in'
-/** How long the chosen circle is on screen. The first part is for drawing it, before the pages change below it. */
-export const moves = { begin: 90, all: 620 }
+/**
+ * How long the chosen circle is on screen, in milliseconds. After `begin` it covers everything, and the pages below it may
+ * change. It goes as soon as the first one is drawn, but not before `least`, because that would only be a flash.
+ */
+export const moves = { begin: 70, least: 320, most: 2000 }
 
 const nothing = { read: () => null, write: () => {}, remove() {} }
 const nobody = createAccount({
@@ -57,7 +63,7 @@ function readList(): Listed[] {
   return list
 }
 
-let state: State = { list: readList(), open: '', choosing: false, going: '', adding: null, closed: '' }
+let state: State = { list: readList(), open: '', choosing: false, going: '', covered: false, adding: null, closed: '' }
 const watching = new Set<() => void>()
 function set(change: Partial<State>) {
   if (change.list && change.list !== state.list) disk.write(place, change.list)
@@ -92,7 +98,7 @@ function ended(id: string, closed: string) {
   const forGood = byHand.delete(id) || !!closed
   const list = forGood ? withoutAccount(state.list, id) : signedOutOf(state.list, id)
   const wasOpen = state.open === id
-  set({ list, closed, ...(wasOpen ? { open: '', going: '' } : {}) })
+  set({ list, closed, ...(wasOpen ? { open: '', going: '', covered: false } : {}) })
   if (!wasOpen) return
   lock.use('')
   show(nobody)
@@ -119,9 +125,17 @@ function show(next: Account) {
 
 let timers: ReturnType<typeof setTimeout>[] = []
 const later = (work: () => void, time: number) => void timers.push(setTimeout(work, time))
+let begun = 0
+function arrive() {
+  timers.forEach(clearTimeout)
+  timers = []
+  mark('uncover')
+  coverFor(0)
+  set({ going: '', covered: false })
+}
 /**
- * Opens another account. For a moment nobody is open, so that every page, sheet and chat lets go of the one before. The
- * circle of the new one covers that.
+ * Opens another account. Its circle covers the change. First the sheets and the chat of the one before go, and then the
+ * pages are drawn once, for the new one. See useSavedLedger and appScreen.
  */
 function go(id: string, known = false) {
   const item = state.list.find((other) => other.id === id)
@@ -130,17 +144,13 @@ function go(id: string, known = false) {
   if (state.open === id) return set({ choosing: false, adding: null })
   timers.forEach(clearTimeout)
   timers = []
-  open.flush()
-  begin('switch ' + item.name.replace(' ', '_'))
-  coverFor(moves.all)
+  coverFor(moves.most)
+  begun = Date.now()
+  start('switch ' + item.name.replace(' ', '_'))
+  // The circles lie over everything already.
+  const begin = state.choosing ? 0 : moves.begin
   set({ going: id, adding: null, closed: '' })
-  mark('going')
-  later(() => {
-    set({ open: '', choosing: false })
-    show(nobody)
-    lock.use('')
-    mark('nobody')
-  }, moves.begin)
+  later(() => set({ covered: true }), begin)
   later(() => {
     lock.use(id)
     // Whoever has just typed the password does not have to unlock it as well.
@@ -148,13 +158,12 @@ function go(id: string, known = false) {
     const next = accountOf(item)
     mark('read')
     show(next)
-    set({ open: id })
+    set({ open: id, choosing: false })
     mark('shown')
-  }, moves.begin + 30)
-  later(() => {
-    mark('uncover')
-    set({ going: '' })
-  }, moves.all)
+    // The sheets and the page on top of the one before had a moment to go.
+  }, begin + 20)
+  // For the case that nobody says that it is drawn.
+  later(arrive, moves.most)
 }
 
 /** Somebody has just signed in. */
@@ -168,7 +177,7 @@ function enter(data: SignedIn) {
   if (state.open && state.open !== me.id) return go(me.id, true)
   lock.use(me.id)
   lock.open()
-  coverFor(moves.all)
+  coverFor(moves.least)
   show(account)
   set({ open: me.id, choosing: false, adding: null, closed: '' })
 }
@@ -189,6 +198,8 @@ export const account: Account = {
     listeners.add(listener)
     return () => void listeners.delete(listener)
   },
+  /** Before the app may be closed at any time. The one that was open before may still have something to write, too. */
+  flush: () => running.forEach((one) => one.flush()),
   lastEmail: () => state.adding?.email ?? state.list[0]?.email ?? disk.read('owner')?.email ?? '',
   /** An answer that comes after another account was opened must not reach that one. */
   async call(path, options) {
@@ -228,10 +239,30 @@ export const several = {
   },
   isFull: () => state.list.length >= mostAccounts,
   go: (id: string) => go(id),
+  /** The first page of this account is on screen, so its circle can go. */
+  drawn(id: string) {
+    if (state.going === id && state.open === id) later(arrive, Math.max(0, begun + moves.least - Date.now()))
+  },
+  /**
+   * Reads the copies of the other accounts while the phone has nothing else to do, one after the other. Opening one of them
+   * is then only drawing it. Gives back how to stop that.
+   */
+  prepare() {
+    let stop = () => {}
+    const next = () => {
+      const item = state.list.find((other) => !other.out && !running.has(other.id))
+      if (!item) return
+      stop = whenQuiet(() => {
+        accountOf(item)
+        next()
+      })
+    }
+    next()
+    return () => stop()
+  },
   /** Back to the circles. What is open stays as it is for the next time. */
   choose() {
     if (!state.open || state.list.length < 2) return
-    open.flush()
     set({ choosing: true, open: '' })
     show(nobody)
     lock.use('')

@@ -1,5 +1,6 @@
-import { cloneElement, useId } from 'react'
+import { cloneElement, useId, useLayoutEffect, useRef, useState } from 'react'
 import { useApp } from '../app/context.js'
+import { grouped, typeAmount } from '../domain/model.js'
 import { Icon } from './icons.jsx'
 
 export function Field({ label: title, children, hint }) {
@@ -14,24 +15,76 @@ export function Field({ label: title, children, hint }) {
   )
 }
 
-export function AmountInput({ value, change, label: title, focus, placeholder = '0.00', ...props }) {
+/**
+ * The field itself, with commas in the number while it is typed. Whoever uses it only ever sees the number without them.
+ * While amounts are hidden there are no commas, because the dots would show where they are.
+ */
+export function AmountBox({ value, change, style, ...props }) {
   const { prefs } = useApp()
+  const input = useRef(null)
+  const [caret, setCaret] = useState(null)
+  // Otherwise the cursor would jump to the end as soon as a comma comes or goes.
+  useLayoutEffect(() => {
+    if (caret && document.activeElement === input.current) input.current.setSelectionRange(caret.at, caret.at)
+  }, [caret])
+  const shown = prefs.hidden ? value : grouped(value)
+  return (
+    <input
+      {...props}
+      ref={input}
+      type={prefs.hidden ? 'password' : 'text'}
+      autoComplete={prefs.hidden ? 'new-password' : 'off'}
+      // Up to ten digits with their commas, and the paise
+      maxLength={18}
+      value={shown}
+      style={style?.(shown)}
+      onChange={({ target, nativeEvent }) => {
+        const forward = nativeEvent.inputType === 'deleteContentForward'
+        const typed = typeAmount(value, target.value, target.selectionStart, forward)
+        if (!prefs.hidden) setCaret({ at: typed.caret })
+        change(typed.raw)
+      }}
+    />
+  )
+}
+
+export function AmountInput({ value, change, label: title, focus, placeholder = '0.00', ...props }) {
   return (
     <span className="amount-input">
       <span aria-hidden="true">₹</span>
-      <input
+      <AmountBox
         {...props}
         aria-label={title}
         data-focus={focus ? '' : undefined}
-        type={prefs.hidden ? 'password' : 'text'}
         inputMode="decimal"
-        autoComplete={prefs.hidden ? 'new-password' : 'off'}
-        maxLength={15}
         placeholder={placeholder}
         value={value}
-        onChange={(event) => change(event.target.value.replaceAll(',', ''))}
+        change={change}
       />
     </span>
+  )
+}
+
+/** As wide as what is in it, for a large amount in the middle of a dialog. */
+const snug = (shown) => {
+  const commas = shown.split(',').length - 1
+  return { width: `${Math.max(1, shown.length - commas) * 0.62 + commas * 0.28 + 0.15}em` }
+}
+/** The one amount that a dialog is about. */
+export function BigAmount({ value, change, label: title, focus, inputMode = 'decimal', className = '' }) {
+  return (
+    <label className={('big-amount ' + className).trim()} data-long={value.length > 5 || undefined}>
+      <span aria-hidden="true">₹</span>
+      <AmountBox
+        aria-label={title}
+        data-focus={focus ? '' : undefined}
+        inputMode={inputMode}
+        placeholder="0"
+        value={value}
+        change={change}
+        style={snug}
+      />
+    </label>
   )
 }
 

@@ -60,7 +60,7 @@ export function useSavedLedger(
   const { me, offline, waiting, problem: refused } = online
   const started = !!online.db
   const who = me?.id ?? ''
-  const { list } = useSeveral()
+  const { list, covered } = useSeveral()
   // What was asked already is kept for each account. Before there could be several, it was one for the phone.
   const [asked, setAsked] = useState({ who, reminders: loadReminders(who) })
   if (asked.who !== who) setAsked({ who, reminders: loadReminders(who) })
@@ -165,20 +165,25 @@ export function useSavedLedger(
 
   // ---- Keeping up with the server
 
-  // Another account is open, or none. Nothing of the one before stays on screen.
+  // Nothing of one account stays on screen for the next. `home` also goes back to the first page.
   const before = useRef({ who, control })
-  const letGo = useEffectEvent((wasControl: boolean) => {
+  const letGo = useEffectEvent((home: boolean) => {
     clear()
     setToast(null)
     setError('')
     startOver()
-    // Whoever is next begins on the first page. The super admin page goes away as a whole.
-    if (!wasControl) goTo('Home')
+    if (home) goTo('Home')
   })
+  // Another one is on its way, and nobody sees this any more. The super admin page goes away as a whole.
+  const leaves = useEffectEvent(() => who && letGo(!control))
+  useEffect(() => {
+    if (covered) leaves()
+  }, [covered])
+  // Nobody is open, or another one is. Then its pages are there already, and it is on the first one.
   useEffect(() => {
     const last = before.current
     before.current = { who, control }
-    if (last.who && last.who !== who) letGo(last.control)
+    if (last.who && last.who !== who) letGo(!who && !last.control)
   }, [who, control])
 
   // Asks what is new when the app opens or comes back, and now and then while it is open.

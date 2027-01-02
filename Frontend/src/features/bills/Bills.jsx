@@ -1,13 +1,14 @@
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
-import { DayStamp, Payday } from '../../components/cards.jsx'
+import { DayStamp, MonthHead, Payday } from '../../components/cards.jsx'
 import { Empty, IconButton, Segments, Switch } from '../../components/controls.jsx'
 import { Icon } from '../../components/icons.jsx'
+import { lowerFirst } from '../../components/words.js'
 import { nextPayday } from '../../domain/allowance.js'
 import { billCards, billIcon } from '../../domain/billCards.js'
-import { cadence, fullDate, retire } from '../../domain/bills.js'
+import { agenda, agendaEnd, byMonth, cadence, fullDate, monthName, relative, retire } from '../../domain/bills.js'
 import { billCommand } from '../../domain/commands.js'
-import { advance, datePart, effective, label, lastDay, newest, shift, sum } from '../../domain/model.js'
+import { advance, datePart, effective, label, lastDay, newest, sum } from '../../domain/model.js'
 import { BillStack, StackDots } from './BillStack.jsx'
 import { NextWeeks } from './NextWeeks.jsx'
 import { useBillStack } from './useBillStack.js'
@@ -44,8 +45,7 @@ function Upcoming({ match, bring }) {
   const payday = nextPayday(db, today)
   const salary = payday && effective(db.rates, datePart(payday)).salary
   const list = items.filter((item) => match(item.b.name))
-  const near = all ? list : list.filter((item) => item.due <= shift(today, 40))
-  const cut = near.findIndex((item) => item.due >= payday)
+  const near = all ? list : list.filter((item) => item.due <= agendaEnd(today))
   const row = (item) => (
     <button
       type="button"
@@ -60,26 +60,31 @@ function Upcoming({ match, bring }) {
       <span className="row-text">
         <strong>{item.b.name}</strong>
         <small>
-          {item.due < today ? 'Late, ' : ''}
-          {cadence(item.b.interval)}
+          {item.due < today ? 'Late, ' + lowerFirst(cadence(item.b.interval)) : cadence(item.b.interval)}
           {!item.amount ? ', no price yet' : item.estimate ? ', estimate' : ''}
         </small>
       </span>
       <span className="row-amount">{item.amount ? fmt(item.amount) : ''}</span>
     </button>
   )
-  const at = cut < 0 ? near.length : cut
   const paused = db.bills.filter((b) => b.status === 'paused' && match(b.name))
   return (
     <>
-      {near.slice(0, at).map(row)}
-      {payday && near.length > 0 && (
-        <Payday day={payday} amount={salary ? fmt(salary, true) : ''}>
-          <strong>Payday</strong>
-          <small>{label(payday, { month: 'long' })} starts here</small>
-        </Payday>
-      )}
-      {near.slice(at).map(row)}
+      {agenda(near, payday).map(({ month, list: days, total, about }) => (
+        <section className="month-part" key={month}>
+          <MonthHead title={monthName(month, today)} amount={total ? (about ? 'about ' : '') + fmt(total) : ''} />
+          {days.map(({ day, item }) =>
+            item ? (
+              row(item)
+            ) : (
+              <Payday key="payday" day={day} amount={salary ? fmt(salary, true) : ''}>
+                <strong>Payday</strong>
+                <small>{relative(day, today)}</small>
+              </Payday>
+            )
+          )}
+        </section>
+      ))}
       {!list.length && <Empty icon="calendar">Nothing is due.</Empty>}
       {list.length > near.length && (
         <button type="button" className="text-button" onClick={() => showAll(true)}>
@@ -106,20 +111,41 @@ function Upcoming({ match, bring }) {
   )
 }
 
+const page = 40
+
 function Paid({ match }) {
-  const { db, fmt, open } = useApp()
+  const { db, today, fmt, open } = useApp()
+  const [shown, show] = useState(page)
   const rows = db.rows.filter((row) => row.bill && match(row.bill.name)).sort(newest)
   if (!rows.length) return <Empty icon="check">Paid bills will show here.</Empty>
-  return rows.map((row) => (
-    <button type="button" className="row" key={row.id} onClick={() => open('entry', { id: row.id })}>
-      <DayStamp day={row.date} />
-      <span className="row-text">
-        <strong>{row.bill.name}</strong>
-        <small>{row.bill.due ? 'Was due ' + fullDate(row.bill.due) : 'Refill, ' + fullDate(row.date)}</small>
-      </span>
-      <span className="row-amount">{fmt(row.amount)}</span>
-    </button>
+  // Whole months, because each one has its total.
+  const last = datePart(rows[Math.min(shown, rows.length) - 1].date)
+  const end = rows.filter((row) => datePart(row.date) >= last).length
+  const parts = byMonth(rows.slice(0, end), (row) => row.date).map(({ month, list }) => (
+    <section className="month-part" key={month}>
+      <MonthHead title={monthName(month, today)} amount={fmt(sum(list))} />
+      {list.map((row) => (
+        <button type="button" className="row" key={row.id} onClick={() => open('entry', { id: row.id })}>
+          <DayStamp day={row.date} />
+          <span className="row-text">
+            <strong>{row.bill.name}</strong>
+            <small>{row.bill.due ? 'Was due ' + fullDate(row.bill.due) : 'Refill'}</small>
+          </span>
+          <span className="row-amount">{fmt(row.amount)}</span>
+        </button>
+      ))}
+    </section>
   ))
+  return (
+    <>
+      {parts}
+      {rows.length > end && (
+        <button type="button" className="text-button" onClick={() => show(end + page * 2)}>
+          Show earlier bills
+        </button>
+      )}
+    </>
+  )
 }
 
 function Schedules({ match }) {

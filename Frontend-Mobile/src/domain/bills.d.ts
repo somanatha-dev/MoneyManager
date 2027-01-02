@@ -19,4 +19,12 @@ export function recordBill(
   today: string,
   existingId?: string
 ): LedgerData
+export const monthName: (month: string, today: string) => string
+export function byMonth<Item>(list: Item[], dayOf: (item: Item) => string): { month: string; list: Item[] }[]
+/** What has to be paid, month by month. Payday is the one without an item. `about`: not every price is known. */
+export function agenda(
+  items: BillItem[],
+  payday: string
+): { month: string; list: { day: string; item: BillItem | null }[]; total: number; about: boolean }[]
+export const agendaEnd: (today: string) => string
 export const fullDate: (day: string) => string

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useApp } from '../../app/context.js'
 import { Dialog } from '../../components/Dialog.jsx'
-import { FormError } from '../../components/fields.jsx'
+import { BigAmount, FormError } from '../../components/fields.jsx'
 import { Icon } from '../../components/icons.jsx'
 import { allowance, dayIsOver } from '../../domain/allowance.js'
 import { fullDate, likelyMatches, recordBill } from '../../domain/bills.js'
@@ -57,7 +57,7 @@ function LinkExisting({ matches, id, pick }) {
 }
 
 export function Payment({ b, item, back, onPaid }) {
-  const { db, items, time, today, save, close, error, fmt, prefs } = useApp()
+  const { db, items, time, today, save, close, error, fmt } = useApp()
   const [value, setValue] = useState(toInput(item.amount ?? b.amount))
   const [date, setDate] = useState(today)
   const [fields, setFields] = useState({ cat: b.cat, level: b.level })
@@ -111,21 +111,7 @@ export function Payment({ b, item, back, onPaid }) {
           <LinkExisting matches={matches} id={linkId} pick={setLinkId} />
         ) : (
           <>
-            <label className="big-amount bill-amount" data-long={value.length > 7 || undefined}>
-              <span aria-hidden="true">₹</span>
-              <input
-                aria-label="Amount paid"
-                data-focus={amount ? undefined : ''}
-                type={prefs.hidden ? 'password' : 'text'}
-                inputMode="decimal"
-                autoComplete="off"
-                maxLength={13}
-                placeholder="0"
-                value={value}
-                style={{ width: `${Math.max(1, value.length) * 0.62 + 0.15}em` }}
-                onChange={(event) => setValue(event.target.value.replace(/[,\s₹]/g, ''))}
-              />
-            </label>
+            <BigAmount label="Amount paid" focus={!amount} value={value} change={setValue} className="bill-amount" />
             {(item.estimate || refill) && <p className="centred">Check the real cost before you save.</p>}
             <DayStepper label="Paid on" day={date} max={today} change={setDate} />
             <details className="options">

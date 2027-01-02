@@ -10,7 +10,7 @@ import { Text } from '@/components/Text'
 import { leftText } from '@/domain/leaving.js'
 import { addTitle, lineOf, pickTitle, type Listed } from '@/domain/several.js'
 import { several } from '@/state/account'
-import { useSeveral } from '@/state/useSeveral'
+import { usePrepared, useSeveral } from '@/state/useSeveral'
 import { ease } from '@/theme/motion'
 import { HeroColors, useTheme } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
@@ -89,6 +89,7 @@ export function Picker() {
   const { hero } = useTheme()
   const { list, closed } = useSeveral()
   const { width, height, insets } = useLayout()
+  usePrepared()
   useEffect(() => {
     // Nobody is open, so there is nothing to go back to.
     const back = BackHandler.addEventListener('hardwareBackPress', () => {

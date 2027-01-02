@@ -1,4 +1,4 @@
-import { label, advance, changeEntry, datePart, dayOf, shift, uid, byDate } from './model.js'
+import { label, advance, changeEntry, datePart, dayOf, lastDay, shift, sum, uid, byDate } from './model.js'
 
 export const templates = [
   'Electricity',
@@ -177,4 +177,34 @@ export function recordBill(db, item, fields, today, existingId) {
   return changeEntry(db, row)
 }
 
+/** "January", and "January 2028" when that is not this year. */
+export const monthName = (month, today) =>
+  label(month, { month: 'long', ...(month.slice(0, 4) === today.slice(0, 4) ? {} : { year: 'numeric' }) })
+/** A list that is in the order of its days, in parts: `[{ month, list }]`. */
+export function byMonth(list, dayOf) {
+  const parts = []
+  for (const item of list) {
+    const month = datePart(dayOf(item))
+    if (parts.at(-1)?.month !== month) parts.push({ month, list: [] })
+    parts.at(-1).list.push(item)
+  }
+  return parts
+}
+/**
+ * What has to be paid, month by month: `[{ month, list, total, about }]`. Payday stands between the bills,
+ * in front of those of its own day, and has no item. `about` is true when not every price is known for sure.
+ */
+export function agenda(items, payday) {
+  const list = items.map((item) => ({ day: item.due, item }))
+  if (payday && list.length) {
+    const at = list.findIndex(({ day }) => day >= payday)
+    list.splice(at < 0 ? list.length : at, 0, { day: payday, item: null })
+  }
+  return byMonth(list, ({ day }) => day).map((part) => {
+    const bills = part.list.flatMap(({ item }) => item ?? [])
+    return { ...part, total: sum(bills), about: bills.some((item) => item.estimate || !item.amount) }
+  })
+}
+/** How far ahead the next bills are shown: whole months, so that what a month costs belongs to what is below it. */
+export const agendaEnd = (today) => lastDay(datePart(shift(today, 40)))
 export const fullDate = (day) => label(day, { day: 'numeric', month: 'short', year: 'numeric' })
