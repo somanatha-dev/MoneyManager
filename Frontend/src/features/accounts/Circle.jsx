@@ -9,7 +9,7 @@ export function Circle({ item, dial }) {
       <span>{letterOf(item)}</span>
       {isSuper(item) && (
         <i>
-          <Icon name="shield" size={dial ? 21 : 13} weight={2.3} />
+          <Icon name="shield" size={dial ? 22 : 13} weight={2.3} />
         </i>
       )}
     </span>

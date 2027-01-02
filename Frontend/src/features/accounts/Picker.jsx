@@ -11,8 +11,8 @@ export function Picker() {
       <BrandMark />
       <h1 className="title">{pickTitle}</h1>
       <ul>
-        {list.map((item) => (
-          <li key={item.id}>
+        {list.map((item, place) => (
+          <li key={item.id} style={{ '--place': place }}>
             <button type="button" onClick={(event) => goTo(item.id, event.currentTarget.firstElementChild)}>
               <Circle item={item} dial />
               <strong>{item.name}</strong>
@@ -21,10 +21,10 @@ export function Picker() {
           </li>
         ))}
         {!isFull() && (
-          <li>
+          <li style={{ '--place': list.length }}>
             <button type="button" onClick={addOne}>
               <span className="circle plus">
-                <Icon name="plus" size={34} />
+                <Icon name="plus" size={38} />
               </span>
               <strong>{addTitle}</strong>
               <small />

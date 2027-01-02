@@ -107,6 +107,25 @@ await run({
       assert.equal(length, 1)
     },
   },
+  // Long enough to see what happens, and never longer than that.
+  'accounts: opening one takes about a second, and nothing of it shows before': {
+    async run(page) {
+      const { p, server } = page
+      await joined(server, shop)
+      await giveLedger(server, shop)
+      await add(page, shop)
+      await p.emulateMedia({ reducedMotion: 'no-preference' })
+      await visit(p, 'Profile')
+      const begun = Date.now()
+      await p.getByRole('button', { name: 'Switch to Asha Rao' }).click()
+      await p.locator('#going').getByText('Asha Rao').waitFor()
+      await p.locator('.app').waitFor()
+      await p.waitForFunction(() => !document.getElementById('going'))
+      const time = Date.now() - begun
+      assert.ok(time >= 1000 && time < 6000, time + ' ms')
+      await isOpen(p, 'Asha Rao')
+    },
+  },
   'accounts: the super admin is one of the circles': {
     size: desktop,
     async run(page) {

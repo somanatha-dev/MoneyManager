@@ -1,5 +1,5 @@
 import { useState } from 'react'
-import { StyleSheet, View } from 'react-native'
+import { Keyboard, Pressable, StyleSheet, View } from 'react-native'
 import { Enter } from '@/components/Enter'
 import { Button, Buttons, Chip, Chips, IconButton } from '@/components/buttons'
 import { Checkbox, Segments } from '@/components/controls'
@@ -9,15 +9,17 @@ import { Press } from '@/components/Press'
 import { Shake } from '@/components/Shake'
 import { Sheet, useSlot } from '@/components/Sheet'
 import { Text } from '@/components/Text'
+import { recentCategories } from '@/domain/categories.js'
 import { grouped, label, levels, names, outstanding, twelve } from '@/domain/model.js'
+import { useKeyboard } from '@/lib/useKeyboard'
 import { useApp } from '@/state/app'
 import type { SheetOptions } from '@/state/sheets'
 import { useColors } from '@/theme/ThemeProvider'
 import { display } from '@/theme/type'
 import { useLayout } from '@/theme/useLayout'
 import type { EntryType } from '@/types'
-import { AfterDial, AfterStrip } from './AfterThis'
-import { CategoryField, TopCategories } from './CategoryField'
+import { AfterDial, AfterStrip, useHasLimit } from './AfterThis'
+import { across, CategoryField, nameHeight, rowGap, TopCategories } from './CategoryField'
 import { Keypad, keyGap } from './Keypad'
 import { useEntry, type EntryForm } from './useEntry'
 
@@ -28,10 +30,17 @@ function BigAmount({ value, size, room }: { value: string; size: number; room: n
   const { prefs } = useApp()
   const c = useColors()
   const shown = prefs.hidden ? '•'.repeat(value.length) : grouped(value)
-  const fit = Math.min(size, room / (shown.length * 0.58 + 0.6))
+  const fit = Math.min(size, room / (shown.length * 0.58 + 0.72))
+  // The keys below always write here, unless somebody is typing a note on the keyboard of the phone.
+  const active = !useKeyboard()
+  const cursor = (
+    // A new one after every key, so that it never is away just when something was typed.
+    <Enter key={value} as="blink" style={[styles.cursor, { height: fit * 0.92, backgroundColor: c.accent }]} />
+  )
   return (
-    <View
+    <Pressable
       accessible
+      onPress={Keyboard.dismiss}
       accessibilityLabel={'Amount, ' + (value ? (prefs.hidden ? 'hidden' : value + ' rupees') : 'empty')}
       accessibilityLiveRegion="polite"
       style={[styles.amount, { height: size * 1.12 }]}
@@ -39,10 +48,12 @@ function BigAmount({ value, size, room }: { value: string; size: number; room: n
       <Text maxFontSizeMultiplier={1} style={display(fit * 0.58, 0, 1.2)}>
         ₹
       </Text>
+      {!value && active && cursor}
       <Text maxFontSizeMultiplier={1} style={[display(fit, -0.05, 1.12), !value && { color: c.muted }]}>
         {shown || '0'}
       </Text>
-    </View>
+      {!!value && active && cursor}
+    </Pressable>
   )
 }
 
@@ -170,23 +181,61 @@ function EditTools({ form }: { form: EntryForm }) {
   )
 }
 
-/** Sizes that let the whole form fit on the screen, down to a small phone. */
-function useEntrySizes() {
+/** From roomy to tight. The first one that leaves the keys large enough is used. */
+const layouts = [
+  { rows: 2, tile: 52, gap: 16, amount: 72, least: 60 },
+  { rows: 2, tile: 46, gap: 12, amount: 72, least: 56 },
+  { rows: 2, tile: 44, gap: 10, amount: 54, least: 50 },
+  { rows: 1, tile: 52, gap: 10, amount: 54, least: 0 },
+]
+const tightest = layouts[3]!
+type Shape = Omit<typeof tightest, 'least'>
+const [bar, field, strip, head] = [52, 56, 50, 62]
+/** One line of a message, and the gap below it. */
+const noticeHeight = 53
+/** The height of everything between the title and the keys, for an expense. */
+const heightOf = ({ rows, tile, gap, amount }: Shape, withStrip: boolean) =>
+  bar * 2 +
+  amount * 1.12 +
+  field +
+  rows * (tile + nameHeight) +
+  (rows - 1) * rowGap +
+  gap * 4 +
+  (withStrip ? strip + gap : 0)
+
+/**
+ * Sizes that let the whole form fit on the screen, down to a small phone, with nothing left over. `withStrip` is for those
+ * who have a limit and see what is left of it, and `crowded` while a message needs room as well. The keys never move.
+ */
+function useEntrySizes(withStrip: boolean, crowded: boolean) {
   const { width, height, insets, wide } = useLayout()
+  // Who has only a few categories gets larger keys instead of a second row.
+  const few = recentCategories(useApp().db).length <= across
   // A phone on its side has no height for the keypad below the form, so it stands beside it.
   const beside = width >= 700 && height < 600
-  const low = height <= 760
-  const above = low ? (height <= 700 ? 414 : 464) : 513
+  const showAfter = height > 700
   const bottom = Math.max(20, insets.bottom + 8)
-  const free = beside ? height - 96 : Math.min(height - insets.top - 12, 860) - above - keyGap * 3 - 10 - bottom
+  const keys = keyGap * 3 + 24
+  const free = beside ? height - 96 : Math.min(height - insets.top - 12, 860) - head - keys - bottom
+  const withDial = withStrip && wide && !beside
+  const hasStrip = withStrip && showAfter && !withDial
+  const fits = few ? layouts.map((item) => ({ ...item, rows: 1 })) : layouts
+  const keyIn = (shape: Shape) => (free - heightOf(shape, hasStrip)) / 4
+  const shape = beside ? tightest : (fits.find((item) => keyIn(item) >= item.least) ?? tightest)
+  const key = beside ? (free - keyGap * 3) / 4 : keyIn(shape)
+  // A message takes the place of the strip. Without one, the rest makes room for it. On a small phone it stands where the
+  // kinds are, and nothing else has to move.
+  const more = crowded && !hasStrip
+  const closer = { rows: shape.rows, tile: 44, gap: 9, amount: 48 }
+  const instead = more && heightOf(shape, false) - heightOf(closer, false) < noticeHeight
   return {
     beside,
-    withDial: wide && !beside,
+    showAfter,
+    withDial,
+    instead,
     room: Math.min(width - (beside ? 330 : 0), wide ? 520 : 560) - 48,
-    gap: low ? 10 : 16,
-    amount: low ? 54 : 72,
-    showAfter: height > 700,
-    key: Math.max(44, Math.min(68, (beside ? free - keyGap * 3 : free) / 4)),
+    ...(more && !instead ? closer : shape),
+    key: Math.min(few ? 84 : 68, Math.max(44, key)),
   }
 }
 
@@ -197,8 +246,12 @@ export function Entry(sheet: SheetOptions['entry']) {
   const { draft, change, type, chooseCategory, chooseType, submit, editing, isExpense, problem, duplicate, receipt } =
     form
   const [details, showDetails] = useState(editing)
-  const size = useEntrySizes()
   const title = editing ? 'Edit entry' : sheet.copy ? 'Copy entry' : 'Add an entry'
+  // The amount and the category shake where they are. Other problems need words.
+  const shakes = problem.field === 'amount' || problem.field === 'category'
+  const message = shakes ? '' : problem.text || error
+  const suggestion = assist?.suggest({ note: draft.note, cat: draft.category?.id || '', select: chooseCategory })
+  const size = useEntrySizes(useHasLimit(), !!(message || duplicate || receipt || suggestion))
 
   if (form.missing)
     return (
@@ -216,8 +269,6 @@ export function Entry(sheet: SheetOptions['entry']) {
         : 'No date'
   const when = `${day}, ${draft.time ? twelve(draft.time) : 'no time'}`
   const row = { ...form.row, cat: draft.category?.id || 'draft' }
-  // The amount and the category shake where they are. Other problems need words.
-  const shakes = problem.field === 'amount' || problem.field === 'category'
   const keypad = (
     <Keypad
       type={type}
@@ -228,11 +279,17 @@ export function Entry(sheet: SheetOptions['entry']) {
       next={!editing && isExpense && !duplicate ? () => submit(true) : undefined}
     />
   )
-  const message = shakes ? '' : problem.text || error
   const strip = size.showAfter && (!size.withDial || size.beside) && <AfterStrip row={row} />
-  const suggestion = assist?.suggest({ note: draft.note, cat: draft.category?.id || '', select: chooseCategory })
   // An offer takes the place of the strip, so the keys below it stay where they are.
   const swaps = !!strip && !!suggestion
+  const offer = suggestion && <View style={styles.offer}>{suggestion}</View>
+  const notice = message ? (
+    <Message>{message}</Message>
+  ) : duplicate ? (
+    <Message tone="warn">The same amount is already here for this day. Save anyway if you paid twice.</Message>
+  ) : receipt ? (
+    <Message tone="good">{receipt}</Message>
+  ) : null
   const header = (
     <View style={styles.head}>
       <IconButton filled icon={back ? 'left' : 'close'} label={back ? 'Back' : 'Close'} onPress={dismiss} />
@@ -266,7 +323,8 @@ export function Entry(sheet: SheetOptions['entry']) {
       }
     >
       <Form gap={size.gap}>
-        {!editing && (
+        {size.instead && (notice || offer)}
+        {!editing && !size.instead && (
           <Segments
             label="What are you adding?"
             values={kinds}
@@ -281,15 +339,7 @@ export function Entry(sheet: SheetOptions['entry']) {
         <Shake when={problem.field === 'amount' && problem}>
           <BigAmount value={draft.value} size={size.amount} room={size.room} />
         </Shake>
-        {message ? (
-          <Message>{message}</Message>
-        ) : duplicate ? (
-          <Message tone="warn">The same amount is already here for this day. Save anyway if you paid twice.</Message>
-        ) : receipt ? (
-          <Message tone="good">{receipt}</Message>
-        ) : (
-          isExpense && (swaps ? <View style={styles.offer}>{suggestion}</View> : strip)
-        )}
+        {!size.instead && (notice || (isExpense && (swaps ? offer : strip)))}
         {isExpense ? (
           <>
             <Shake when={problem.field === 'category' && problem}>
@@ -300,8 +350,8 @@ export function Entry(sheet: SheetOptions['entry']) {
                 setNote={(note) => change({ note })}
               />
             </Shake>
-            {!swaps && suggestion}
-            <TopCategories selected={draft.category?.id} choose={chooseCategory} />
+            {!swaps && !size.instead && suggestion}
+            <TopCategories selected={draft.category?.id} choose={chooseCategory} rows={size.rows} tile={size.tile} />
             <Segments
               label="How necessary was it?"
               values={levels}
@@ -321,6 +371,7 @@ export function Entry(sheet: SheetOptions['entry']) {
 const styles = StyleSheet.create({
   fill: { flex: 1 },
   amount: { flexDirection: 'row', alignItems: 'baseline', justifyContent: 'center' },
+  cursor: { alignSelf: 'center', width: 3, marginHorizontal: 3, borderRadius: 2 },
   head: { flexDirection: 'row', alignItems: 'center', minHeight: 62, paddingTop: 14, paddingHorizontal: 16 },
   headEnd: { width: 44 },
   offer: { flexDirection: 'row', justifyContent: 'center', marginTop: -4 },

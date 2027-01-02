@@ -1,10 +1,13 @@
 import './setup'
-import { screen, testRouter, waitFor } from 'expo-router/testing-library'
+import { screen, testRouter, waitFor, within } from 'expo-router/testing-library'
 import { clock } from '@/domain/model.js'
 import { migrateLedger } from '@/domain/storage.js'
 import { account } from '@/state/account'
 import { book } from './fixtures/ledger.js'
-import { kept, open, pause, tap, tapTwice, type } from './phone'
+import { find, kept, open, pause, tap, tapTwice, type } from './phone'
+
+// This phone is dark itself.
+jest.mock('react-native/Libraries/Utilities/useColorScheme', () => ({ __esModule: true, default: () => 'dark' }))
 
 // Draws every screen with the phone's own components. Text outside <Text> or a missing native part,
 // which a browser would forgive, fails here. Someone with two months of entries is signed in, who also
@@ -150,6 +153,42 @@ test('a new category can be typed for an expense', async () => {
   const toys = cats.find((cat) => cat.name === 'Toys')!
   expect(toys.icon).toBeTruthy()
   expect(rows.some((row) => row.amount === 900 && row.cat === toys.id)).toBe(true)
+})
+
+test('the ten categories used last are one tap away, and none moves while the form is open', async () => {
+  const db = saved()
+  const names = ['Toys', 'Books', 'Pets', 'Garden', 'Gifts', 'Tools']
+  const cats = names.map((name, i) => ({ id: 'own' + i, name, level: 1 }))
+  const rows = cats.map(({ id }) => ({ ...db.rows[0]!, id: 'r' + id, cat: id, type: 'expense', bill: undefined }))
+  account.update({ db: { ...db, cats: [...db.cats, ...cats], rows: [...db.rows, ...rows] } } as any)
+  await open('/')
+  await tap('Add an entry')
+  const places = () =>
+    within(find('Categories you used last'))
+      .getAllByRole('button')
+      .map((item) => item.props.accessibilityLabel)
+  const before = places()
+  expect(before).toHaveLength(10)
+  const last = before[9]
+  await tap('4')
+  await tap(last)
+  await tap('Save and next')
+  expect(places()).toEqual(before)
+  await tap('Close')
+  await tap('Add an entry')
+  expect(places()).toEqual([last, ...before.slice(0, 9)])
+})
+
+test('the app is light until somebody chooses something else, also on a dark phone', async () => {
+  await open('/profile')
+  expect(screen.queryAllByLabelText(/^Appearance, Light/)).toHaveLength(1)
+  expect(screen.queryAllByLabelText('Dark')).not.toHaveLength(0)
+  await tap(/^Appearance/)
+  await tap('Same as the phone')
+  await pause(2500)
+  expect(kept('preferences').theme).toBe('phone')
+  // Dark now, so the button offers the other one.
+  expect(screen.queryAllByLabelText('Light')).not.toHaveLength(0)
 })
 
 test('two quick taps open a screen once', async () => {

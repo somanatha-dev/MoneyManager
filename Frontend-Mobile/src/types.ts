@@ -166,7 +166,8 @@ export type Allowance = {
 
 type ChartMode = 'Pace' | 'Money flow' | 'Priority'
 export type Preferences = {
-  theme?: 'light' | 'dark'
+  /** Light, as long as nobody chose another. With `phone` it changes together with the phone. */
+  theme?: 'light' | 'dark' | 'phone'
   hidden: boolean
   chart: ChartMode
   dayFirst: boolean

@@ -44,16 +44,37 @@
   </head>
   <body>
     <div id="root"></div>
-    <div id="going" role="status" hidden><i></i><b></b></div>
+    <div id="going" role="status" hidden>
+      <s></s>
+      <span class="circle dialled" aria-hidden="true">
+        <span></span>
+        <i>
+          <svg width="25" height="25" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3">
+            <path
+              d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zm-3.5-10.2 2.5 2.5 4.5-4.8"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+            />
+          </svg>
+        </i>
+      </span>
+      <b></b>
+    </div>
     <script>
       // The circle of an account, while the page changes from one to another.
       window.showCircle = function (circle) {
         var cover = document.getElementById('going')
-        cover.hidden = false
-        cover.firstElementChild.textContent = circle.letter
-        cover.firstElementChild.style.setProperty('--colour', circle.colour)
-        cover.firstElementChild.toggleAttribute('data-boss', circle.boss)
+        var ball = cover.querySelector('.circle')
+        ball.firstElementChild.textContent = circle.letter
+        ball.toggleAttribute('data-boss', circle.boss)
         cover.lastElementChild.textContent = circle.name
+        // The super admin page has other colours. They must not change on the way.
+        for (var name in circle.colours) cover.style.setProperty(name, circle.colours[name])
+        // What moves here goes on where it was before the page was opened again.
+        var since = Math.min(5000, Math.max(0, Date.now() - circle.at))
+        cover.style.setProperty('--since', -since + 'ms')
+        cover.dataset.at = circle.at
+        cover.hidden = false
         return cover
       }
       try {

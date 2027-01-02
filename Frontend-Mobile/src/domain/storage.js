@@ -107,7 +107,7 @@ export function isPreferences(value) {
     ['dayFirst', 'showDay', 'showInsights', 'hidden'].every(
       (k) => !(k in value) || typeof value[k] === 'boolean'
     ) &&
-    (!value.theme || ['dark', 'light'].includes(value.theme)) &&
+    (!value.theme || ['dark', 'light', 'phone'].includes(value.theme)) &&
     (!value.chart || ['Pace', 'Priority', 'Money flow'].includes(value.chart))
   )
 }

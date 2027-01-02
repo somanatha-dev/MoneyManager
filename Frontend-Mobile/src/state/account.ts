@@ -33,9 +33,12 @@ type State = {
 const place = 'signed-in'
 /**
  * How long the chosen circle is on screen, in milliseconds. After `begin` it covers everything, and the pages below it may
- * change. It goes as soon as the first one is drawn, but not before `least`, because that would only be a flash.
+ * change. It goes once the first one is drawn, but not before `least`, so that opening an account is something to see and
+ * not a flash. Then it takes `leave` to fade.
  */
-export const moves = { begin: 50, least: 320, most: 2000 }
+export const moves = { begin: 280, least: 1000, leave: 340, most: 2600 }
+/** After signing in there is no circle, and the first page is drawn under a cover for this long. */
+const settling = 320
 
 const nothing = { read: () => null, write: () => {}, remove() {} }
 const nobody = createAccount({
@@ -144,10 +147,8 @@ function go(id: string, known = false) {
   timers = []
   coverFor(moves.most)
   begun = Date.now()
-  // The circles lie over everything already.
-  const begin = state.choosing ? 0 : moves.begin
   set({ going: id, adding: null, closed: '' })
-  later(() => set({ covered: true }), begin)
+  later(() => set({ covered: true }), moves.begin)
   later(() => {
     lock.use(id)
     // Whoever has just typed the password does not have to unlock it as well.
@@ -155,7 +156,7 @@ function go(id: string, known = false) {
     show(accountOf(item))
     set({ open: id, choosing: false })
     // The sheets and the page on top of the one before had a moment to go.
-  }, begin + 20)
+  }, moves.begin + 20)
   // For the case that nobody says that it is drawn.
   later(arrive, moves.most)
 }
@@ -171,7 +172,7 @@ function enter(data: SignedIn) {
   if (state.open && state.open !== me.id) return go(me.id, true)
   lock.use(me.id)
   lock.open()
-  coverFor(moves.least)
+  coverFor(settling)
   show(account)
   set({ open: me.id, choosing: false, adding: null, closed: '' })
 }

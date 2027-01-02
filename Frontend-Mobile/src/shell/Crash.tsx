@@ -13,10 +13,19 @@ import {
 } from 'react-native'
 import { account } from '@/state/account'
 import { reporter } from '@/state/reporter'
+import { loadPhone, schemeOf } from '@/state/store'
 import { palette } from '@/theme/palette'
 
 /** Whether trying again was not enough since the app was opened. */
 const tried = { before: false }
+
+function chosenTheme() {
+  try {
+    return loadPhone().prefs.theme
+  } catch {
+    return undefined
+  }
+}
 
 type Colours = (typeof palette)['light']['page']
 
@@ -75,7 +84,8 @@ function TellMore({ colours }: { colours: Colours }) {
  * what went wrong. If trying again was not enough, it also brings a new copy of the ledger from the account.
  */
 export function Crash({ error, retry }: ErrorBoundaryProps) {
-  const colours = palette[useColorScheme() === 'dark' ? 'dark' : 'light'].page
+  const [theme] = useState(chosenTheme)
+  const colours = palette[schemeOf(theme, useColorScheme())].page
   const { canvas, ink, muted, action, onAction } = colours
   useEffect(() => {
     SplashScreen.hideAsync().catch(() => {})

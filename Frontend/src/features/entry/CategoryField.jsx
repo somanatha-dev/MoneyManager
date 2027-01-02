@@ -217,29 +217,21 @@ export function CategoryField({ category, note, choose, clear, setNote, typing, 
   )
 }
 
-// The five categories with the most entries, so the usual ones are one tap away.
-export function TopCategories({ selected, choose }) {
-  const { db } = useApp()
+// The categories used last, in two rows, so the usual ones are one tap away. Where only one row fits, it can be swiped.
+export function TopCategories({ list, selected, choose }) {
   return (
-    <div className="top-categories" role="group" aria-label="Your most used categories">
-      {rankCategories(db)
-        .slice(0, 5)
-        .map((cat) => {
-          const { icon, tint } = categoryLook(cat)
-          return (
-            <button
-              type="button"
-              key={cat.id}
-              aria-pressed={cat.id === selected}
-              onClick={() => choose(db.cats.find((item) => item.id === cat.id))}
-            >
-              <span className={'tile tint-' + tint}>
-                <Icon name={icon} size={22} />
-              </span>
-              {cat.name}
-            </button>
-          )
-        })}
+    <div className="top-categories" role="group" aria-label="Categories you used last">
+      {list.map((cat) => {
+        const { icon, tint } = categoryLook(cat)
+        return (
+          <button type="button" key={cat.id} aria-pressed={cat.id === selected} onClick={() => choose(cat)}>
+            <span className={'tile tint-' + tint}>
+              <Icon name={icon} size={22} />
+            </span>
+            <span className="name">{cat.name}</span>
+          </button>
+        )
+      })}
     </div>
   )
 }

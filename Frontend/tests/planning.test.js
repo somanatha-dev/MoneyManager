@@ -9,12 +9,14 @@ import {
   categoryLook,
   exactCategory,
   guessIcon,
+  keepPlaces,
   matchCategories,
   fitsAsName,
   nameFrom,
   newCategory,
   parseQuick,
   rankCategories,
+  recentCategories,
   withCategory,
 } from '../src/domain/categories.js'
 import { bytesOf, canExport, exportPeriods, exportsLeft } from '../src/domain/exports.js'
@@ -244,6 +246,48 @@ test('categories are ordered by how many entries they have, then by the newest',
   )
   db.cats = db.cats.map((cat) => (cat.id === 'car' ? { ...cat, archived: true } : cat))
   assert.ok(!rankCategories(db).some((cat) => cat.id === 'car'))
+})
+
+test('the form offers the ten categories that were used last, and a new one at once', () => {
+  const row = (cat, more) => ({
+    id: cat,
+    cat,
+    date: '2026-12-05',
+    time: '10:00',
+    type: 'expense',
+    amount: 100,
+    ...more,
+  })
+  const own = (...names) => names.map((name) => ({ id: name, name, level: 1 }))
+  const start = fresh('2026-12-01')
+  const ids = (change) => recentCategories({ ...start, ...change }).map(({ id }) => id)
+  const first = start.cats.map(({ id }) => id)
+  // Nothing was used yet, so the ones from the start are there.
+  assert.deepEqual(ids({}), first.slice(0, 10))
+  // What was saved last comes first, whatever day it is for, and each of them once.
+  const rows = [row('food'), row('car'), row('veg', { date: '2026-11-02' }), row('car')]
+  assert.deepEqual(ids({ rows }).slice(0, 3), ['car', 'veg', 'food'])
+  // Nobody chose anything for these.
+  const quiet = [...rows, row('fruit', { bill: { id: 'b' } }), row('fruit', { type: 'invest' })]
+  assert.deepEqual(ids({ rows: quiet }).slice(0, 3), ['car', 'veg', 'food'])
+  const archived = start.cats.map((cat) => (cat.id === 'car' ? { ...cat, archived: true } : cat))
+  assert.ok(!ids({ rows, cats: archived }).includes('car'))
+
+  // There are never more than ten, and one that was just made is always among them.
+  const many = own(...'abcdefghijkl')
+  const used = { cats: many, rows: many.map(({ id }) => row(id)) }
+  assert.equal(ids(used).join(''), 'lkjihgfedc')
+  assert.equal(ids({ ...used, cats: [...many, ...own('new')] }).join(' '), 'l k j i h g f e d new')
+})
+
+test('no category moves while the form is open', () => {
+  const list = (text) => text.split(' ')
+  // Used again: the order only changes the next time.
+  assert.deepEqual(keepPlaces(list('a b c'), list('c a b')), list('a b c'))
+  // A new one takes the place of the one that it pushed out.
+  assert.deepEqual(keepPlaces(list('a b c'), list('n a b')), list('a b n'))
+  assert.deepEqual(keepPlaces(list('a b'), list('n a b')), list('a b n'))
+  assert.deepEqual(keepPlaces(list('a b c'), list('a c')), list('a c'))
 })
 
 test('typed words find a category that exists, or make one with a fitting icon', () => {

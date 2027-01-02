@@ -51,13 +51,13 @@ npm.cmd run fast
 
 ## Themes and sizes
 
-Colours live only in `src/theme/palette.ts`: `palette`, and `slate` for the super admin page. The app follows the phone's light or dark setting until one is chosen in Profile. `npm test` fails if a theme misses a colour or if text is too faint to read.
+Colours live only in `src/theme/palette.ts`: `palette`, and `slate` for the super admin page. The app is light until somebody chooses dark, or the same as the phone, in Profile. `npm test` fails if a theme misses a colour or if text is too faint to read.
 
 Screens have one column on phones, two from 700 points, and a side rail from 960. They work from 320 points up, upright or on their side. People who ask their phone for less movement get none.
 
 ## Several accounts
 
-`src/state/account.ts` holds the accounts of this phone. One is open, or none while the circles are on screen (`src/features/accounts`). Everything else asks `account`, which is always the open one, and never has to know that there are others. From one to another, the circle of the next one covers everything. Then the sheets and the chat of the one before go, the first page is drawn, and the circle leaves as soon as that page is there. The copies of the others are read ahead, while the circles are on screen. What an account could not send goes out later with its own key, also while another is open.
+`src/state/account.ts` holds the accounts of this phone. One is open, or none while the circles are on screen (`src/features/accounts`). Everything else asks `account`, which is always the open one, and never has to know that there are others. From one to another, the circle of the next one moves to the middle and covers everything. Then the sheets and the chat of the one before go, and the first page is drawn. The circle stays for a second, so that it can be seen what happens, and longer only if that page is not there yet. `moves` has the times. The copies of the others are read ahead, while the circles are on screen. What an account could not send goes out later with its own key, also while another is open.
 
 ## Two sides
 

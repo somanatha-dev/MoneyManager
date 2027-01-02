@@ -10,7 +10,7 @@ export function Remember({ pattern, cat }) {
   return (
     <button
       type="button"
-      className="text-button"
+      className="text-button remember"
       onClick={() => save(null, message, rememberCommand({ id: uid(), words: pattern, cat }))}
     >
       Remember “{pattern}” as {category.name}

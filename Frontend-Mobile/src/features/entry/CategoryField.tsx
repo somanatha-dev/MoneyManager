@@ -1,11 +1,13 @@
+import { useState } from 'react'
 import { StyleSheet, View } from 'react-native'
+import { ScrollView } from 'react-native-gesture-handler'
 import { Enter } from '@/components/Enter'
 import { Tile } from '@/components/cards'
 import { Input } from '@/components/fields'
 import { Icon } from '@/components/Icon'
 import { Press } from '@/components/Press'
 import { Text } from '@/components/Text'
-import { categoryLook, rankCategories } from '@/domain/categories.js'
+import { categoryLook, keepPlaces, recentCategories } from '@/domain/categories.js'
 import { useApp } from '@/state/app'
 import { createStyles, useColors } from '@/theme/ThemeProvider'
 import { fonts } from '@/theme/type'
@@ -66,51 +68,94 @@ export function CategoryField({ category, note, choose, setNote }: FieldProps) {
   )
 }
 
-/** The five categories with the most entries, so the usual ones are one tap away. */
-export function TopCategories({ selected, choose }: { selected?: string; choose: Choose }) {
+type TopProps = {
+  selected?: string
+  choose: Choose
+  /** With room for only one row, the others are a swipe away. */
+  rows: number
+  /** How large each picture is. */
+  tile: number
+}
+export const across = 5
+/** What an item needs below its picture: a gap and one line. */
+export const nameHeight = 23
+export const rowGap = 6
+
+/** The categories used last, the newest first, so the usual ones are one tap away. */
+export function TopCategories({ selected, choose, rows, tile }: TopProps) {
   const { db } = useApp()
+  const now = recentCategories(db).map(({ id }) => id)
+  const [before, setBefore] = useState(now)
+  const [room, setRoom] = useState(0)
+  const places = keepPlaces(before, now)
+  if (places.join() !== before.join()) setBefore(places)
+  const all = rows > 1 || places.length <= across
+  const shown = places.flatMap((id) => db.cats.find((cat) => cat.id === id) ?? [])
+  const items = shown.map((cat) => (
+    <TopCategory
+      key={cat.id}
+      {...{ cat, tile, choose }}
+      on={cat.id === selected}
+      // On one line half of the next one shows that there are more.
+      width={all || !room ? '20%' : room / (across + 0.5)}
+    />
+  ))
+  const label = 'Categories you used last'
+  if (all)
+    return (
+      <View style={shapes.top} accessibilityLabel={label}>
+        {items}
+      </View>
+    )
+  return (
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      accessibilityLabel={label}
+      style={shapes.line}
+      onLayout={(event) => setRoom(event.nativeEvent.layout.width)}
+    >
+      {items}
+    </ScrollView>
+  )
+}
+
+type TopCategoryProps = { cat: Category; on: boolean; tile: number; width: number | '20%'; choose: Choose }
+function TopCategory({ cat, on, tile, width, choose }: TopCategoryProps) {
   const c = useColors()
   const { narrow } = useLayout()
+  const { icon, tint } = categoryLook(cat)
+  const look = on ? { soft: c.select, ink: c.onSelect } : c.tints[tint as keyof typeof c.tints]
+  const size = { width: tile, height: tile, borderRadius: tile * 0.365 }
   return (
-    <View style={shapes.top} accessibilityLabel="Your most used categories">
-      {rankCategories(db)
-        .slice(0, 5)
-        .map((cat) => {
-          const { icon, tint } = categoryLook(cat)
-          const on = cat.id === selected
-          const look = on ? { soft: c.select, ink: c.onSelect } : c.tints[tint as keyof typeof c.tints]
-          return (
-            <Press
-              key={cat.id}
-              label={cat.name}
-              selected={on}
-              haptic="select"
-              shrink={0.92}
-              onPress={() => choose(db.cats.find((item) => item.id === cat.id) || cat)}
-              style={shapes.topItem}
-            >
-              <View style={[shapes.topTile, { backgroundColor: look.soft }]}>
-                <Icon name={icon} size={22} color={look.ink} />
-              </View>
-              <Text
-                numberOfLines={1}
-                adjustsFontSizeToFit
-                minimumFontScale={0.8}
-                maxFontSizeMultiplier={1}
-                style={{
-                  color: on ? c.ink : c.muted,
-                  fontFamily: on ? fonts.strong : fonts.medium,
-                  fontSize: narrow ? 11 : 12.6,
-                  lineHeight: 17,
-                  letterSpacing: narrow ? -0.35 : -0.2,
-                }}
-              >
-                {cat.name}
-              </Text>
-            </Press>
-          )
-        })}
-    </View>
+    <Press
+      label={cat.name}
+      selected={on}
+      haptic="select"
+      shrink={0.92}
+      onPress={() => choose(cat)}
+      style={[shapes.topItem, { width, height: tile + nameHeight }]}
+    >
+      <View style={[shapes.topTile, size, { backgroundColor: look.soft }]}>
+        <Icon name={icon} size={tile * 0.43} color={look.ink} />
+      </View>
+      <Text
+        numberOfLines={1}
+        adjustsFontSizeToFit
+        minimumFontScale={0.8}
+        maxFontSizeMultiplier={1}
+        style={{
+          color: on ? c.ink : c.muted,
+          fontFamily: on ? fonts.strong : fonts.medium,
+          fontSize: narrow ? 11 : 12.6,
+          lineHeight: 17,
+          letterSpacing: narrow ? -0.35 : -0.2,
+        }}
+      >
+        {cat.name}
+      </Text>
+    </Press>
   )
 }
 
@@ -118,9 +163,10 @@ const shapes = StyleSheet.create({
   chosen: { flexShrink: 1, maxWidth: '62%' },
   name: { flexShrink: 1 },
   note: { minWidth: 84, paddingLeft: 4 },
-  top: { flexDirection: 'row', gap: 2 },
-  topItem: { flex: 1, minWidth: 0, alignItems: 'center', gap: 7, minHeight: 76 },
-  topTile: { width: 52, height: 52, borderRadius: 19, alignItems: 'center', justifyContent: 'center' },
+  top: { flexDirection: 'row', flexWrap: 'wrap', rowGap },
+  line: { flexGrow: 0 },
+  topItem: { alignItems: 'center', gap: 6, paddingHorizontal: 1 },
+  topTile: { alignItems: 'center', justifyContent: 'center' },
 })
 const useStyles = createStyles((c) => ({
   ask: {

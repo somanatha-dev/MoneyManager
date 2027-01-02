@@ -19,7 +19,7 @@ export function Field({ label: title, children, hint }) {
  * The field itself, with commas in the number while it is typed. Whoever uses it only ever sees the number without them.
  * While amounts are hidden there are no commas, because the dots would show where they are.
  */
-export function AmountBox({ value, change, style, ...props }) {
+export function AmountBox({ value, change, ...props }) {
   const { prefs } = useApp()
   const input = useRef(null)
   const [caret, setCaret] = useState(null)
@@ -37,7 +37,6 @@ export function AmountBox({ value, change, style, ...props }) {
       // Up to ten digits with their commas, and the paise
       maxLength={18}
       value={shown}
-      style={style?.(shown)}
       onChange={({ target, nativeEvent }) => {
         const forward = nativeEvent.inputType === 'deleteContentForward'
         const typed = typeAmount(value, target.value, target.selectionStart, forward)
@@ -65,25 +64,26 @@ export function AmountInput({ value, change, label: title, focus, placeholder = 
   )
 }
 
-/** As wide as what is in it, for a large amount in the middle of a dialog. */
-const snug = (shown) => {
-  const commas = shown.split(',').length - 1
-  return { width: `${Math.max(1, shown.length - commas) * 0.62 + commas * 0.28 + 0.15}em` }
-}
 /** The one amount that a dialog is about. */
 export function BigAmount({ value, change, label: title, focus, inputMode = 'decimal', className = '' }) {
+  const { prefs } = useApp()
   return (
     <label className={('big-amount ' + className).trim()} data-long={value.length > 5 || undefined}>
       <span aria-hidden="true">₹</span>
-      <AmountBox
-        aria-label={title}
-        data-focus={focus ? '' : undefined}
-        inputMode={inputMode}
-        placeholder="0"
-        value={value}
-        change={change}
-        style={snug}
-      />
+      <span className="typed">
+        {/* Gives the field its width, so that the amount stays in the middle and its cursor right behind it. */}
+        <span className="typed-width" aria-hidden="true">
+          {(prefs.hidden ? '•'.repeat(value.length) : grouped(value)) || '0'}
+        </span>
+        <AmountBox
+          aria-label={title}
+          data-focus={focus ? '' : undefined}
+          inputMode={inputMode}
+          placeholder="0"
+          value={value}
+          change={change}
+        />
+      </span>
     </label>
   )
 }

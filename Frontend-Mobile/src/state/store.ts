@@ -47,6 +47,9 @@ export function loadPhone() {
   const prefs: PhonePrefs = { theme: value.theme, hidden: value.hidden, notify: value.notify }
   return { prefs, error }
 }
+/** Light, unless somebody chose something else. `phone` is how the phone looks. */
+export const schemeOf = (theme: Preferences['theme'], phone: unknown): 'light' | 'dark' =>
+  (theme === 'phone' ? phone : theme) === 'dark' ? 'dark' : 'light'
 /** Which nights an account was asked about already. */
 export const loadReminders = (who: string): ReminderState =>
   who
