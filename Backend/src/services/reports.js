@@ -12,6 +12,7 @@ const {
   placeOf,
 } = require('../../../Frontend/src/domain/report.js')
 const { check } = require('../middlewares/access')
+const { add } = require('./counting')
 const { browserOf } = require('./devices')
 const { text } = require('./validation')
 const { readable } = require('./where')
@@ -78,6 +79,7 @@ async function keep(s, user, { at, note, added, ...report }) {
     if (error.code !== 11000) throw error
     return change()
   })
+  if (!added) add(s, clock(at.getTime()).slice(0, 10), 'broke.' + kind)
   if (count > 1) return
   const old = await s.reports
     .find({ user: user ?? { $exists: false } }, { _id: 1 })

@@ -7,6 +7,7 @@ const { setTimeout: wait } = require('node:timers/promises')
 const { clock } = require('../../Frontend/src/domain/model.js')
 const { policies, errors, randomUUID, fail } = require('./middlewares/access')
 const { limiter } = require('./middlewares/limits')
+const { watchAnswers } = require('./services/counting')
 const { fromServer } = require('./services/reports')
 const keep = (res) => res.set('Cache-Control', 'public, max-age=31536000, immutable')
 const keepForADay = (res) => res.set('Cache-Control', 'public, max-age=86400')
@@ -53,6 +54,7 @@ function createApp(s, config) {
   })
   const api = express.Router({ strict: true, caseSensitive: true })
   app.use('/api/v1', api)
+  api.use(watchAnswers(s))
   // It also tells callers their own address. If that is not theirs, TRUST_PROXY is wrong. The version is the commit it
   // was built from, so that anybody can see whether a new one has arrived. `email` says whether codes can be sent.
   const { version = 'local', email = () => 'off' } = config

@@ -4,10 +4,12 @@ const { connect } = require('./src/db')
 const { address } = require('./src/db/address')
 const { keepClean } = require('./src/db/cleaner')
 const { problem } = require('./src/db/problem')
+const { clock } = require('../Frontend/src/domain/model.js')
 const { createApp } = require('./src/app')
 const { createGroq } = require('./src/ai/groq')
 const { createMessages } = require('./src/services/messages')
 const { watch } = require('./src/services/email')
+const { keepCounting } = require('./src/services/counting')
 const { readRelease } = require('./src/services/release')
 const { readLoginCodes } = require('./src/services/signin')
 const { keepTelling } = require('./src/services/watch')
@@ -51,6 +53,7 @@ async function main() {
   settings.needsCode = signIn.needsCode
   settings.codesFor = signIn.warning ? 'off' : signIn.chosen
   const stopTelling = keepTelling(store, settings)
+  const stopCounting = keepCounting(store, clock)
   const { release, warning } = readRelease(process.env)
   settings.release = release
   // The only place that gives the assistant a way out. Starting the server sends nothing.
@@ -82,6 +85,7 @@ async function main() {
       stopCleaning()
       stopTelling()
       emails?.stop()
+      await stopCounting()
       await store.db.close()
     })
   }

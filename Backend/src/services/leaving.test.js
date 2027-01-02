@@ -178,6 +178,7 @@ const shared = {
   locks: 'one document for all changes of the super admin',
   aibudget: 'how much of the free allowance is used, by everybody together',
   emailbudget: 'when emails were sent, never to whom',
+  counts: 'one document for each day with totals, and nobody is named',
 }
 /** How the documents of a collection say whose they are. A new collection has to be one of these, or in the list above. */
 function ownerIn(name, { schema }) {

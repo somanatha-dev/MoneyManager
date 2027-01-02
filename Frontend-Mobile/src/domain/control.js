@@ -6,6 +6,7 @@ import { isTight, newReports } from './reports.js'
 export const controlName = 'Super admin'
 /** Its pages, with their icons. */
 export const controlPages = [
+  ['Overview', 'bars'],
   ['People', 'people'],
   ['Controls', 'sliders'],
   ['Health', 'activity'],

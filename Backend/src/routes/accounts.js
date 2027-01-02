@@ -33,9 +33,11 @@ const {
 } = require('../services/identity')
 const { text } = require('../services/validation')
 const { isSuper } = require('../../../Frontend/src/domain/people.js')
+const { forget } = require('../services/counting')
 const devices = require('../services/devices')
 const { leave } = require('../services/leaving')
 const moving = require('../services/moving')
+const overview = require('../services/overview')
 const people = require('../services/people')
 const reports = require('../services/reports')
 const { running } = require('../services/running')
@@ -89,6 +91,7 @@ const bodies = {
       showInsights: z.boolean(),
       chart: z.enum(['Pace', 'Priority', 'Money flow']),
       reports: z.boolean(),
+      counted: z.boolean(),
     })
     .partial(),
 }
@@ -375,6 +378,7 @@ function routes(r, s, config, p) {
     const input = bodies.preferences.parse(req.body)
     const patch = Object.fromEntries(Object.entries(input).map(([k, v]) => ['prefs.' + k, v]))
     const u = await s.users.findByIdAndUpdate(req.me._id, { $set: patch }, { returnDocument: 'after' }).lean()
+    if (input.counted === false) await forget(s, u._id)
     send(req, u.prefs)
   })
   const hour = 60 * 60000
@@ -393,6 +397,7 @@ function routes(r, s, config, p) {
   r.get(base + '/:id', async (req) => send(req, await people.read(s, req.me, req)))
   r.get(base + '/:id/history', async (req) => send(req, { events: await people.history(s, req.me, req) }))
   r.get('/admin/history', async (req) => send(req, { events: await people.history(s, req.me, req) }))
+  r.get('/admin/overview', async (req) => send(req, await overview.read(s, config, req.today)))
   r.get('/admin/server', async (req) => send(req, await running(config)))
   // Before the rule below: nobody has to type a password to tick off a report.
   r.get('/admin/reports', async (req) => {

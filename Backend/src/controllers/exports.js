@@ -11,6 +11,7 @@ const { makePdf } = require('../export/pdf')
 const { makeReport } = require('../export/report')
 const { wordsFor } = require('../export/words')
 const { allowed } = require('../services/allowed')
+const { addOnce } = require('../services/counting')
 const { whyOff } = require('../../../Frontend/src/domain/rules.js')
 const { day, strict, z } = require('../services/validation')
 
@@ -76,7 +77,11 @@ function reportFiles(r, s, config, p) {
     const may = await allowed(s, req)
     const { reports, ai: isSmart } = may.switches
     check(reports.on, whyOff('reports', reports), 403, 'SWITCHED_OFF')
-    const { giveBack } = await limit.take(s, req.me._id, { from, to }, { most: may.most.reports })
+    const room = limit.take(s, req.me._id, { from, to }, { most: may.most.reports })
+    const { giveBack } = await room.catch((error) => {
+      if (error.code === 'EXPORT_LIMIT') addOnce(s, req.today, 'reached.reports', req.me._id)
+      throw error
+    })
     try {
       const file = await inLine(async () => {
         const { ledger: db } = await read(s, req.me._id, req.today)

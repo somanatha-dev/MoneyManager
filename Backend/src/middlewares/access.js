@@ -190,14 +190,15 @@ function policies(store, config) {
     if (!me || (req.get('x-account') && req.get('x-account') !== String(me._id)))
       fail(401, 'AUTH_REQUIRED', 'Please sign in again.')
     // A browser asks for news by itself, so that alone does not keep it signed in.
-    const byItself = req.path === '/ledger/changes' || (req.path === '/bootstrap' && req.query.since)
+    req.byItself =
+      !req.native && (req.path === '/ledger/changes' || (req.path === '/bootstrap' && !!req.query.since))
     const { idle } = lifetimes[channel]
     const now = Date.now()
     const isOld = session.expires.getTime() - now < idle / 2
     const app = req.native ? appOf(req) : undefined
     // For the list of devices, once an hour is enough.
     const isNews = now - (session.seen ?? session.created).getTime() > hour || (app && app !== session.app)
-    if ((isOld || isNews) && (req.native || !byItself)) {
+    if ((isOld || isNews) && !req.byItself) {
       const news = { seen: new Date(now), ...(app ? { app } : {}) }
       if (isOld) news.expires = new Date(now + idle)
       await store.sessions.updateOne({ _id: session._id }, { $set: news })

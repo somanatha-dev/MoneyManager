@@ -12,6 +12,7 @@ module.exports = {
   exports: require('./Export'),
   rules: require('./Rule'),
   usage: require('./Usage'),
+  counts: require('./Count'),
   locks: require('./Lock'),
   ledgers: require('./Ledger'),
   entries: require('./Entry'),
