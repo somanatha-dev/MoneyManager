@@ -80,7 +80,7 @@ export function Hero({ share, current, first, picked, pick }) {
       >
         {first ? (
           <div className="dial-centre">
-            <strong className="long">
+            <strong style={{ fontSize: '9.4cqi' }}>
               Your month
               <br />
               starts here

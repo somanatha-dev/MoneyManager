@@ -116,6 +116,27 @@ test('a bill can be skipped, paused and resumed', async () => {
   expect(wifi().status).toBe('active')
 })
 
+test('bills are in months with what each comes to, and a date says its month', async () => {
+  await open('/plan/bills')
+  const says = (text: string | RegExp) => screen.queryAllByText(text).length
+  expect([says('December'), says('January 2027'), says('DEC') > 0, says('JAN') > 0]).toEqual([1, 1, true, true])
+  // A screen reader hears the day at the end of the row.
+  expect(screen.queryAllByLabelText(/^Home Wi-Fi, .*, Tuesday 29 December$/)).toHaveLength(1)
+})
+
+test('an amount has its commas while it is typed, and the cursor stays where it was', async () => {
+  await open('/plan/bills')
+  await tap('Mark as paid, Home Wi-Fi')
+  const field = () => screen.getByLabelText('Amount paid').props
+  await type('Amount paid', '1234567')
+  expect([field().value, field().selection]).toEqual(['12,34,567', undefined])
+  // A 9 behind the 2
+  await type('Amount paid', '129,34,567')
+  expect([field().value, field().selection]).toEqual(['1,29,34,567', { start: 4, end: 4 }])
+  await tap('Mark ₹1,29,34,567 as paid')
+  expect(saved().rows.some((row) => row.amount === 1293456700 && row.bill)).toBe(true)
+})
+
 test('a new category can be typed for an expense', async () => {
   await open('/')
   await tap('Add an entry')

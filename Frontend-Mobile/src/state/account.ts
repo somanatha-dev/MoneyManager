@@ -36,7 +36,7 @@ const place = 'signed-in'
  * How long the chosen circle is on screen, in milliseconds. After `begin` it covers everything, and the pages below it may
  * change. It goes as soon as the first one is drawn, but not before `least`, because that would only be a flash.
  */
-export const moves = { begin: 70, least: 320, most: 2000 }
+export const moves = { begin: 50, least: 320, most: 2000 }
 
 const nothing = { read: () => null, write: () => {}, remove() {} }
 const nobody = createAccount({
